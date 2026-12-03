@@ -1,23 +1,34 @@
+def _clean_name(name):
+    """Standardize a team name so 'Arsenal ' and 'arsenal' match."""
+    if not isinstance(name, str):
+        return None
+    cleaned = " ".join(name.strip().lower().split())
+    return cleaned or None
 
-def analyze_team_form(matches, team):
+
+def analyze_team_form(matches, team, limit=None):
     """
     Analyze a team's recent completed matches.
     Matches must be in chronological order.
+
+    limit: if given, only the team's most recent `limit`
+    completed matches are analyzed (for example 5).
     """
 
+    team_key = _clean_name(team)
     results = []
 
     for match in matches:
         if match.get("status") != "completed":
             continue
 
-        home = match["home_team"]
-        away = match["away_team"]
+        home_key = _clean_name(match.get("home_team"))
+        away_key = _clean_name(match.get("away_team"))
 
-        if team not in (home, away):
+        if team_key not in (home_key, away_key):
             continue
 
-        if home == team:
+        if home_key == team_key:
             scored = match["home_goals"]
             conceded = match["away_goals"]
         else:
@@ -41,6 +52,9 @@ def analyze_team_form(matches, team):
             "points": points
         })
 
+    if limit is not None and limit > 0:
+        results = results[-limit:]
+
     total = len(results)
 
     if total == 0:
@@ -54,7 +68,8 @@ def analyze_team_form(matches, team):
             "goals_scored": 0,
             "goals_conceded": 0,
             "goal_difference": 0,
-            "average_goals_scored": 0
+            "average_goals_scored": 0,
+            "average_goals_conceded": 0
         }
 
     wins = sum(r["outcome"] == "W" for r in results)
@@ -74,6 +89,7 @@ def analyze_team_form(matches, team):
         "goals_scored": goals_for,
         "goals_conceded": goals_against,
         "goal_difference": goals_for - goals_against,
-        "average_goals_scored": round(goals_for / total, 2)
-  }
-  
+        "average_goals_scored": round(goals_for / total, 2),
+        "average_goals_conceded": round(goals_against / total, 2)
+    }
+    
