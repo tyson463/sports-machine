@@ -1,30 +1,36 @@
 from database import get_connection
+from scoring import score_opportunity
 
-def add_opportunity(title, description, category, source, url):
-    connection = get_connection()
 
-    connection.execute(
-        """
-        INSERT INTO opportunities
-        (title, description, category, source, url)
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        (title, description, category, source, url)
-    )
+def add_opportunity(opportunity):
+    score = score_opportunity(opportunity)
 
-    connection.commit()
-    connection.close()
+    with get_connection() as conn:
+        cursor = conn.cursor()
 
-    return {"message": "Opportunity saved successfully"}
+        cursor.execute(
+            """
+            INSERT INTO opportunities
+            (title, description, category, url, source, score)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                opportunity["title"],
+                opportunity["description"],
+                opportunity["category"],
+                opportunity["url"],
+                opportunity["source"],
+                score,
+            ),
+        )
+
+        conn.commit()
+
+    return score
 
 
 def get_opportunities():
-    connection = get_connection()
-
-    rows = connection.execute(
-        "SELECT * FROM opportunities ORDER BY created_at DESC"
-    ).fetchall()
-
-    connection.close()
-
-    return [dict(row) for row in rows]
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM opportunities")
+        return cursor.fetchall()
