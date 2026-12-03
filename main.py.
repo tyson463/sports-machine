@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI
 from opportunity_service import add_opportunity, get_opportunities
 from database import initialize_database
@@ -41,9 +42,20 @@ def create_opportunity(
     source: str = "",
     url: str = ""
 ):
-    return add_opportunity(
-        title, description, category, source, url
-    )
+    opportunity = {
+        "title": title,
+        "description": description,
+        "category": category,
+        "source": source,
+        "url": url
+    }
+
+    score = add_opportunity(opportunity)
+
+    return {
+        "status": "created",
+        "score": score
+    }
 
 
 @app.get("/opportunities")
@@ -58,11 +70,10 @@ def list_scored_opportunities():
     results = []
 
     for opportunity in opportunities:
-        scoring = score_opportunity(opportunity)
-
         results.append({
-            **opportunity,
-            **scoring
+            **dict(opportunity),
+            "score": opportunity["score"]
         })
 
     return results
+
