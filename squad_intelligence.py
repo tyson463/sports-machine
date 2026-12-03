@@ -1,10 +1,4 @@
-
-def analyze_squad_availability(players):
-    """
-    Analyze confirmed player availability.
-
-    Each player should contain:
-    name, team, status, p# How much of a player's importance counts as "available" for each status.
+# How much of a player's importance counts as "available" for each status.
 # Doubtful and unknown players are not fully missing, so they get partial
 # credit. These values are starting guesses, tune them against real results.
 AVAILABILITY_WEIGHTS = {
