@@ -18,6 +18,7 @@ def score_opportunity(opportunity):
     # Description quality: up to 25 points
     if len(description) >= 50:
         score += 15
+
     if len(description) >= 150:
         score += 10
 
@@ -29,16 +30,33 @@ def score_opportunity(opportunity):
     if source:
         score += 10
 
-    # Valid HTTP/HTTPS URL: 20 points
+    # Validate URL
+    valid_url = False
+
     try:
         parsed_url = urlparse(url)
-        if parsed_url.scheme in ("http", "https") and parsed_url.netloc:
-            score += 20
+
+        valid_url = (
+            parsed_url.scheme in ("http", "https")
+            and bool(parsed_url.netloc)
+            and "." in parsed_url.netloc
+            and " " not in parsed_url.netloc
+        )
     except ValueError:
-        pass
+        valid_url = False
+
+    # Valid URL: 20 points
+    if valid_url:
+        score += 20
 
     # Complete record bonus: 10 points
-    if title and description and category and source and url:
+    if (
+        title
+        and description
+        and category
+        and source
+        and valid_url
+    ):
         score += 10
 
     rating = (
@@ -51,4 +69,5 @@ def score_opportunity(opportunity):
         "score": score,
         "rating": rating
     }
+    
     
