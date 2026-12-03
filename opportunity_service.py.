@@ -1,0 +1,30 @@
+from database import get_connection
+
+def add_opportunity(title, description, category, source, url):
+    connection = get_connection()
+
+    connection.execute(
+        """
+        INSERT INTO opportunities
+        (title, description, category, source, url)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (title, description, category, source, url)
+    )
+
+    connection.commit()
+    connection.close()
+
+    return {"message": "Opportunity saved successfully"}
+
+
+def get_opportunities():
+    connection = get_connection()
+
+    rows = connection.execute(
+        "SELECT * FROM opportunities ORDER BY created_at DESC"
+    ).fetchall()
+
+    connection.close()
+
+    return [dict(row) for row in rows]
