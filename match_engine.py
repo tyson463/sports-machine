@@ -4,6 +4,9 @@ from opponent_strength import analyze_opponent_strength
 from fixture_congestion import analyze_fixture_congestion
 from squad_intelligence import compare_squads
 
+# How many of a team's most recent completed games count as "form".
+RECENT_GAMES = 5
+
 
 def analyze_match(
     matches,
@@ -22,8 +25,12 @@ def analyze_match(
             "away_team": away_team,
             "kickoff": kickoff
         },
-        "home_form": analyze_team_form(matches, home_team),
-        "away_form": analyze_team_form(matches, away_team),
+        "home_form": analyze_team_form(
+            matches, home_team, limit=RECENT_GAMES
+        ),
+        "away_form": analyze_team_form(
+            matches, away_team, limit=RECENT_GAMES
+        ),
         "home_venue": analyze_venue_form(matches, home_team),
         "away_venue": analyze_venue_form(matches, away_team),
         "home_opponents": analyze_opponent_strength(
@@ -42,3 +49,4 @@ def analyze_match(
             home_players, away_players
         )
     }
+    
