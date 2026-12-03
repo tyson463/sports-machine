@@ -1,10 +1,14 @@
 from fastapi import FastAPI
+from opportunity_service import add_opportunity, get_opportunities
+from database import initialize_database
 
 app = FastAPI(
     title="OpportunityOS",
     description="AI-powered opportunity discovery platform",
     version="0.1.0"
 )
+
+initialize_database()
 
 @app.get("/")
 def home():
@@ -16,3 +20,19 @@ def home():
 @app.get("/health")
 def health():
     return {"healthy": True}
+
+@app.post("/opportunities")
+def create_opportunity(
+    title: str,
+    description: str = "",
+    category: str = "",
+    source: str = "",
+    url: str = ""
+):
+    return add_opportunity(
+        title, description, category, source, url
+    )
+
+@app.get("/opportunities")
+def list_opportunities():
+    return get_opportunities()
