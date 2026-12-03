@@ -1,5 +1,3 @@
-
-  
 import math
 
 
@@ -19,6 +17,12 @@ def calculate_form_score(form: str) -> int:
         raise ValueError("Form must contain only W, D, and L")
 
     return sum(points[result] for result in form)
+
+
+def calculate_form_rating(form: str) -> float:
+    """Form as a fair 0 to 1 rating, no matter how many games."""
+    score = calculate_form_score(form)
+    return round(score / (3 * len(form.strip())), 3)
 
 
 def analyze_match(match: dict) -> dict:
@@ -53,6 +57,9 @@ def analyze_match(match: dict) -> dict:
     home_form_score = calculate_form_score(match["home_form"])
     away_form_score = calculate_form_score(match["away_form"])
 
+    home_form_rating = calculate_form_rating(match["home_form"])
+    away_form_rating = calculate_form_rating(match["away_form"])
+
     try:
         home_goals = float(match["home_goals_avg"])
         away_goals = float(match["away_goals_avg"])
@@ -71,7 +78,12 @@ def analyze_match(match: dict) -> dict:
         "form_analysis": {
             "home_form_score": home_form_score,
             "away_form_score": away_form_score,
-            "form_difference": home_form_score - away_form_score
+            "form_difference": home_form_score - away_form_score,
+            "home_form_rating": home_form_rating,
+            "away_form_rating": away_form_rating,
+            "form_rating_difference": round(
+                home_form_rating - away_form_rating, 3
+            )
         },
         "goals_analysis": {
             "home_goals_average": home_goals,
@@ -81,5 +93,5 @@ def analyze_match(match: dict) -> dict:
             )
         },
         "status": "analysis_complete"
-    }
-
+  }
+  
