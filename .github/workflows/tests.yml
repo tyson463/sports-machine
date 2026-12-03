@@ -1,3 +1,4 @@
+
 name: OpportunityOS Tests
 
 on:
@@ -18,7 +19,11 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
       - name: Run tests
-        run: pytest
+        run: python -m pytest -v test_scoring.py
+        
+        
