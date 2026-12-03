@@ -2,24 +2,36 @@ from fastapi import FastAPI
 from opportunity_service import add_opportunity, get_opportunities
 from database import initialize_database
 from scoring import score_opportunity
+
 app = FastAPI(
-    title="OpportunityOS",
-    description="AI-powered opportunity discovery platform",
+    title="Sports Machine",
+    description="Football intelligence and match analysis platform",
     version="0.1.0"
 )
 
 initialize_database()
 
+
 @app.get("/")
 def home():
     return {
         "status": "active",
-        "message": "OpportunityOS engine is running!"
+        "message": "Sports Machine is running!"
     }
+
 
 @app.get("/health")
 def health():
     return {"healthy": True}
+
+
+@app.get("/football/health")
+def football_health():
+    return {
+        "status": "active",
+        "module": "football intelligence"
+    }
+
 
 @app.post("/opportunities")
 def create_opportunity(
@@ -33,9 +45,12 @@ def create_opportunity(
         title, description, category, source, url
     )
 
+
 @app.get("/opportunities")
 def list_opportunities():
     return get_opportunities()
+
+
 @app.get("/opportunities/scored")
 def list_scored_opportunities():
     opportunities = get_opportunities()
