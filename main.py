@@ -2,8 +2,8 @@
 from fastapi import FastAPI
 from opportunity_service import add_opportunity, get_opportunities
 from database import initialize_database
-from scoring import score_opportunity
 from football_service import analyze_match
+
 app = FastAPI(
     title="Sports Machine",
     description="Football intelligence and match analysis platform",
@@ -68,6 +68,16 @@ def list_scored_opportunities():
     opportunities = get_opportunities()
 
     results = []
+
+    for opportunity in opportunities:
+        results.append({
+            **dict(opportunity),
+            "score": opportunity["score"]
+        })
+
+    return results
+
+
 @app.post("/football/analyze")
 def football_analyze(match: dict):
     try:
@@ -77,11 +87,5 @@ def football_analyze(match: dict):
             "status": "error",
             "message": str(error)
         }
-    for opportunity in opportunities:
-        results.append({
-            **dict(opportunity),
-            "score": opportunity["score"]
-        })
-
-    return results
+        
 
