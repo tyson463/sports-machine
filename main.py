@@ -5,6 +5,7 @@ from opportunity_service import add_opportunity, get_opportunities
 from database import initialize_database
 from football_service import analyze_match
 from football_data import create_fixture
+from fixture_service import save_fixture, get_fixtures
 
 
 app = FastAPI(
@@ -86,10 +87,7 @@ def football_analyze(match: dict):
     try:
         return analyze_match(match)
     except (KeyError, ValueError) as error:
-        raise HTTPException(
-            status_code=422,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @app.post("/football/fixtures/validate")
@@ -102,14 +100,19 @@ def validate_football_fixture(fixture: dict):
             fixture.get("competition")
         )
 
+        storage_result = save_fixture(validated_fixture)
+
         return {
             "status": "valid",
+            "storage": storage_result,
             "fixture": validated_fixture
         }
 
     except ValueError as error:
-        raise HTTPException(
-            status_code=422,
-            detail=str(error)
-        )
-        
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.get("/football/fixtures")
+def list_football_fixtures():
+    return get_fixtures()
+    
