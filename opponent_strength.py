@@ -1,3 +1,13 @@
+import math
+
+
+def _clean_name(name):
+    """Standardize a team name so 'Arsenal ' and 'arsenal' match."""
+    if not isinstance(name, str):
+        return None
+    cleaned = " ".join(name.strip().lower().split())
+    return cleaned or None
+
 
 def analyze_opponent_strength(matches, team, team_ratings):
     """
@@ -7,30 +17,43 @@ def analyze_opponent_strength(matches, team, team_ratings):
     team ratings. Higher ratings mean stronger teams.
     """
 
+    team_key = _clean_name(team)
+
+    ratings_by_name = {}
+    for name, value in team_ratings.items():
+        key = _clean_name(name)
+        if key is None:
+            continue
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+        ):
+            continue
+        ratings_by_name[key] = value
+
     opponents = []
 
     for match in matches:
         if match.get("status") != "completed":
             continue
 
-        if match["home_team"] == team:
-            opponent = match["away_team"]
-        elif match["away_team"] == team:
-            opponent = match["home_team"]
+        home_key = _clean_name(match.get("home_team"))
+        away_key = _clean_name(match.get("away_team"))
+
+        if home_key == team_key:
+            opponent_key = away_key
+        elif away_key == team_key:
+            opponent_key = home_key
         else:
             continue
 
-        if opponent not in team_ratings:
-            continue
-
-        rating = team_ratings[opponent]
-
-        if not isinstance(rating, (int, float)):
+        if opponent_key not in ratings_by_name:
             continue
 
         opponents.append({
-            "team": opponent,
-            "rating": rating
+            "team": opponent_key,
+            "rating": ratings_by_name[opponent_key]
         })
 
     total = len(opponents)
@@ -55,4 +78,4 @@ def analyze_opponent_strength(matches, team, team_ratings):
         "strongest_opponent_rating": max(ratings),
         "weakest_opponent_rating": min(ratings)
     }
-  
+    
