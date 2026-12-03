@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from opportunity_service import add_opportunity, get_opportunities
 from database import initialize_database
-
+from scoring import score_opportunity
 app = FastAPI(
     title="OpportunityOS",
     description="AI-powered opportunity discovery platform",
@@ -36,3 +36,18 @@ def create_opportunity(
 @app.get("/opportunities")
 def list_opportunities():
     return get_opportunities()
+@app.get("/opportunities/scored")
+def list_scored_opportunities():
+    opportunities = get_opportunities()
+
+    results = []
+
+    for opportunity in opportunities:
+        scoring = score_opportunity(opportunity)
+
+        results.append({
+            **opportunity,
+            **scoring
+        })
+
+    return results
