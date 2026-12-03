@@ -1,9 +1,10 @@
 
-name: OpportunityOS Tests
+name: Sports Machine Tests
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -25,5 +26,6 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v test_scoring.py
+        
         
         
