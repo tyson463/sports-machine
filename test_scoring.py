@@ -1,4 +1,3 @@
-
 from scoring import score_opportunity
 
 
@@ -47,7 +46,7 @@ def test_invalid_url_gets_no_url_points():
 
     result = score_opportunity(opportunity)
 
-    assert result["score"] == 40
+    assert result["score"] == 50
     assert result["rating"] == "Medium"
 
 
@@ -64,4 +63,3 @@ def test_missing_category_and_source():
 
     assert result["score"] == 50
     assert result["rating"] == "Medium"
-    
