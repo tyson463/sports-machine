@@ -38,4 +38,4 @@ def test_loader_skips_invalid_rows(tmp_path):
     )
 
     assert load_matches(str(csv_file)) == []
-  
+    
