@@ -1,0 +1,38 @@
+name: Weekly picks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  picks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download results and fixtures
+        run: |
+          for league in E0 D1 SP1 I1 F1; do
+            mkdir -p leagues/$league/data
+            for season in 2122 2223 2324 2425 2526 2627; do
+              curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
+            done
+          done
+          curl -fsSL https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
+
+      - name: Make picks
+        run: python picks_week.py
+
+      - name: Save picks to the repo
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add picks
+          git diff --cached --quiet || git commit -m "Save weekly picks"
+          git push
