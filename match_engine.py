@@ -8,6 +8,26 @@ from squad_intelligence import compare_squads
 RECENT_GAMES = 5
 
 
+def _clean_name(name):
+    if not isinstance(name, str):
+        return None
+    cleaned = " ".join(name.strip().lower().split())
+    return cleaned or None
+
+
+def _lookup_rating(team_ratings, team):
+    """Find a team's rating, ignoring capitals and extra spaces."""
+    key = _clean_name(team)
+
+    for name, value in team_ratings.items():
+        if _clean_name(name) != key:
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+
+    return None
+
+
 def analyze_match(
     matches,
     home_team,
@@ -47,6 +67,10 @@ def analyze_match(
         ),
         "squad_comparison": compare_squads(
             home_players, away_players
-        )
+        ),
+        "ratings": {
+            "home_rating": _lookup_rating(team_ratings, home_team),
+            "away_rating": _lookup_rating(team_ratings, away_team)
+        }
     }
     
