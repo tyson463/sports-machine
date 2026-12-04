@@ -1,3 +1,4 @@
+
 name: Leagues test
 
 on:
@@ -6,6 +7,7 @@ on:
 jobs:
   leagues:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v5
 
@@ -15,13 +17,28 @@ jobs:
 
       - name: Download past results
         run: |
+          set -e
           for league in E0 D1 SP1 I1 F1; do
             mkdir -p leagues/$league/data
             for season in 2122 2223 2324 2425 2526; do
-              curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
+              curl -fsSL \
+                https://www.football-data.co.uk/mmz4281/$season/$league.csv \
+                -o leagues/$league/data/$season.csv \
+                || echo "WARNING: $league $season download failed"
             done
           done
-          ls -l leagues/*/data
+
+          find leagues -type f -name "*.csv" -ls
 
       - name: Run league test
-        run: python leagues_test.py
+        run: |
+          if [ -f leagues_test.py ]; then
+            python leagues_test.py
+          elif [ -f tests/leagues_test.py ]; then
+            python tests/leagues_test.py
+          else
+            echo "ERROR: No league test file found."
+            find . -name "*league*test*.py" -o -name "test_league*.py"
+            exit 1
+          fi
+          
