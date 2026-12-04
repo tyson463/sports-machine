@@ -41,6 +41,8 @@ def main():
     engine_correct_on_book = 0
     engine_log_loss_on_book = 0.0
 
+    by_season = {}
+
     for match in matches:
         history = [
             item for item in matches
@@ -90,18 +92,44 @@ def main():
         if prediction["pick"] == actual:
             bucket["right"] += 1
 
+        season = match.get("season", "unknown")
+
+        season_stats = by_season.setdefault(
+            season,
+            {
+                "total": 0,
+                "correct": 0,
+                "log_loss": 0.0,
+                "book_total": 0,
+                "book_correct": 0,
+                "book_log_loss": 0.0,
+            }
+        )
+
+        season_stats["total"] += 1
+        season_stats["log_loss"] += engine_loss
+
+        if prediction["pick"] == actual:
+            season_stats["correct"] += 1
+
         if match["odds"]:
             book_probs = odds_to_probs(match["odds"])
             book_pick = max(book_probs, key=book_probs.get)
 
-            book_total += 1
-            book_log_loss_sum += -math.log(
+            bookmaker_loss = -math.log(
                 max(book_probs[actual], 1e-9)
             )
+
+            book_total += 1
+            book_log_loss_sum += bookmaker_loss
             engine_log_loss_on_book += engine_loss
+
+            season_stats["book_total"] += 1
+            season_stats["book_log_loss"] += bookmaker_loss
 
             if book_pick == actual:
                 book_correct += 1
+                season_stats["book_correct"] += 1
 
             if prediction["pick"] == actual:
                 engine_correct_on_book += 1
@@ -137,10 +165,43 @@ def main():
                     f"({bucket['n']} matches)"
                 )
 
+    lines.append("")
+    lines.append("## Season-by-season performance")
+
+    for season in sorted(by_season):
+        stats = by_season[season]
+
+        lines.append("")
+        lines.append(f"### Season {season}")
+        lines.append(f"- Matches predicted: {stats['total']}")
+        lines.append(
+            f"- Engine accuracy: "
+            f"{stats['correct'] / stats['total']:.1%}"
+        )
+        lines.append(
+            f"- Engine log loss: "
+            f"{stats['log_loss'] / stats['total']:.3f}"
+        )
+
+        if stats["book_total"]:
+            lines.append(
+                f"- Matches with bookmaker odds: {stats['book_total']}"
+            )
+            lines.append(
+                f"- Bookmaker accuracy: "
+                f"{stats['book_correct'] / stats['book_total']:.1%}"
+            )
+            lines.append(
+                f"- Bookmaker log loss: "
+                f"{stats['book_log_loss'] / stats['book_total']:.3f}"
+            )
+        else:
+            lines.append("- Bookmaker comparison: no odds found")
+
     if book_total:
         lines.append("")
         lines.append(
-            f"Bookmaker comparison ({book_total} matches with odds):"
+            f"## Overall bookmaker comparison ({book_total} matches)"
         )
         lines.append(
             f"- Engine accuracy: "
@@ -173,4 +234,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+        
