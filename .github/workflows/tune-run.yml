@@ -24,4 +24,4 @@ jobs:
           ls -l data
 
       - name: Run tuning
-        run: python tune.py
+        run: python elo_test.py
