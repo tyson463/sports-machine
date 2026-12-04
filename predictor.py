@@ -3,17 +3,17 @@ import math
 # How much each piece of evidence matters. These are starting guesses.
 # They should be tuned against real past results (backtesting).
 WEIGHTS = {
-    "form": 0.4,
-    "venue": 0.25,
-    "opponents": 0.2,
+    "form": 0.096,
+    "venue": 0.032,
+    "opponents": 1.981,
     "rest": 0.3,
     "squad": 1.0,
-    "strength": 1.5,
+    "strength": 0.932,
 }
 
-HOME_ADVANTAGE = 0.15
-DRAW_BASE = 0.35
-SHARPNESS = 1.5
+HOME_ADVANTAGE = 0.127
+DRAW_BASE = 0.286
+SHARPNESS = 3.0
 
 
 def _points_rating(wins, draws, played):
