@@ -3,11 +3,12 @@ import math
 # How much each piece of evidence matters. These are starting guesses.
 # They should be tuned against real past results (backtesting).
 WEIGHTS = {
-    "form": 1.0,
-    "venue": 0.8,
-    "opponents": 0.4,
+    "form": 0.8,
+    "venue": 0.5,
+    "opponents": 0.2,
     "rest": 0.3,
     "squad": 1.0,
+    "strength": 1.5,
 }
 
 HOME_ADVANTAGE = 0.25
@@ -90,6 +91,20 @@ def _squad_difference(squad_comparison):
     return (home_score - away_score) / 100
 
 
+def _strength_difference(ratings):
+    """
+    Gap in team strength ratings (Elo style).
+    A 400 point gap counts as 1.0 and is capped at 1.5.
+    """
+    if not isinstance(ratings, dict):
+        return None
+    home_rating = ratings.get("home_rating")
+    away_rating = ratings.get("away_rating")
+    if home_rating is None or away_rating is None:
+        return None
+    return max(-1.5, min(1.5, (home_rating - away_rating) / 400))
+
+
 def predict_match(report):
     """
     Turn the report from match_engine.analyze_match into
@@ -117,6 +132,7 @@ def predict_match(report):
             report.get("away_congestion"),
         ),
         "squad": _squad_difference(report.get("squad_comparison")),
+        "strength": _strength_difference(report.get("ratings")),
     }
 
     used = {k: v for k, v in components.items() if v is not None}
@@ -162,5 +178,5 @@ def predict_match(report):
         "data_coverage": round(coverage, 2),
         "missing_data": missing,
         "reasons": reasons,
-  }
-  
+    }
+    
