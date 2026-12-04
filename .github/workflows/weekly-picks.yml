@@ -24,15 +24,34 @@ jobs:
               curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
             done
           done
-          curl -fsSL https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
+          curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
+
+      - name: Check downloads
+        run: |
+          {
+            echo "## Download check"
+            echo "Season files downloaded: $(find leagues -name '*.csv' | wc -l)"
+            ls -l fixtures.csv || echo "fixtures.csv is MISSING"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          test -s fixtures.csv
 
       - name: Make picks
-        run: python picks_week.py
+        run: |
+          python picks_week.py 2>&1 | tee picks_log.txt
+          {
+            echo ""
+            echo "## Script output (first lines)"
+            head -n 15 picks_log.txt
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save picks to the repo
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add picks
-          git diff --cached --quiet || git commit -m "Save weekly picks"
-          git push
+          if ls picks/*.csv >/dev/null 2>&1; then
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add picks
+            git diff --cached --quiet || git commit -m "Save weekly picks"
+            git push
+          else
+            echo "No picks file was created." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
