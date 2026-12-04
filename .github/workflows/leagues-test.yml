@@ -1,0 +1,27 @@
+name: Leagues test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  leagues:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download past results
+        run: |
+          for league in E0 D1 SP1 I1 F1; do
+            mkdir -p leagues/$league/data
+            for season in 2122 2223 2324 2425 2526; do
+              curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
+            done
+          done
+          ls -l leagues/*/data
+
+      - name: Run league test
+        run: python leagues_test.py
