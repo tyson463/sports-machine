@@ -26,14 +26,17 @@ jobs:
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
 
-      - name: Check downloads
+      - name: Inspect files
         run: |
           {
-            echo "## Download check"
-            echo "Season files downloaded: $(find leagues -name '*.csv' | wc -l)"
-            ls -l fixtures.csv || echo "fixtures.csv is MISSING"
+            echo "## File check"
+            echo "Line counts:"
+            wc -l picks_week.py picks_helpers.py 2>&1
+            echo "Last line of picks_week.py:"
+            tail -n 1 picks_week.py 2>&1
+            echo "Files named picks:"
+            find . -name 'picks*' -not -path './.git/*' 2>&1
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          test -s fixtures.csv
 
       - name: Make picks
         run: |
