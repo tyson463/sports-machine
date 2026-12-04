@@ -2,10 +2,12 @@
 import math
 import os
 
+
 from historical_data import load_matches, parse_date
 from elo import build_elo_ratings
 from match_engine import analyze_match
 from predictor import predict_match
+
 
 MIN_GAMES = 3
 
@@ -38,7 +40,9 @@ def apply_temperature(probabilities, temperature):
 
 def calculate_log_loss(records, temperature):
     if not records or temperature <= 0:
-        raise ValueError("Records must not be empty and temperature must be positive.")
+        raise ValueError(
+            "Records must not be empty and temperature must be positive."
+        )
 
     total_loss = 0.0
 
@@ -52,6 +56,69 @@ def calculate_log_loss(records, temperature):
         total_loss -= math.log(max(actual_probability, 1e-9))
 
     return total_loss / len(records)
+
+
+def bootstrap_calibration_improvement(
+    records,
+    temperature,
+    iterations=2000,
+    seed=42
+):
+    import random
+
+    if not records:
+        raise ValueError("Records must not be empty.")
+
+    rng = random.Random(seed)
+    improvements = []
+
+    for record in records:
+        actual = record["actual"]
+
+        raw_probability = max(
+            record["probabilities"][actual],
+            1e-9
+        )
+
+        calibrated = apply_temperature(
+            record["probabilities"],
+            temperature
+        )
+
+        calibrated_probability = max(
+            calibrated[actual],
+            1e-9
+        )
+
+        raw_loss = -math.log(raw_probability)
+        calibrated_loss = -math.log(calibrated_probability)
+
+        improvements.append(raw_loss - calibrated_loss)
+
+    observed_improvement = sum(improvements) / len(improvements)
+
+    bootstrap_means = []
+
+    for _ in range(iterations):
+        sample = [
+            improvements[rng.randrange(len(improvements))]
+            for _ in improvements
+        ]
+
+        bootstrap_means.append(
+            sum(sample) / len(sample)
+        )
+
+    bootstrap_means.sort()
+
+    lower_index = int(0.025 * (iterations - 1))
+    upper_index = int(0.975 * (iterations - 1))
+
+    return (
+        observed_improvement,
+        bootstrap_means[lower_index],
+        bootstrap_means[upper_index],
+    )
 
 
 def main():
@@ -220,6 +287,7 @@ def main():
     # Evaluate the selected temperature on the untouched holdout.
     raw_test_loss = None
     calibrated_test_loss = None
+    bootstrap_result = None
 
     if (
         training_records
@@ -232,6 +300,11 @@ def main():
         )
 
         calibrated_test_loss = calculate_log_loss(
+            test_records,
+            best_temperature
+        )
+
+        bootstrap_result = bootstrap_calibration_improvement(
             test_records,
             best_temperature
         )
@@ -263,6 +336,36 @@ def main():
         ])
     else:
         lines.append("- Holdout evaluation: insufficient data")
+
+    if bootstrap_result is not None:
+        observed, lower, upper = bootstrap_result
+
+        lines.extend([
+            "",
+            "## Paired bootstrap validation",
+            "- Bootstrap iterations: 2000",
+            f"- Average log-loss improvement: {observed:.4f}",
+            f"- 95% confidence interval: [{lower:.4f}, {upper:.4f}]",
+        ])
+
+        if lower > 0:
+            lines.append(
+                "- Result: interval is above zero; evidence of improvement."
+            )
+        elif upper < 0:
+            lines.append(
+                "- Result: interval is below zero; evidence of worse performance."
+            )
+        else:
+            lines.append(
+                "- Result: interval includes zero; improvement is inconclusive."
+            )
+    else:
+        lines.extend([
+            "",
+            "## Paired bootstrap validation",
+            "- Result: insufficient data for validation.",
+        ])
 
     if total:
         lines.append(f"Engine accuracy: {correct / total:.1%}")
@@ -382,4 +485,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+                       
