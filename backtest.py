@@ -100,7 +100,6 @@ def main():
     log_loss_sum = 0.0
     by_confidence = {}
 
-    # Bookmaker comparison (only matches that have odds)
     book_total = 0
     book_correct = 0
     book_log_loss_sum = 0.0
@@ -170,8 +169,48 @@ def main():
     ]
 
     if total:
-        lines += [
-            f"Engine accuracy: {correct / total:.1%}",
-            f"Always-pick-home baseline: {home_baseline_correct / total:.1%}",
-            f"Log loss (lower is better): {log_loss_sum / total:.3f}",
-            "",
+        lines.append(f"Engine accuracy: {correct / total:.1%}")
+        lines.append(
+            f"Always-pick-home baseline: {home_baseline_correct / total:.1%}"
+        )
+        lines.append(
+            f"Log loss (lower is better): {log_loss_sum / total:.3f}"
+        )
+        lines.append("")
+        lines.append("Accuracy by confidence:")
+        for level in ("high", "medium", "low"):
+            bucket = by_confidence.get(level)
+            if bucket:
+                lines.append(
+                    f"- {level}: {bucket['right'] / bucket['n']:.1%} "
+                    f"({bucket['n']} matches)"
+                )
+
+    if book_total:
+        lines.append("")
+        lines.append(f"Bookmaker comparison ({book_total} matches with odds):")
+        lines.append(
+            f"- Engine accuracy: {engine_correct_on_book / book_total:.1%}"
+        )
+        lines.append(f"- Bookmaker accuracy: {book_correct / book_total:.1%}")
+        lines.append(
+            f"- Engine log loss: {engine_log_loss_on_book / book_total:.3f}"
+        )
+        lines.append(
+            f"- Bookmaker log loss: {book_log_loss_sum / book_total:.3f}"
+        )
+    else:
+        lines.append("")
+        lines.append("Bookmaker comparison: no odds found in the data.")
+
+    report_text = "\n".join(lines)
+    print(report_text)
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(report_text + "\n")
+
+
+if __name__ == "__main__":
+    main()
