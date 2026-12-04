@@ -26,9 +26,7 @@ def read_odds(row):
         except (KeyError, TypeError, ValueError):
             continue
 
-        if (
-            home > 1 and draw > 1 and away > 1
-        ):
+        if home > 1 and draw > 1 and away > 1:
             return (home, draw, away)
 
     return None
@@ -67,8 +65,15 @@ def load_matches(data_pattern="data/*.csv"):
                 else:
                     result = "away"
 
+                season_start = date.year if date.month >= 7 else date.year - 1
+                season = (
+                    f"{season_start % 100:02d}"
+                    f"{(season_start + 1) % 100:02d}"
+                )
+
                 matches.append({
                     "date": date,
+                    "season": season,
                     "home_team": home,
                     "away_team": away,
                     "home_goals": home_goals,
@@ -83,4 +88,4 @@ def load_matches(data_pattern="data/*.csv"):
 
     matches.sort(key=lambda match: match["date"])
     return matches
-                  
+    
