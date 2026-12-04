@@ -67,16 +67,18 @@ def main():
     book_total = 0
     book_correct = 0
     book_log_loss_sum = 0.0
-    engine_correct_on_book = 0
+        engine_correct_on_book = 0
     engine_log_loss_on_book = 0.0
 
     by_season = {}
-prediction_records = []
+    prediction_records = []
+
     for match in matches:
         history = [
             item for item in matches
             if item["date"] < match["date"]
-        ]
+    ]
+
 
         ratings = build_elo_ratings(history)
 
