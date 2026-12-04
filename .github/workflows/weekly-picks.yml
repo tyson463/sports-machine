@@ -40,7 +40,7 @@ jobs:
 
       - name: Make picks
         run: |
-          python -c "import picks_week; picks_week.main()" 2>&1 | tee picks_log.txt
+          python picks_run.py 2>&1 | tee picks_log.txt"import picks_week; picks_week.main()" 2>&1 | tee picks_log.txt
           {
             echo ""
             echo "## Script output (first lines)"
