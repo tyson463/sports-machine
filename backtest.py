@@ -20,6 +20,31 @@ def parse_date(text):
     return None
 
 
+def read_odds(row):
+    """Return (home, draw, away) decimal odds, or None if missing."""
+    for prefix in ("B365", "Avg"):
+        try:
+            h = float(row[prefix + "H"])
+            d = float(row[prefix + "D"])
+            a = float(row[prefix + "A"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if h > 1 and d > 1 and a > 1:
+            return (h, d, a)
+    return None
+
+
+def odds_to_probs(odds):
+    """Turn odds into probabilities, removing the bookmaker's margin."""
+    raw = [1 / o for o in odds]
+    total = sum(raw)
+    return {
+        "home": raw[0] / total,
+        "draw": raw[1] / total,
+        "away": raw[2] / total,
+    }
+
+
 def load_matches():
     matches = []
 
@@ -55,6 +80,7 @@ def load_matches():
                     "status": "completed",
                     "kickoff": date.strftime("%Y-%m-%dT15:00:00+00:00"),
                     "result": result,
+                    "odds": read_odds(row),
                 })
 
     matches.sort(key=lambda m: m["date"])
@@ -73,6 +99,13 @@ def main():
     home_baseline_correct = 0
     log_loss_sum = 0.0
     by_confidence = {}
+
+    # Bookmaker comparison (only matches that have odds)
+    book_total = 0
+    book_correct = 0
+    book_log_loss_sum = 0.0
+    engine_correct_on_book = 0
+    engine_log_loss_on_book = 0.0
 
     for match in matches:
         history = [m for m in matches if m["date"] < match["date"]]
@@ -98,9 +131,10 @@ def main():
         prediction = predict_match(report)
         actual = match["result"]
         chance = prediction["probabilities"][actual]
+        engine_loss = -math.log(max(chance, 1e-9))
 
         total += 1
-        log_loss_sum += -math.log(max(chance, 1e-9))
+        log_loss_sum += engine_loss
 
         if prediction["pick"] == actual:
             correct += 1
@@ -115,6 +149,19 @@ def main():
         if prediction["pick"] == actual:
             bucket["right"] += 1
 
+        if match["odds"]:
+            book_probs = odds_to_probs(match["odds"])
+            book_pick = max(book_probs, key=book_probs.get)
+
+            book_total += 1
+            book_log_loss_sum += -math.log(max(book_probs[actual], 1e-9))
+            engine_log_loss_on_book += engine_loss
+
+            if book_pick == actual:
+                book_correct += 1
+            if prediction["pick"] == actual:
+                engine_correct_on_book += 1
+
     lines = [
         "# Sports Machine backtest",
         "",
@@ -128,25 +175,3 @@ def main():
             f"Always-pick-home baseline: {home_baseline_correct / total:.1%}",
             f"Log loss (lower is better): {log_loss_sum / total:.3f}",
             "",
-            "Accuracy by confidence:",
-        ]
-        for level in ("high", "medium", "low"):
-            bucket = by_confidence.get(level)
-            if bucket:
-                lines.append(
-                    f"- {level}: {bucket['right'] / bucket['n']:.1%} "
-                    f"({bucket['n']} matches)"
-                )
-
-    report_text = "\n".join(lines)
-    print(report_text)
-
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        with open(summary_path, "a", encoding="utf-8") as handle:
-            handle.write(report_text + "\n")
-
-
-if __name__ == "__main__":
-    main()
-                
