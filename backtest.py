@@ -20,6 +20,8 @@ def odds_to_probs(odds):
         "draw": raw[1] / total,
         "away": raw[2] / total,
     }
+
+
 def apply_temperature(probabilities, temperature):
     adjusted = {
         outcome: max(probabilities[outcome], 1e-9) ** (1 / temperature)
@@ -35,6 +37,9 @@ def apply_temperature(probabilities, temperature):
 
 
 def calculate_log_loss(records, temperature):
+    if not records or temperature <= 0:
+        raise ValueError("Records must not be empty and temperature must be positive.")
+
     total_loss = 0.0
 
     for record in records:
@@ -48,6 +53,7 @@ def calculate_log_loss(records, temperature):
 
     return total_loss / len(records)
 
+
 def main():
     matches = load_matches()
 
@@ -60,14 +66,16 @@ def main():
     home_baseline_correct = 0
     log_loss_sum = 0.0
     by_confidence = {}
+
     calibration = {
         i: {"predicted": 0.0, "actual": 0, "count": 0}
         for i in range(10)
     }
+
     book_total = 0
     book_correct = 0
     book_log_loss_sum = 0.0
-        engine_correct_on_book = 0
+    engine_correct_on_book = 0
     engine_log_loss_on_book = 0.0
 
     by_season = {}
@@ -77,8 +85,7 @@ def main():
         history = [
             item for item in matches
             if item["date"] < match["date"]
-    ]
-
+        ]
 
         ratings = build_elo_ratings(history)
 
@@ -101,11 +108,13 @@ def main():
         prediction = predict_match(report)
         actual = match["result"]
         probabilities = prediction["probabilities"]
-prediction_records.append({
-    "season": match.get("season", "unknown"),
-    "probabilities": probabilities,
-    "actual": actual,
-})
+
+        prediction_records.append({
+            "season": match.get("season", "unknown"),
+            "probabilities": probabilities,
+            "actual": actual,
+        })
+
         for outcome in ("home", "draw", "away"):
             probability = probabilities[outcome]
             bucket_index = min(int(probability * 10), 9)
@@ -115,7 +124,8 @@ prediction_records.append({
 
             if actual == outcome:
                 calibration[bucket_index]["actual"] += 1
-        chance = prediction["probabilities"][actual]
+
+        chance = probabilities[actual]
         engine_loss = -math.log(max(chance, 1e-9))
 
         total += 1
@@ -178,6 +188,8 @@ prediction_records.append({
 
             if prediction["pick"] == actual:
                 engine_correct_on_book += 1
+
+    # Separate earlier seasons from the untouched 2025-26 holdout.
     training_records = [
         record for record in prediction_records
         if record["season"] != "2526"
@@ -186,9 +198,12 @@ prediction_records.append({
     test_records = [
         record for record in prediction_records
         if record["season"] == "2526"
-            ]    best_temperature = None
+    ]
+
+    best_temperature = None
     best_training_loss = float("inf")
 
+    # Select temperature using training seasons only.
     if training_records:
         for step in range(50, 201, 5):
             temperature = step / 100
@@ -200,10 +215,17 @@ prediction_records.append({
 
             if loss < best_training_loss:
                 best_training_loss = loss
-                best_temperature = temperature    raw_test_loss = None
+                best_temperature = temperature
+
+    # Evaluate the selected temperature on the untouched holdout.
+    raw_test_loss = None
     calibrated_test_loss = None
 
-    if training_records and test_records and best_temperature is not None:
+    if (
+        training_records
+        and test_records
+        and best_temperature is not None
+    ):
         raw_test_loss = calculate_log_loss(
             test_records,
             1.0
@@ -213,12 +235,15 @@ prediction_records.append({
             test_records,
             best_temperature
         )
+
     lines = [
         "# Sports Machine backtest",
         "",
         f"Matches loaded: {len(matches)}",
         f"Matches predicted: {total}",
-    ]    lines.extend([
+    ]
+
+    lines.extend([
         "",
         "## Temporal temperature calibration",
         f"- Training predictions: {len(training_records)}",
@@ -262,6 +287,7 @@ prediction_records.append({
                     f"{bucket['right'] / bucket['n']:.1%} "
                     f"({bucket['n']} matches)"
                 )
+
     lines.append("")
     lines.append("## Probability calibration")
     lines.append(
@@ -286,6 +312,7 @@ prediction_records.append({
             f"Actual {actual_rate:.1%}, "
             f"Count {bucket['count']}"
         )
+
     lines.append("")
     lines.append("## Season-by-season performance")
 
@@ -354,5 +381,5 @@ prediction_records.append({
 
 
 if __name__ == "__main__":
-        main()
-        
+    main()
+    
