@@ -30,15 +30,7 @@ jobs:
 
           find leagues -type f -name "*.csv" -ls
 
+      
       - name: Run league test
-        run: |
-          if [ -f leagues_test.py ]; then
-            python leagues_test.py
-          elif [ -f tests/leagues_test.py ]; then
-            python tests/leagues_test.py
-          else
-            echo "ERROR: No league test file found."
-            find . -name "*league*test*.py" -o -name "test_league*.py"
-            exit 1
-          fi
-          
+        run: python league_test.py
+        
