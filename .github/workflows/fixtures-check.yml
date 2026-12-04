@@ -1,0 +1,19 @@
+name: Fixtures check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and count
+        run: |
+          curl -fsSL https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "download failed"
+          {
+            echo "Fixtures per league (first column):"
+            cut -d, -f1 fixtures.csv | sort | uniq -c
+            echo ""
+            echo "First 3 lines:"
+            head -n 3 fixtures.csv
+          } | tee -a "$GITHUB_STEP_SUMMARY"
