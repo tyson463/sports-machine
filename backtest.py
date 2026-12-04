@@ -20,7 +20,33 @@ def odds_to_probs(odds):
         "draw": raw[1] / total,
         "away": raw[2] / total,
     }
+def apply_temperature(probabilities, temperature):
+    adjusted = {
+        outcome: max(probabilities[outcome], 1e-9) ** (1 / temperature)
+        for outcome in ("home", "draw", "away")
+    }
 
+    total = sum(adjusted.values())
+
+    return {
+        outcome: value / total
+        for outcome, value in adjusted.items()
+    }
+
+
+def calculate_log_loss(records, temperature):
+    total_loss = 0.0
+
+    for record in records:
+        probabilities = apply_temperature(
+            record["probabilities"],
+            temperature
+        )
+
+        actual_probability = probabilities[record["actual"]]
+        total_loss -= math.log(max(actual_probability, 1e-9))
+
+    return total_loss / len(records)
 
 def main():
     matches = load_matches()
@@ -45,7 +71,7 @@ def main():
     engine_log_loss_on_book = 0.0
 
     by_season = {}
-
+prediction_records = []
     for match in matches:
         history = [
             item for item in matches
@@ -73,7 +99,11 @@ def main():
         prediction = predict_match(report)
         actual = match["result"]
         probabilities = prediction["probabilities"]
-
+prediction_records.append({
+    "season": match.get("season", "unknown"),
+    "probabilities": probabilities,
+    "actual": actual,
+})
         for outcome in ("home", "draw", "away"):
             probability = probabilities[outcome]
             bucket_index = min(int(probability * 10), 9)
@@ -146,13 +176,66 @@ def main():
 
             if prediction["pick"] == actual:
                 engine_correct_on_book += 1
+    training_records = [
+        record for record in prediction_records
+        if record["season"] != "2526"
+    ]
 
+    test_records = [
+        record for record in prediction_records
+        if record["season"] == "2526"
+            ]    best_temperature = None
+    best_training_loss = float("inf")
+
+    if training_records:
+        for step in range(50, 201, 5):
+            temperature = step / 100
+
+            loss = calculate_log_loss(
+                training_records,
+                temperature
+            )
+
+            if loss < best_training_loss:
+                best_training_loss = loss
+                best_temperature = temperature    raw_test_loss = None
+    calibrated_test_loss = None
+
+    if training_records and test_records and best_temperature is not None:
+        raw_test_loss = calculate_log_loss(
+            test_records,
+            1.0
+        )
+
+        calibrated_test_loss = calculate_log_loss(
+            test_records,
+            best_temperature
+        )
     lines = [
         "# Sports Machine backtest",
         "",
         f"Matches loaded: {len(matches)}",
         f"Matches predicted: {total}",
-    ]
+    ]    lines.extend([
+        "",
+        "## Temporal temperature calibration",
+        f"- Training predictions: {len(training_records)}",
+        f"- Holdout predictions (2025-26): {len(test_records)}",
+    ])
+
+    if best_temperature is not None:
+        lines.extend([
+            f"- Selected temperature: {best_temperature:.2f}",
+            f"- Training log loss: {best_training_loss:.3f}",
+        ])
+
+    if raw_test_loss is not None:
+        lines.extend([
+            f"- Holdout raw log loss: {raw_test_loss:.3f}",
+            f"- Holdout calibrated log loss: {calibrated_test_loss:.3f}",
+        ])
+    else:
+        lines.append("- Holdout evaluation: insufficient data")
 
     if total:
         lines.append(f"Engine accuracy: {correct / total:.1%}")
