@@ -72,7 +72,17 @@ def main():
 
         prediction = predict_match(report)
         actual = match["result"]
+        probabilities = prediction["probabilities"]
 
+        for outcome in ("home", "draw", "away"):
+            probability = probabilities[outcome]
+            bucket_index = min(int(probability * 10), 9)
+
+            calibration[bucket_index]["predicted"] += probability
+            calibration[bucket_index]["count"] += 1
+
+            if actual == outcome:
+                calibration[bucket_index]["actual"] += 1
         chance = prediction["probabilities"][actual]
         engine_loss = -math.log(max(chance, 1e-9))
 
@@ -167,7 +177,30 @@ def main():
                     f"{bucket['right'] / bucket['n']:.1%} "
                     f"({bucket['n']} matches)"
                 )
+    lines.append("")
+    lines.append("## Probability calibration")
+    lines.append(
+        "Each row compares predicted probability with actual outcome frequency."
+    )
 
+    for bucket_index in range(10):
+        bucket = calibration[bucket_index]
+
+        if bucket["count"] == 0:
+            continue
+
+        predicted_rate = bucket["predicted"] / bucket["count"]
+        actual_rate = bucket["actual"] / bucket["count"]
+
+        lower = bucket_index * 10
+        upper = lower + 10
+
+        lines.append(
+            f"- {lower}-{upper}%: "
+            f"Predicted {predicted_rate:.1%}, "
+            f"Actual {actual_rate:.1%}, "
+            f"Count {bucket['count']}"
+        )
     lines.append("")
     lines.append("## Season-by-season performance")
 
@@ -236,5 +269,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+        main()
         
