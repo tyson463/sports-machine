@@ -1,10 +1,8 @@
-# How much of a player's importance counts as "available" for each status.
-# Doubtful and unknown players are not fully missing, so they get partial
-# credit. These values are starting guesses, tune them against real results.
+
 AVAILABILITY_WEIGHTS = {
     "available": 1.0,
-    "doubtful": 0.5,
-    "unknown": 0.75,
+    "doubtful": 0.0,
+    "unknown": 0.0,
     "injured": 0.0,
     "suspended": 0.0
 }
@@ -17,7 +15,10 @@ def analyze_squad_availability(players):
     Each player should contain:
     name, team, status, position and importance.
 
-    importance is a rating from 1 to 5.
+    Importance is a rating from 1 to 5.
+
+    Only confirmed available players contribute to
+    the availability score.
     """
 
     valid_statuses = set(AVAILABILITY_WEIGHTS)
@@ -56,7 +57,9 @@ def analyze_squad_availability(players):
         results[status] += 1
 
         total_importance += importance
-        available_importance += importance * AVAILABILITY_WEIGHTS[status]
+        available_importance += (
+            importance * AVAILABILITY_WEIGHTS[status]
+        )
 
         if status != "available":
             results["missing_players"].append({
