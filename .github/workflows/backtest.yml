@@ -22,7 +22,3 @@ jobs:
 
       - name: Run backtest
         run: python backtest.py
-
-      - name: Run tuning
-        run: python tune.py
-        
