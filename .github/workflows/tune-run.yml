@@ -24,4 +24,4 @@ jobs:
           ls -l data
 
       - name: Run tuning
-        run: python shots_test.py
+        run: python shots_test2.py
