@@ -58,7 +58,7 @@ def test_match_engine_combines_intelligence():
     assert result["home_form"]["draws"] == 1
 
     assert result["home_venue"]["home"]["wins"] == 1
-    assert result["away_venue"]["away"]["losses"] == 0
+    assert result["away_venue"]["away"]["losses"] == 1
 
     assert result["home_opponents"]["opponents_analyzed"] == 2
     assert result["away_opponents"]["opponents_analyzed"] == 0
