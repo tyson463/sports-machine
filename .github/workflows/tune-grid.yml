@@ -1,0 +1,24 @@
+name: Tune grid
+
+on:
+  workflow_dispatch:
+
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download past results
+        run: |
+          mkdir -p data
+          curl -fsSL https://www.football-data.co.uk/mmz4281/2425/E0.csv -o data/2425.csv || echo "2425 download failed"
+          curl -fsSL https://www.football-data.co.uk/mmz4281/2526/E0.csv -o data/2526.csv || echo "2526 download failed"
+          ls -l data
+
+      - name: Run tuning grid
+        run: python tune_grid.py
