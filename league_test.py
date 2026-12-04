@@ -51,7 +51,7 @@ def main():
             prediction = predict_match(report, **params)
 
             if actual == "home":
-                home_right += 1
+    home_right += 1
 
             if prediction["confidence"] == "high":
                 high_n += 1
