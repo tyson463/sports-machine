@@ -36,3 +36,23 @@ def test_probabilities_add_up_to_one():
     result = predict_match(make_report(3, 3, 80, 80))
 
     total = sum(result["probabilities"].values())
+
+    assert abs(total - 1) < 0.01
+
+
+def test_missing_data_gives_low_confidence_and_does_not_crash():
+    result = predict_match({})
+
+    assert result["confidence"] == "low"
+    assert len(result["missing_data"]) == 6
+
+
+def test_higher_team_rating_raises_home_chance():
+    report = make_report(3, 3, 80, 80)
+    even = predict_match(report)
+
+    report["ratings"] = {"home_rating": 1700, "away_rating": 1500}
+    stronger = predict_match(report)
+
+    assert stronger["probabilities"]["home"] > even["probabilities"]["home"]
+    
