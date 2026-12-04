@@ -34,7 +34,10 @@ def main():
     home_baseline_correct = 0
     log_loss_sum = 0.0
     by_confidence = {}
-
+    calibration = {
+        i: {"predicted": 0.0, "actual": 0, "count": 0}
+        for i in range(10)
+    }
     book_total = 0
     book_correct = 0
     book_log_loss_sum = 0.0
