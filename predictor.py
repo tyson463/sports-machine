@@ -12,6 +12,8 @@ WEIGHTS = {
 }
 
 HOME_ADVANTAGE = 0.25
+DRAW_BASE = 0.30
+SHARPNESS = 2.0
 
 
 def _points_rating(wins, draws, played):
@@ -105,7 +107,13 @@ def _strength_difference(ratings):
     return max(-1.5, min(1.5, (home_rating - away_rating) / 400))
 
 
-def predict_match(report):
+def predict_match(
+    report,
+    weights=None,
+    home_advantage=None,
+    draw_base=None,
+    sharpness=None
+):
     """
     Turn the report from match_engine.analyze_match into
     probabilities, a pick and a confidence level.
@@ -113,6 +121,11 @@ def predict_match(report):
 
     if not isinstance(report, dict):
         raise ValueError("Report must be an object")
+
+    active_weights = {**WEIGHTS, **(weights or {})}
+    advantage = HOME_ADVANTAGE if home_advantage is None else home_advantage
+    base_draw = DRAW_BASE if draw_base is None else draw_base
+    steepness = SHARPNESS if sharpness is None else sharpness
 
     components = {
         "form": _difference(
@@ -138,10 +151,10 @@ def predict_match(report):
     used = {k: v for k, v in components.items() if v is not None}
     missing = [k for k, v in components.items() if v is None]
 
-    diff = HOME_ADVANTAGE + sum(WEIGHTS[k] * v for k, v in used.items())
+    diff = advantage + sum(active_weights[k] * v for k, v in used.items())
 
-    home_raw = 1 / (1 + math.exp(-2 * diff))
-    draw = 0.30 * math.exp(-abs(diff))
+    home_raw = 1 / (1 + math.exp(-steepness * diff))
+    draw = base_draw * math.exp(-abs(diff))
     remaining = 1 - draw
 
     probabilities = {
