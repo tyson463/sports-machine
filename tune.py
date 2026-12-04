@@ -1,3 +1,4 @@
+
 import json
 import math
 import os
@@ -32,11 +33,15 @@ BOUNDS = {
 
 
 def build_cases(matches):
-    """Build each match's report once, using only earlier games."""
+    """Build reports using only matches before each fixture."""
     cases = []
 
     for index, match in enumerate(matches):
-        history = [m for m in matches if m["date"] < match["date"]]
+        history = [
+            m for m in matches
+            if m["date"] < match["date"]
+        ]
+
         ratings = build_elo_ratings(history)
 
         report = analyze_match(
@@ -61,13 +66,22 @@ def build_cases(matches):
 
 
 def evaluate(cases, params):
-    """Return (log loss, accuracy) for these settings."""
+    """Return log loss and accuracy."""
+    if not cases:
+        raise ValueError("Cannot evaluate an empty dataset.")
+
     loss = 0.0
     right = 0
 
     for _, report, actual in cases:
         prediction = predict_match(report, **params)
-        loss += -math.log(max(prediction["probabilities"][actual], 1e-9))
+
+        probabilities = prediction["probabilities"]
+
+        loss += -math.log(
+            max(probabilities[actual], 1e-9)
+        )
+
         if prediction["pick"] == actual:
             right += 1
 
@@ -76,7 +90,10 @@ def evaluate(cases, params):
 
 def default_params():
     return {
-        "weights": {name: WEIGHTS[name] for name in TUNED_WEIGHTS},
+        "weights": {
+            name: WEIGHTS[name]
+            for name in TUNED_WEIGHTS
+        },
         "home_advantage": HOME_ADVANTAGE,
         "draw_base": DRAW_BASE,
         "sharpness": SHARPNESS,
@@ -91,16 +108,23 @@ def clip(name, value):
 def random_params(rng):
     return {
         "weights": {
-            name: rng.uniform(*BOUNDS[name]) for name in TUNED_WEIGHTS
+            name: rng.uniform(*BOUNDS[name])
+            for name in TUNED_WEIGHTS
         },
-        "home_advantage": rng.uniform(*BOUNDS["home_advantage"]),
-        "draw_base": rng.uniform(*BOUNDS["draw_base"]),
-        "sharpness": rng.uniform(*BOUNDS["sharpness"]),
+        "home_advantage": rng.uniform(
+            *BOUNDS["home_advantage"]
+        ),
+        "draw_base": rng.uniform(
+            *BOUNDS["draw_base"]
+        ),
+        "sharpness": rng.uniform(
+            *BOUNDS["sharpness"]
+        ),
     }
 
 
 def nudge(params, rng):
-    """A small random change to one setting."""
+    """Make a small random change to one parameter."""
     new = {
         "weights": dict(params["weights"]),
         "home_advantage": params["home_advantage"],
@@ -108,24 +132,47 @@ def nudge(params, rng):
         "sharpness": params["sharpness"],
     }
 
-    choice = rng.choice(TUNED_WEIGHTS + ["home_advantage", "draw_base", "sharpness"])
+    choice = rng.choice(
+        TUNED_WEIGHTS
+        + ["home_advantage", "draw_base", "sharpness"]
+    )
+
     low, high = BOUNDS[choice]
-    step = rng.gauss(0, (high - low) * 0.08)
+
+    step = rng.gauss(
+        0,
+        (high - low) * 0.08
+    )
 
     if choice in TUNED_WEIGHTS:
-        new["weights"][choice] = clip(choice, new["weights"][choice] + step)
+        new["weights"][choice] = clip(
+            choice,
+            new["weights"][choice] + step
+        )
     else:
-        new[choice] = clip(choice, new[choice] + step)
+        new[choice] = clip(
+            choice,
+            new[choice] + step
+        )
 
     return new
 
 
 def rounded(params):
     return {
-        "weights": {k: round(v, 3) for k, v in params["weights"].items()},
-        "home_advantage": round(params["home_advantage"], 3),
-        "draw_base": round(params["draw_base"], 3),
-        "sharpness": round(params["sharpness"], 3),
+        "weights": {
+            k: round(v, 3)
+            for k, v in params["weights"].items()
+        },
+        "home_advantage": round(
+            params["home_advantage"], 3
+        ),
+        "draw_base": round(
+            params["draw_base"], 3
+        ),
+        "sharpness": round(
+            params["sharpness"], 3
+        ),
     }
 
 
@@ -133,68 +180,133 @@ def main():
     matches = load_matches()
 
     if len(matches) < 200:
-        print("Not enough match data in the data folder.")
+        print("Not enough match data.")
         return
 
-    split = len(matches) // 2
-    print(f"Building reports for {len(matches)} matches...")
+    # Enforce chronological ordering.
+    matches = sorted(
+        matches,
+        key=lambda match: match["date"]
+    )
+
+    total = len(matches)
+
+    train_end = int(total * 0.60)
+    validation_end = int(total * 0.80)
+
+    print(f"Historical matches: {total}")
+    print("Building chronological reports...")
+
     cases = build_cases(matches)
 
-    train = [case for case in cases if case[0] < split]
-    test = [case for case in cases if case[0] >= split]
+    train = [
+        case for case in cases
+        if case[0] < train_end
+    ]
+
+    validation = [
+        case for case in cases
+        if train_end <= case[0] < validation_end
+    ]
+
+    test = [
+        case for case in cases
+        if case[0] >= validation_end
+    ]
+
+    if not train or not validation or not test:
+        raise ValueError(
+            "Insufficient cases for chronological split."
+        )
+
+    print(
+        f"Training: {len(train)} | "
+        f"Validation: {len(validation)} | "
+        f"Final test: {len(test)}"
+    )
 
     rng = random.Random(42)
 
     start = default_params()
     best = start
+
+    # Optimize ONLY on training data.
     best_loss, _ = evaluate(train, start)
 
     for _ in range(TRIALS):
         candidate = random_params(rng)
         loss, _ = evaluate(train, candidate)
+
         if loss < best_loss:
-            best, best_loss = candidate, loss
+            best = candidate
+            best_loss = loss
 
     for _ in range(POLISH_STEPS):
         candidate = nudge(best, rng)
         loss, _ = evaluate(train, candidate)
-        if loss < best_loss:
-            best, best_loss = candidate, loss
 
+        if loss < best_loss:
+            best = candidate
+            best_loss = loss
+
+    # Evaluate without using validation or final test
+    # to select the parameters.
     start_train = evaluate(train, start)
-    start_test = evaluate(test, start)
     best_train = evaluate(train, best)
+
+    start_validation = evaluate(validation, start)
+    best_validation = evaluate(validation, best)
+
+    start_test = evaluate(test, start)
     best_test = evaluate(test, best)
 
-    improved = best_test[0] < start_test[0]
-
     lines = [
-        "# Sports Machine tuning",
+        "# Sports Machine — Chronological Tuning",
         "",
-        f"Tuned on first {len(train)} matches, checked on the next {len(test)} (unseen).",
+        "## Dataset",
+        f"- Total historical matches: {total}",
+        f"- Training cases: {len(train)}",
+        f"- Validation cases: {len(validation)}",
+        f"- Final unseen test cases: {len(test)}",
         "",
-        "| | Log loss | Accuracy |",
-        "|---|---|---|",
-        f"| Old settings, tuned part | {start_train[0]:.3f} | {start_train[1]:.1%} |",
-        f"| New settings, tuned part | {best_train[0]:.3f} | {best_train[1]:.1%} |",
-        f"| Old settings, UNSEEN part | {start_test[0]:.3f} | {start_test[1]:.1%} |",
-        f"| New settings, UNSEEN part | {best_test[0]:.3f} | {best_test[1]:.1%} |",
+        "## Performance",
         "",
-        "Better on unseen matches: " + ("YES" if improved else "NO"),
+        "| Dataset | Settings | Log loss | Accuracy |",
+        "|---|---|---:|---:|",
+        f"| Training | Old | {start_train[0]:.3f} | {start_train[1]:.1%} |",
+        f"| Training | New | {best_train[0]:.3f} | {best_train[1]:.1%} |",
+        f"| Validation | Old | {start_validation[0]:.3f} | {start_validation[1]:.1%} |",
+        f"| Validation | New | {best_validation[0]:.3f} | {best_validation[1]:.1%} |",
+        f"| Final test | Old | {start_test[0]:.3f} | {start_test[1]:.1%} |",
+        f"| Final test | New | {best_test[0]:.3f} | {best_test[1]:.1%} |",
         "",
-        "Best settings found:",
+        "## Final test improvement",
+        f"- Log loss improvement: {start_test[0] - best_test[0]:.4f}",
+        f"- Accuracy improvement: {best_test[1] - start_test[1]:.1%}",
+        "",
+        "Final test is not used for parameter selection.",
+        "",
+        "## Best settings",
+        "```json",
         json.dumps(rounded(best), indent=2),
+        "```",
     ]
 
     text = "\n".join(lines)
+
     print(text)
 
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+
     if summary_path:
-        with open(summary_path, "a", encoding="utf-8") as handle:
+        with open(
+            summary_path,
+            "a",
+            encoding="utf-8"
+        ) as handle:
             handle.write(text + "\n")
 
 
 if __name__ == "__main__":
     main()
-  
+    
