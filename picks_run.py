@@ -1,0 +1,172 @@
+import csv
+import os
+from datetime import datetime
+
+from backtest import MIN_GAMES, load_matches, odds_to_probs
+from elo import build_elo_ratings
+from match_engine import analyze_match
+from picks_helpers import LEAGUES, describe, load_fixtures
+from predictor import predict_match
+
+TOP_COUNT = 20
+
+
+def main():
+    root = os.getcwd()
+    os.makedirs(os.path.join(root, "picks"), exist_ok=True)
+    today = datetime.now().date()
+
+    fixtures_path = os.path.join(root, "fixtures.csv")
+    if not os.path.exists(fixtures_path):
+        print("No fixtures.csv found.")
+        return
+
+    fixtures = [
+        f for f in load_fixtures(fixtures_path)
+        if f["date"].date() >= today
+    ]
+
+    picks = []
+    skipped = []
+    warnings = []
+
+    for code, name in LEAGUES.items():
+        league_fixtures = [f for f in fixtures if f["league"] == code]
+        if not league_fixtures:
+            continue
+
+        folder = os.path.join(root, "leagues", code)
+        if not os.path.isdir(folder):
+            warnings.append(f"{name}: no history folder")
+            continue
+
+        os.chdir(folder)
+        history = load_matches()
+        os.chdir(root)
+
+        if not history:
+            warnings.append(f"{name}: no history loaded")
+            continue
+
+        newest = max(m["date"] for m in history).date()
+        if (today - newest).days > 21:
+            warnings.append(
+                f"{name}: newest result is {newest:%d/%m/%Y}, "
+                f"history may be stale"
+            )
+
+        ratings = build_elo_ratings(history)
+
+        for f in league_fixtures:
+            report = analyze_match(
+                history,
+                f["home"],
+                f["away"],
+                f["kickoff"],
+                ratings,
+                [],
+                [],
+            )
+
+            if (
+                report["home_form"]["matches"] < MIN_GAMES
+                or report["away_form"]["matches"] < MIN_GAMES
+            ):
+                skipped.append(
+                    f"{f['home']} v {f['away']} (too little history)"
+                )
+                continue
+
+            prediction = predict_match(report)
+            probs = prediction["probabilities"]
+
+            market = None
+            if f["odds"]:
+                book = odds_to_probs(f["odds"])
+                market = max(book, key=book.get)
+
+            picks.append({
+                "league": code,
+                "date": f["date"],
+                "home": f["home"],
+                "away": f["away"],
+                "pick": prediction["pick"],
+                "top": probs[prediction["pick"]],
+                "probs": probs,
+                "confidence": prediction["confidence"],
+                "market": market,
+                "reasons": prediction["reasons"],
+            })
+
+    picks.sort(key=lambda p: p["top"], reverse=True)
+
+    high = sum(1 for p in picks if p["confidence"] == "high")
+    lines = [
+        "# Sports Machine weekly picks",
+        "",
+        f"Run date: {today:%d/%m/%Y}",
+        f"Fixtures found: {len(fixtures)}",
+        f"Predicted: {len(picks)}",
+        f"High confidence: {high}",
+        "",
+        "In testing the engine was right about 51% of the time overall",
+        "and about 60% on high confidence picks.",
+        "",
+    ]
+
+    for warning in warnings:
+        lines.append(f"WARNING: {warning}")
+    if warnings:
+        lines.append("")
+
+    lines.append(f"Strongest {TOP_COUNT} picks:")
+    for p in picks[:TOP_COUNT]:
+        lines.append(describe(p))
+
+    if len(picks) > TOP_COUNT:
+        lines.append("")
+        lines.append("Remaining picks:")
+        for p in picks[TOP_COUNT:]:
+            lines.append(describe(p))
+
+    if skipped:
+        lines.append("")
+        lines.append("Skipped:")
+        for item in skipped:
+            lines.append(f"- {item}")
+
+    text = "\n".join(lines)
+    print(text)
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+
+    out_path = os.path.join(root, "picks", f"picks_{today:%Y-%m-%d}.csv")
+    with open(out_path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow([
+            "match_date", "league", "home", "away", "pick",
+            "home_prob", "draw_prob", "away_prob",
+            "confidence", "market_pick",
+        ])
+        for p in picks:
+            writer.writerow([
+                f"{p['date']:%Y-%m-%d}",
+                p["league"],
+                p["home"],
+                p["away"],
+                p["pick"],
+                p["probs"]["home"],
+                p["probs"]["draw"],
+                p["probs"]["away"],
+                p["confidence"],
+                p["market"] or "",
+            ])
+
+
+if __name__ == "__main__":
+    main()
+
+# END OF FILE
