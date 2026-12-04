@@ -4,6 +4,7 @@ import math
 import os
 from datetime import datetime
 
+from elo import build_elo_ratings
 from match_engine import analyze_match
 from predictor import predict_match
 
@@ -76,12 +77,14 @@ def main():
     for match in matches:
         history = [m for m in matches if m["date"] < match["date"]]
 
+        ratings = build_elo_ratings(history)
+
         report = analyze_match(
             history,
             match["home_team"],
             match["away_team"],
             match["kickoff"],
-            {},
+            ratings,
             [],
             [],
         )
@@ -146,4 +149,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+                
