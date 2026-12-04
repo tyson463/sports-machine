@@ -1,5 +1,4 @@
-import csv
-import glob
+from historical_data import load_matches
 import math
 import os
 from datetime import datetime
@@ -11,27 +10,6 @@ from predictor import predict_match
 MIN_GAMES = 3  # each team needs this many earlier games to be predicted
 
 
-def parse_date(text):
-    for fmt in ("%d/%m/%Y", "%d/%m/%y"):
-        try:
-            return datetime.strptime(text.strip(), fmt)
-        except ValueError:
-            continue
-    return None
-
-
-def read_odds(row):
-    """Return (home, draw, away) decimal odds, or None if missing."""
-    for prefix in ("B365", "Avg"):
-        try:
-            h = float(row[prefix + "H"])
-            d = float(row[prefix + "D"])
-            a = float(row[prefix + "A"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if h > 1 and d > 1 and a > 1:
-            return (h, d, a)
-    return None
 
 
 def odds_to_probs(odds):
@@ -45,8 +23,6 @@ def odds_to_probs(odds):
     }
 
 
-def load_matches():
-    matches = []
 
     for path in sorted(glob.glob("data/*.csv")):
         with open(path, newline="", encoding="utf-8-sig") as handle:
@@ -71,21 +47,7 @@ def load_matches():
                 else:
                     result = "away"
 
-                matches.append({
-                    "date": date,
-                    "home_team": home,
-                    "away_team": away,
-                    "home_goals": home_goals,
-                    "away_goals": away_goals,
-                    "status": "completed",
-                    "kickoff": date.strftime("%Y-%m-%dT15:00:00+00:00"),
-                    "result": result,
-                    "odds": read_odds(row),
-                })
-
-    matches.sort(key=lambda m: m["date"])
-    return matches
-
+             
 
 def main():
     matches = load_matches()
