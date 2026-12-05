@@ -1,5 +1,6 @@
 import csv
 import io
+import os
 from datetime import datetime
 
 from picks_data import parse_date, read_text
@@ -10,6 +11,16 @@ ODDS_PREFIXES = [
     "AvgC", "B365C", "PSC", "MaxC",
     "Avg", "B365", "P", "Max",
 ]
+
+# league code -> (country name used in the files, display name)
+EXTRA_LEAGUES = {
+    "ROU": ("Romania", "Romania"),
+    "AUT": ("Austria", "Austria"),
+    "DNK": ("Denmark", "Denmark"),
+    "NOR": ("Norway", "Norway"),
+    "SWE": ("Sweden", "Sweden"),
+    "FIN": ("Finland", "Finland"),
+}
 
 
 def pick_odds(row):
@@ -23,6 +34,13 @@ def pick_odds(row):
         if h > 1 and d > 1 and a > 1:
             return (h, d, a)
     return None
+
+
+def clock_of(row):
+    clock = (row.get("Time") or "").strip()
+    if len(clock) != 5 or clock[2] != ":":
+        return "15:00"
+    return clock
 
 
 def load_extra_matches(path):
@@ -50,10 +68,6 @@ def load_extra_matches(path):
         else:
             result = "away"
 
-        clock = (row.get("Time") or "").strip()
-        if len(clock) != 5 or clock[2] != ":":
-            clock = "15:00"
-
         matches.append({
             "date": date,
             "home_team": home,
@@ -61,13 +75,58 @@ def load_extra_matches(path):
             "home_goals": home_goals,
             "away_goals": away_goals,
             "status": "completed",
-            "kickoff": f"{date:%Y-%m-%d}T{clock}:00+00:00",
+            "kickoff": f"{date:%Y-%m-%d}T{clock_of(row)}:00+00:00",
             "result": result,
             "odds": pick_odds(row),
         })
 
     matches.sort(key=lambda m: m["date"])
     return matches
+
+
+def load_extra_fixtures(path):
+    fixtures = []
+    by_country = {v[0]: k for k, v in EXTRA_LEAGUES.items()}
+    text = read_text(path)
+
+    for row in csv.DictReader(io.StringIO(text, newline="")):
+        country = (row.get("Country") or "").strip()
+        code = by_country.get(country)
+        if code is None:
+            continue
+
+        date = parse_date(row.get("Date") or "")
+        home = (row.get("Home") or "").strip()
+        away = (row.get("Away") or "").strip()
+        if date is None or not home or not away:
+            continue
+
+        fixtures.append({
+            "league": code,
+            "date": date,
+            "home": home,
+            "away": away,
+            "kickoff": f"{date:%Y-%m-%d}T{clock_of(row)}:00+00:00",
+            "odds": pick_odds(row),
+        })
+
+    return fixtures
+
+
+def load_extra_results(folder="extra"):
+    results = {}
+    for code in EXTRA_LEAGUES:
+        path = os.path.join(folder, f"{code}.csv")
+        if not os.path.exists(path):
+            continue
+        for match in load_extra_matches(path):
+            key = (
+                f"{match['date']:%Y-%m-%d}",
+                match["home_team"],
+                match["away_team"],
+            )
+            results[key] = match["result"]
+    return results
 
 
 # END OF FILE
