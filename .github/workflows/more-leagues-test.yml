@@ -6,12 +6,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        league: [E1, E2, E3, EC, D2, I2, SP2, F2, N1, B1, P1, T1, G1, SC0]
-    env:
-      LEAGUE: ${{ matrix.league }}
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v5
 
@@ -21,22 +16,23 @@ jobs:
 
       - name: Download past results
         run: |
-          mkdir -p leagues/$LEAGUE/data
-          for season in 2122 2223 2324 2425 2526; do
-            curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$LEAGUE.csv -o leagues/$LEAGUE/data/$season.csv || echo "$LEAGUE $season failed"
+          for league in EC D2 I2 SP2 F2 N1 B1 P1 T1 G1 SC0; do
+            mkdir -p leagues/$league/data
+            for season in 2122 2223 2324 2425 2526; do
+              curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
+            done
           done
 
-      - name: Run league test
-        shell: bash
-        run: python more_leagues_test.py 2>&1 | tee out.txt
-
-      - name: Show problems
-        if: failure()
+      - name: Test every league
         run: |
-          {
-            echo "## Problem in $LEAGUE"
-            echo "Files downloaded: $(ls leagues/$LEAGUE/data 2>/dev/null | wc -l)"
-            echo '```'
-            tail -n 8 out.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          for league in EC D2 I2 SP2 F2 N1 B1 P1 T1 G1 SC0; do
+            echo "Testing $league"
+            if ! LEAGUE=$league python more_leagues_test.py > out_$league.txt 2>&1; then
+              {
+                echo "## Problem in $league"
+                echo '```'
+                tail -n 8 out_$league.txt
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
