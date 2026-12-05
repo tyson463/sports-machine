@@ -1,6 +1,7 @@
 import csv
+import io
 
-from picks_data import parse_date, read_odds
+from picks_data import parse_date, read_odds, read_text
 
 LEAGUES = {
     "E0": "Premier League",
@@ -54,27 +55,28 @@ def side_name(key, home, away):
 
 def load_fixtures(path):
     fixtures = []
-    with open(path, newline="", encoding="utf-8-sig") as handle:
-        for row in csv.DictReader(handle):
-            code = (row.get("Div") or "").strip()
-            if code not in LEAGUES:
-                continue
-            date = parse_date(row.get("Date") or "")
-            home = (row.get("HomeTeam") or "").strip()
-            away = (row.get("AwayTeam") or "").strip()
-            if date is None or not home or not away:
-                continue
-            clock = (row.get("Time") or "").strip()
-            if len(clock) != 5 or clock[2] != ":":
-                clock = "15:00"
-            fixtures.append({
-                "league": code,
-                "date": date,
-                "home": home,
-                "away": away,
-                "kickoff": f"{date:%Y-%m-%d}T{clock}:00+00:00",
-                "odds": read_odds(row),
-            })
+    text = read_text(path)
+    for row in csv.DictReader(io.StringIO(text, newline="")):
+        code = (row.get("Div") or row.get("\u00ef\u00bb\u00bfDiv") or "")
+        code = code.strip()
+        if code not in LEAGUES:
+            continue
+        date = parse_date(row.get("Date") or "")
+        home = (row.get("HomeTeam") or "").strip()
+        away = (row.get("AwayTeam") or "").strip()
+        if date is None or not home or not away:
+            continue
+        clock = (row.get("Time") or "").strip()
+        if len(clock) != 5 or clock[2] != ":":
+            clock = "15:00"
+        fixtures.append({
+            "league": code,
+            "date": date,
+            "home": home,
+            "away": away,
+            "kickoff": f"{date:%Y-%m-%d}T{clock}:00+00:00",
+            "odds": read_odds(row),
+        })
     return fixtures
 
 
