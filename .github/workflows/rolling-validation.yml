@@ -34,6 +34,25 @@ jobs:
 
       - name: Diagnose historical CSV files
         run: |
+      - name: Verify historical data loader
+        run: |
+          python - <<'PY'
+          from historical_data import load_matches
+
+          matches = load_matches()
+
+          print("LOADER MATCH COUNT:", len(matches))
+
+          if matches:
+              print("FIRST MATCH:", matches[0])
+              print("LAST MATCH:", matches[-1])
+              print("SEASONS:", sorted(set(
+                  match["season"] for match in matches
+              )))
+          else:
+              print("ERROR: Loader returned zero matches.")
+          PY
+          
           python - <<'PY'
           import csv
           import glob
