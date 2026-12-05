@@ -1,7 +1,6 @@
-
 import math
 import os
-
+import random
 
 from historical_data import load_matches, parse_date
 from elo import build_elo_ratings
@@ -10,10 +9,11 @@ from predictor import predict_match
 
 
 MIN_GAMES = 3
+BOOTSTRAP_ITERATIONS = 2000
 
 
 def odds_to_probs(odds):
-    """Turn odds into probabilities, removing bookmaker margin."""
+    """Convert odds into probabilities, removing bookmaker margin."""
     raw = [1 / odd for odd in odds]
     total = sum(raw)
 
@@ -58,14 +58,25 @@ def calculate_log_loss(records, temperature):
     return total_loss / len(records)
 
 
+def calculate_probability_log_loss(records, probability_key):
+    if not records:
+        raise ValueError("Records must not be empty.")
+
+    total_loss = 0.0
+
+    for record in records:
+        probability = record[probability_key][record["actual"]]
+        total_loss -= math.log(max(probability, 1e-9))
+
+    return total_loss / len(records)
+
+
 def bootstrap_calibration_improvement(
     records,
     temperature,
-    iterations=2000,
+    iterations=BOOTSTRAP_ITERATIONS,
     seed=42
 ):
-    import random
-
     if not records:
         raise ValueError("Records must not be empty.")
 
@@ -105,9 +116,7 @@ def bootstrap_calibration_improvement(
             for _ in improvements
         ]
 
-        bootstrap_means.append(
-            sum(sample) / len(sample)
-        )
+        bootstrap_means.append(sum(sample) / len(sample))
 
     bootstrap_means.sort()
 
@@ -116,6 +125,59 @@ def bootstrap_calibration_improvement(
 
     return (
         observed_improvement,
+        bootstrap_means[lower_index],
+        bootstrap_means[upper_index],
+    )
+
+
+def bootstrap_log_loss_difference(
+    records,
+    first_key,
+    second_key,
+    iterations=BOOTSTRAP_ITERATIONS,
+    seed=42
+):
+    """
+    Positive result means the first system has lower log loss.
+    """
+    if not records:
+        raise ValueError("Records must not be empty.")
+
+    rng = random.Random(seed)
+    differences = []
+
+    for record in records:
+        actual = record["actual"]
+
+        first_loss = -math.log(
+            max(record[first_key][actual], 1e-9)
+        )
+
+        second_loss = -math.log(
+            max(record[second_key][actual], 1e-9)
+        )
+
+        differences.append(second_loss - first_loss)
+
+    observed_difference = sum(differences) / len(differences)
+
+    bootstrap_means = []
+
+    for _ in range(iterations):
+        sample = [
+            differences[rng.randrange(len(differences))]
+            for _ in differences
+        ]
+
+        bootstrap_means.append(sum(sample) / len(sample))
+
+    bootstrap_means.sort()
+
+    lower_index = int(0.025 * (iterations - 1))
+    upper_index = int(0.975 * (iterations - 1))
+
+    return (
+        observed_difference,
         bootstrap_means[lower_index],
         bootstrap_means[upper_index],
     )
@@ -176,10 +238,17 @@ def main():
         actual = match["result"]
         probabilities = prediction["probabilities"]
 
+        bookmaker_probabilities = (
+            odds_to_probs(match["odds"])
+            if match.get("odds")
+            else None
+        )
+
         prediction_records.append({
             "season": match.get("season", "unknown"),
             "probabilities": probabilities,
             "actual": actual,
+            "bookmaker_probabilities": bookmaker_probabilities,
         })
 
         for outcome in ("home", "draw", "away"):
@@ -192,8 +261,9 @@ def main():
             if actual == outcome:
                 calibration[bucket_index]["actual"] += 1
 
-        chance = probabilities[actual]
-        engine_loss = -math.log(max(chance, 1e-9))
+        engine_loss = -math.log(
+            max(probabilities[actual], 1e-9)
+        )
 
         total += 1
         log_loss_sum += engine_loss
@@ -234,12 +304,14 @@ def main():
         if prediction["pick"] == actual:
             season_stats["correct"] += 1
 
-        if match["odds"]:
-            book_probs = odds_to_probs(match["odds"])
-            book_pick = max(book_probs, key=book_probs.get)
+        if bookmaker_probabilities:
+            book_pick = max(
+                bookmaker_probabilities,
+                key=bookmaker_probabilities.get
+            )
 
             bookmaker_loss = -math.log(
-                max(book_probs[actual], 1e-9)
+                max(bookmaker_probabilities[actual], 1e-9)
             )
 
             book_total += 1
@@ -270,7 +342,7 @@ def main():
     best_temperature = None
     best_training_loss = float("inf")
 
-    # Select temperature using training seasons only.
+    # Fit temperature using training seasons only.
     if training_records:
         for step in range(50, 201, 5):
             temperature = step / 100
@@ -284,10 +356,11 @@ def main():
                 best_training_loss = loss
                 best_temperature = temperature
 
-    # Evaluate the selected temperature on the untouched holdout.
     raw_test_loss = None
     calibrated_test_loss = None
     bootstrap_result = None
+
+    comparison_records = []
 
     if (
         training_records
@@ -304,6 +377,24 @@ def main():
             best_temperature
         )
 
+        # Keep only holdout matches with bookmaker odds.
+        # All three systems will be compared on this exact same sample.
+        for record in test_records:
+            bookmaker_probabilities = record["bookmaker_probabilities"]
+
+            if bookmaker_probabilities is None:
+                continue
+
+            comparison_records.append({
+                "actual": record["actual"],
+                "raw_probabilities": record["probabilities"],
+                "calibrated_probabilities": apply_temperature(
+                    record["probabilities"],
+                    best_temperature
+                ),
+                "bookmaker_probabilities": bookmaker_probabilities,
+            })
+
         bootstrap_result = bootstrap_calibration_improvement(
             test_records,
             best_temperature
@@ -314,28 +405,21 @@ def main():
         "",
         f"Matches loaded: {len(matches)}",
         f"Matches predicted: {total}",
-    ]
-
-    lines.extend([
         "",
         "## Temporal temperature calibration",
         f"- Training predictions: {len(training_records)}",
         f"- Holdout predictions (2025-26): {len(test_records)}",
-    ])
+    ]
 
     if best_temperature is not None:
         lines.extend([
             f"- Selected temperature: {best_temperature:.2f}",
             f"- Training log loss: {best_training_loss:.3f}",
-        ])
-
-    if raw_test_loss is not None:
-        lines.extend([
             f"- Holdout raw log loss: {raw_test_loss:.3f}",
             f"- Holdout calibrated log loss: {calibrated_test_loss:.3f}",
         ])
     else:
-        lines.append("- Holdout evaluation: insufficient data")
+        lines.append("- Calibration: insufficient data")
 
     if bootstrap_result is not None:
         observed, lower, upper = bootstrap_result
@@ -343,7 +427,7 @@ def main():
         lines.extend([
             "",
             "## Paired bootstrap validation",
-            "- Bootstrap iterations: 2000",
+            f"- Bootstrap iterations: {BOOTSTRAP_ITERATIONS}",
             f"- Average log-loss improvement: {observed:.4f}",
             f"- 95% confidence interval: [{lower:.4f}, {upper:.4f}]",
         ])
@@ -360,26 +444,90 @@ def main():
             lines.append(
                 "- Result: interval includes zero; improvement is inconclusive."
             )
-    else:
+
+    # Three-way comparison on identical holdout matches.
+    lines.extend([
+        "",
+        "## Three-way holdout comparison",
+    ])
+
+    if comparison_records:
         lines.extend([
+            f"- Matches compared: {len(comparison_records)}",
+            f"- Original engine log loss: "
+            f"{calculate_probability_log_loss(comparison_records, 'raw_probabilities'):.3f}",
+            f"- Calibrated engine log loss: "
+            f"{calculate_probability_log_loss(comparison_records, 'calibrated_probabilities'):.3f}",
+            f"- Bookmaker log loss: "
+            f"{calculate_probability_log_loss(comparison_records, 'bookmaker_probabilities'):.3f}",
             "",
-            "## Paired bootstrap validation",
-            "- Result: insufficient data for validation.",
+            "Positive advantage means the first system has lower log loss.",
         ])
 
-    if total:
-        lines.append(f"Engine accuracy: {correct / total:.1%}")
+        comparisons = [
+            (
+                "Original engine vs bookmaker",
+                "raw_probabilities",
+                "bookmaker_probabilities",
+                43,
+            ),
+            (
+                "Calibrated engine vs bookmaker",
+                "calibrated_probabilities",
+                "bookmaker_probabilities",
+                44,
+            ),
+            (
+                "Calibrated engine vs original engine",
+                "calibrated_probabilities",
+                "raw_probabilities",
+                45,
+            ),
+        ]
+
+        for label, first_key, second_key, seed in comparisons:
+            difference, lower, upper = bootstrap_log_loss_difference(
+                comparison_records,
+                first_key,
+                second_key,
+                seed=seed,
+            )
+
+            lines.extend([
+                "",
+                f"### {label}",
+                f"- Average log-loss advantage: {difference:+.4f}",
+                f"- 95% confidence interval: [{lower:+.4f}, {upper:+.4f}]",
+            ])
+
+            if lower > 0:
+                lines.append(
+                    "- Result: evidence supports the first system."
+                )
+            elif upper < 0:
+                lines.append(
+                    "- Result: evidence supports the second system."
+                )
+            else:
+                lines.append(
+                    "- Result: difference is inconclusive."
+                )
+
+    else:
         lines.append(
-            f"Always-pick-home baseline: "
-            f"{home_baseline_correct / total:.1%}"
-        )
-        lines.append(
-            f"Log loss (lower is better): "
-            f"{log_loss_sum / total:.3f}"
+            "- Insufficient holdout matches with bookmaker odds."
         )
 
-        lines.append("")
-        lines.append("Accuracy by confidence:")
+    if total:
+        lines.extend([
+            "",
+            f"Engine accuracy: {correct / total:.1%}",
+            f"Always-pick-home baseline: "
+            f"{home_baseline_correct / total:.1%}",
+            f"Log loss (lower is better): {log_loss_sum / total:.3f}",
+            "",
+            "Accuracy by confidence:",
+        ])
 
         for level in ("high", "medium", "low"):
             bucket = by_confidence.get(level)
@@ -391,11 +539,11 @@ def main():
                     f"({bucket['n']} matches)"
                 )
 
-    lines.append("")
-    lines.append("## Probability calibration")
-    lines.append(
-        "Each row compares predicted probability with actual outcome frequency."
-    )
+    lines.extend([
+        "",
+        "## Probability calibration",
+        "Each row compares predicted probability with actual outcome frequency.",
+    ])
 
     for bucket_index in range(10):
         bucket = calibration[bucket_index]
@@ -416,62 +564,52 @@ def main():
             f"Count {bucket['count']}"
         )
 
-    lines.append("")
-    lines.append("## Season-by-season performance")
+    lines.extend([
+        "",
+        "## Season-by-season performance",
+    ])
 
     for season in sorted(by_season):
         stats = by_season[season]
 
-        lines.append("")
-        lines.append(f"### Season {season}")
-        lines.append(f"- Matches predicted: {stats['total']}")
-        lines.append(
+        lines.extend([
+            "",
+            f"### Season {season}",
+            f"- Matches predicted: {stats['total']}",
             f"- Engine accuracy: "
-            f"{stats['correct'] / stats['total']:.1%}"
-        )
-        lines.append(
+            f"{stats['correct'] / stats['total']:.1%}",
             f"- Engine log loss: "
-            f"{stats['log_loss'] / stats['total']:.3f}"
-        )
+            f"{stats['log_loss'] / stats['total']:.3f}",
+        ])
 
         if stats["book_total"]:
-            lines.append(
-                f"- Matches with bookmaker odds: {stats['book_total']}"
-            )
-            lines.append(
+            lines.extend([
+                f"- Matches with bookmaker odds: {stats['book_total']}",
                 f"- Bookmaker accuracy: "
-                f"{stats['book_correct'] / stats['book_total']:.1%}"
-            )
-            lines.append(
+                f"{stats['book_correct'] / stats['book_total']:.1%}",
                 f"- Bookmaker log loss: "
-                f"{stats['book_log_loss'] / stats['book_total']:.3f}"
-            )
+                f"{stats['book_log_loss'] / stats['book_total']:.3f}",
+            ])
         else:
             lines.append("- Bookmaker comparison: no odds found")
 
     if book_total:
-        lines.append("")
-        lines.append(
-            f"## Overall bookmaker comparison ({book_total} matches)"
-        )
-        lines.append(
+        lines.extend([
+            "",
+            f"## Overall bookmaker comparison ({book_total} matches)",
             f"- Engine accuracy: "
-            f"{engine_correct_on_book / book_total:.1%}"
-        )
-        lines.append(
-            f"- Bookmaker accuracy: {book_correct / book_total:.1%}"
-        )
-        lines.append(
+            f"{engine_correct_on_book / book_total:.1%}",
+            f"- Bookmaker accuracy: {book_correct / book_total:.1%}",
             f"- Engine log loss: "
-            f"{engine_log_loss_on_book / book_total:.3f}"
-        )
-        lines.append(
+            f"{engine_log_loss_on_book / book_total:.3f}",
             f"- Bookmaker log loss: "
-            f"{book_log_loss_sum / book_total:.3f}"
-        )
+            f"{book_log_loss_sum / book_total:.3f}",
+        ])
     else:
-        lines.append("")
-        lines.append("Bookmaker comparison: no odds found in the data.")
+        lines.extend([
+            "",
+            "Bookmaker comparison: no odds found in the data.",
+        ])
 
     report_text = "\n".join(lines)
     print(report_text)
@@ -485,4 +623,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-                       
+    
