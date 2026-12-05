@@ -1,6 +1,6 @@
 import csv
 
-from backtest import parse_date, read_odds
+from picks_data import parse_date, read_odds
 
 LEAGUES = {
     "E0": "Premier League",
