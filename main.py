@@ -6,12 +6,13 @@ from database import initialize_database
 from football_service import analyze_match
 from football_data import create_fixture
 from fixture_service import save_fixture, get_fixtures
+from football_intelligence_service import analyze_football_fixture
 
 
 app = FastAPI(
     title="Sports Machine",
     description="Football intelligence and match analysis platform",
-    version="0.1.0"
+    version="0.2.0"
 )
 
 initialize_database()
@@ -98,6 +99,21 @@ def football_analyze(match: dict):
     try:
         return analyze_match(match)
     except (KeyError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/football/intelligence/analyze")
+def football_intelligence_analyze(request: dict):
+    try:
+        return analyze_football_fixture(
+            home_team=request.get("home_team"),
+            away_team=request.get("away_team"),
+            kickoff=request.get("kickoff"),
+            matches=request.get("matches"),
+            home_players=request.get("home_players"),
+            away_players=request.get("away_players")
+        )
+    except (KeyError, ValueError, TypeError) as error:
         raise HTTPException(status_code=422, detail=str(error))
 
 
