@@ -21,6 +21,10 @@ jobs:
             mkdir -p leagues/$league/data
             curl -fsSL https://www.football-data.co.uk/mmz4281/2627/$league.csv -o leagues/$league/data/2627.csv || echo "$league failed"
           done
+          mkdir -p extra
+          for c in ROU AUT DNK NOR SWE FIN; do
+            curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
+          done
 
       - name: Score picks
         run: python score_picks.py
