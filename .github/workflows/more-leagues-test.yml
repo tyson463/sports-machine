@@ -27,4 +27,16 @@ jobs:
           done
 
       - name: Run league test
-        run: python more_leagues_test.py
+        shell: bash
+        run: python more_leagues_test.py 2>&1 | tee out.txt
+
+      - name: Show problems
+        if: failure()
+        run: |
+          {
+            echo "## Problem in $LEAGUE"
+            echo "Files downloaded: $(ls leagues/$LEAGUE/data 2>/dev/null | wc -l)"
+            echo '```'
+            tail -n 8 out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
