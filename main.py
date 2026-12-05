@@ -54,11 +54,12 @@ def create_opportunity(
         "url": url
     }
 
-    score = add_opportunity(opportunity)
+    score_result = add_opportunity(opportunity)
 
     return {
         "status": "created",
-        "score": score
+        "score": score_result["score"],
+        "rating": score_result["rating"]
     }
 
 
@@ -74,10 +75,20 @@ def list_scored_opportunities():
     results = []
 
     for opportunity in opportunities:
-        results.append({
-            **dict(opportunity),
-            "score": opportunity["score"]
-        })
+        item = dict(opportunity)
+        numeric_score = item["score"]
+
+        if numeric_score >= 70:
+            rating = "High"
+        elif numeric_score >= 40:
+            rating = "Medium"
+        else:
+            rating = "Low"
+
+        item["score"] = numeric_score
+        item["rating"] = rating
+
+        results.append(item)
 
     return results
 
