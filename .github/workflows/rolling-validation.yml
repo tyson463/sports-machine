@@ -32,6 +32,25 @@ jobs:
           curl -fsSL https://www.football-data.co.uk/mmz4281/2526/E0.csv -o data/2526.csv
           ls -lh data
 
+      - name: Diagnose historical CSV files
+        run: |
+          python - <<'PY'
+          import csv
+          import glob
+
+          for path in sorted(glob.glob("data/*.csv")):
+              with open(path, newline="", encoding="utf-8-sig") as f:
+                  reader = csv.DictReader(f)
+                  rows = list(reader)
+
+                  print(f"\nFILE: {path}")
+                  print("HEADERS:", reader.fieldnames)
+                  print("TOTAL ROWS:", len(rows))
+
+                  if rows:
+                      print("SAMPLE:", rows[0])
+          PY
+
       - name: Run rolling-season validation
         run: python rolling_validation.py
         
