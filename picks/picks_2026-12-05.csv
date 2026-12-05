@@ -1,0 +1,45 @@
+match_date,league,home,away,pick,home_prob,draw_prob,away_prob,confidence,market_pick
+2026-12-06,E0,Tottenham,Arsenal,away,0.072,0.128,0.8,high,away
+2026-12-05,F1,Lens,Le Havre,home,0.793,0.131,0.076,high,home
+2026-12-05,SP1,Barcelona,Celta,home,0.791,0.132,0.078,high,home
+2026-12-05,I1,Napoli,Lecce,home,0.791,0.132,0.077,high,home
+2026-12-05,F1,Monaco,Angers,home,0.787,0.133,0.08,high,home
+2026-12-05,I1,Monza,Como,away,0.08,0.134,0.786,high,away
+2026-12-06,I1,Milan,Parma,home,0.781,0.136,0.084,high,home
+2026-12-05,SP1,Villarreal,Sociedad,home,0.778,0.137,0.085,high,home
+2026-12-05,D1,Leverkusen,M'gladbach,home,0.77,0.14,0.09,high,home
+2026-12-06,D1,Schalke 04,Dortmund,away,0.1,0.146,0.754,high,away
+2026-12-05,I1,Frosinone,Inter,away,0.119,0.157,0.724,high,away
+2026-12-06,I1,Juventus,Udinese,home,0.709,0.162,0.129,high,home
+2026-12-05,F1,Lille,Auxerre,home,0.709,0.162,0.129,high,home
+2026-12-05,D1,RB Leipzig,Mainz,home,0.704,0.164,0.132,high,home
+2026-12-05,E0,Aston Villa,Crystal Palace,home,0.7,0.165,0.135,high,home
+2026-12-06,SP1,Ath Bilbao,Real Madrid,away,0.149,0.172,0.679,high,away
+2026-12-06,F1,Troyes,Lyon,away,0.155,0.176,0.669,high,away
+2026-12-05,E0,Bournemouth,Hull,home,0.618,0.193,0.189,high,home
+2026-12-07,SP1,Sevilla,Malaga,home,0.607,0.196,0.197,high,home
+2026-12-05,D1,Augsburg,FC Koln,home,0.588,0.203,0.21,high,home
+2026-12-06,E0,Newcastle,Sunderland,home,0.586,0.203,0.21,high,home
+2026-12-06,F1,Marseille,Nice,home,0.583,0.204,0.213,high,home
+2026-12-06,SP1,Ath Madrid,Betis,home,0.581,0.205,0.214,high,home
+2026-12-06,I1,Lazio,Atalanta,home,0.578,0.206,0.216,high,home
+2026-12-05,D1,Freiburg,Hoffenheim,home,0.577,0.206,0.217,high,home
+2026-12-05,F1,Paris FC,Le Mans,home,0.571,0.208,0.22,high,home
+2026-12-05,E0,Leeds,Ipswich,home,0.557,0.213,0.23,high,home
+2026-12-05,SP1,Vallecano,Levante,home,0.546,0.217,0.237,medium,home
+2026-12-05,F1,Strasbourg,Lorient,home,0.523,0.224,0.252,medium,home
+2026-12-05,SP1,Santander,La Coruna,home,0.516,0.227,0.257,medium,home
+2026-12-06,I1,Genoa,Torino,home,0.511,0.228,0.261,medium,home
+2026-12-07,I1,Fiorentina,Cagliari,home,0.504,0.231,0.265,medium,home
+2026-12-05,D1,Ein Frankfurt,Werder Bremen,home,0.502,0.232,0.267,medium,home
+2026-12-05,E0,Chelsea,Liverpool,away,0.271,0.234,0.496,medium,away
+2026-12-06,D1,Elversberg,Stuttgart,away,0.275,0.236,0.489,medium,away
+2026-12-06,F1,Rennes,Brest,home,0.465,0.244,0.29,medium,home
+2026-12-05,E0,Brentford,Man City,away,0.293,0.246,0.461,medium,away
+2026-12-06,E0,Everton,Fulham,home,0.461,0.246,0.293,medium,home
+2026-12-06,SP1,Osasuna,Elche,home,0.457,0.247,0.296,medium,home
+2026-12-05,E0,Man United,Coventry,away,0.324,0.264,0.411,low,home
+2026-12-05,E0,Nott'm Forest,Brighton,away,0.327,0.266,0.407,low,away
+2026-12-06,SP1,Getafe,Valencia,home,0.378,0.277,0.345,low,home
+2026-12-07,I1,Venezia,Sassuolo,away,0.345,0.278,0.377,low,home
+2026-12-05,D1,Union Berlin,Hamburg,home,0.359,0.285,0.356,low,home
