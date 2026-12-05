@@ -5,18 +5,47 @@ from datetime import datetime, timedelta, timezone
 from elo import build_elo_ratings
 from match_engine import analyze_match
 from picks_data import MIN_GAMES, load_matches, odds_to_probs
+from picks_extra import (
+    EXTRA_LEAGUES,
+    load_extra_fixtures,
+    load_extra_matches,
+)
 from picks_helpers import LEAGUES, describe, load_fixtures
 from predictor import predict_match
 
 TOP_COUNT = 20
+ENGINE_SHARE = 0.25
+MARKET_SHARE = 0.75
+
+# Let describe() find the names of the extra leagues too.
+for _code, _info in EXTRA_LEAGUES.items():
+    LEAGUES[_code] = _info[1]
 
 FIELDS = [
     "match_date", "league", "home", "away", "pick",
     "home_prob", "draw_prob", "away_prob",
     "confidence", "market_pick",
     "odds_home", "odds_draw", "odds_away",
+    "blend_pick", "blend_prob",
     "picked_at",
 ]
+
+
+def load_history(root, code):
+    if code in EXTRA_LEAGUES:
+        path = os.path.join(root, "extra", f"{code}.csv")
+        if not os.path.exists(path):
+            return None
+        return load_extra_matches(path)
+
+    folder = os.path.join(root, "leagues", code)
+    if not os.path.isdir(folder):
+        return None
+    os.chdir(folder)
+    try:
+        return load_matches()
+    finally:
+        os.chdir(root)
 
 
 def main():
@@ -24,17 +53,23 @@ def main():
     os.makedirs(os.path.join(root, "picks"), exist_ok=True)
     now = datetime.now(timezone.utc)
     today = now.date()
+    last_day = today + timedelta(days=3)
 
     fixtures_path = os.path.join(root, "fixtures.csv")
     if not os.path.exists(fixtures_path):
         print("No fixtures.csv found.")
         return
 
-    last_day = today + timedelta(days=3)
-    fixtures = [
-        f for f in load_fixtures(fixtures_path)
-        if today <= f["date"].date() <= last_day
-    ]
+    def in_window(f):
+        return today <= f["date"].date() <= last_day
+
+    fixtures = [f for f in load_fixtures(fixtures_path) if in_window(f)]
+
+    extra_path = os.path.join(root, "extra_fixtures.csv")
+    if os.path.exists(extra_path):
+        fixtures += [
+            f for f in load_extra_fixtures(extra_path) if in_window(f)
+        ]
 
     picks = []
     skipped = []
@@ -45,14 +80,10 @@ def main():
         if not league_fixtures:
             continue
 
-        folder = os.path.join(root, "leagues", code)
-        if not os.path.isdir(folder):
+        history = load_history(root, code)
+        if history is None:
             warnings.append(f"{name}: no history folder")
             continue
-
-        os.chdir(folder)
-        history = load_matches()
-        os.chdir(root)
 
         if not history:
             warnings.append(f"{name}: no history loaded")
@@ -91,9 +122,17 @@ def main():
             probs = prediction["probabilities"]
 
             market = None
+            blend_pick = prediction["pick"]
+            blend_top = probs[blend_pick]
             if f["odds"]:
                 book = odds_to_probs(f["odds"])
                 market = max(book, key=book.get)
+                mix = {
+                    k: ENGINE_SHARE * probs[k] + MARKET_SHARE * book[k]
+                    for k in probs
+                }
+                blend_pick = max(mix, key=mix.get)
+                blend_top = mix[blend_pick]
 
             picks.append({
                 "league": code,
@@ -106,6 +145,8 @@ def main():
                 "confidence": prediction["confidence"],
                 "market": market,
                 "odds": f["odds"],
+                "blend_pick": blend_pick,
+                "blend_top": blend_top,
                 "reasons": prediction["reasons"],
             })
 
@@ -182,6 +223,8 @@ def main():
             "odds_home": odds[0],
             "odds_draw": odds[1],
             "odds_away": odds[2],
+            "blend_pick": p["blend_pick"],
+            "blend_prob": round(p["blend_top"], 3),
             "picked_at": stamp,
         }
 
