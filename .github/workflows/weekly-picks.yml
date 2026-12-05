@@ -2,6 +2,8 @@ name: Weekly picks
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 8 * * 5"
 
 permissions:
   contents: write
@@ -26,26 +28,8 @@ jobs:
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
 
-      - name: Inspect files
-        run: |
-          {
-            echo "## File check"
-            echo "Line counts:"
-            wc -l picks_week.py picks_helpers.py 2>&1
-            echo "Last line of picks_week.py:"
-            tail -n 1 picks_week.py 2>&1
-            echo "Files named picks:"
-            find . -name 'picks*' -not -path './.git/*' 2>&1
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Make picks
-        run: |
-          python picks_run.py 2>&1 | tee picks_log.txt"import picks_week; picks_week.main()" 2>&1 | tee picks_log.txt
-          {
-            echo ""
-            echo "## Script output (first lines)"
-            head -n 15 picks_log.txt
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: python picks_run.py
 
       - name: Save picks to the repo
         run: |
