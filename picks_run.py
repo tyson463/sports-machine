@@ -1,6 +1,6 @@
 import csv
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from elo import build_elo_ratings
 from match_engine import analyze_match
@@ -10,11 +10,20 @@ from predictor import predict_match
 
 TOP_COUNT = 20
 
+FIELDS = [
+    "match_date", "league", "home", "away", "pick",
+    "home_prob", "draw_prob", "away_prob",
+    "confidence", "market_pick",
+    "odds_home", "odds_draw", "odds_away",
+    "picked_at",
+]
+
 
 def main():
     root = os.getcwd()
     os.makedirs(os.path.join(root, "picks"), exist_ok=True)
-    today = datetime.now().date()
+    now = datetime.now(timezone.utc)
+    today = now.date()
 
     fixtures_path = os.path.join(root, "fixtures.csv")
     if not os.path.exists(fixtures_path):
@@ -96,6 +105,7 @@ def main():
                 "probs": probs,
                 "confidence": prediction["confidence"],
                 "market": market,
+                "odds": f["odds"],
                 "reasons": prediction["reasons"],
             })
 
@@ -146,26 +156,54 @@ def main():
             handle.write(text + "\n")
 
     out_path = os.path.join(root, "picks", f"picks_{today:%Y-%m-%d}.csv")
+
+    rows = {}
+    if os.path.exists(out_path):
+        with open(out_path, newline="", encoding="utf-8") as handle:
+            for old in csv.DictReader(handle):
+                key = (old["match_date"], old["home"], old["away"])
+                rows[key] = old
+
+    stamp = now.strftime("%Y-%m-%d %H:%M UTC")
+    for p in picks:
+        odds = p["odds"] or ("", "", "")
+        key = (f"{p['date']:%Y-%m-%d}", p["home"], p["away"])
+        rows[key] = {
+            "match_date": key[0],
+            "league": p["league"],
+            "home": p["home"],
+            "away": p["away"],
+            "pick": p["pick"],
+            "home_prob": p["probs"]["home"],
+            "draw_prob": p["probs"]["draw"],
+            "away_prob": p["probs"]["away"],
+            "confidence": p["confidence"],
+            "market_pick": p["market"] or "",
+            "odds_home": odds[0],
+            "odds_draw": odds[1],
+            "odds_away": odds[2],
+            "picked_at": stamp,
+        }
+
+    def strength(row):
+        try:
+            return max(
+                float(row["home_prob"]),
+                float(row["draw_prob"]),
+                float(row["away_prob"]),
+            )
+        except (KeyError, TypeError, ValueError):
+            return 0.0
+
+    ordered = sorted(rows.values(), key=strength, reverse=True)
+
     with open(out_path, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow([
-            "match_date", "league", "home", "away", "pick",
-            "home_prob", "draw_prob", "away_prob",
-            "confidence", "market_pick",
-        ])
-        for p in picks:
-            writer.writerow([
-                f"{p['date']:%Y-%m-%d}",
-                p["league"],
-                p["home"],
-                p["away"],
-                p["pick"],
-                p["probs"]["home"],
-                p["probs"]["draw"],
-                p["probs"]["away"],
-                p["confidence"],
-                p["market"] or "",
-            ])
+        writer = csv.DictWriter(
+            handle, fieldnames=FIELDS, restval="", extrasaction="ignore"
+        )
+        writer.writeheader()
+        for row in ordered:
+            writer.writerow(row)
 
 
 if __name__ == "__main__":
