@@ -1,10 +1,10 @@
 import csv
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from picks_data import MIN_GAMES, load_matches, odds_to_probs
 from elo import build_elo_ratings
 from match_engine import analyze_match
+from picks_data import MIN_GAMES, load_matches, odds_to_probs
 from picks_helpers import LEAGUES, describe, load_fixtures
 from predictor import predict_match
 
@@ -21,9 +21,10 @@ def main():
         print("No fixtures.csv found.")
         return
 
+    last_day = today + timedelta(days=3)
     fixtures = [
         f for f in load_fixtures(fixtures_path)
-        if f["date"].date() >= today
+        if today <= f["date"].date() <= last_day
     ]
 
     picks = []
@@ -102,9 +103,10 @@ def main():
 
     high = sum(1 for p in picks if p["confidence"] == "high")
     lines = [
-        "# Sports Machine weekly picks",
+        "# Sports Machine daily picks",
         "",
         f"Run date: {today:%d/%m/%Y}",
+        f"Window: {today:%d/%m} to {last_day:%d/%m}",
         f"Fixtures found: {len(fixtures)}",
         f"Predicted: {len(picks)}",
         f"High confidence: {high}",
