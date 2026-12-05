@@ -5,6 +5,7 @@ import os
 from datetime import datetime, timedelta
 
 from picks_data import parse_date, read_text
+from picks_extra import load_extra_results
 from picks_helpers import side_name
 
 WINDOW_DAYS = 3
@@ -34,6 +35,8 @@ def load_results():
                 outcome = "away"
             key = (date.strftime("%Y-%m-%d"), home, away)
             results[key] = outcome
+
+    results.update(load_extra_results())
     return results
 
 
@@ -106,6 +109,7 @@ def main():
             "top": float(row[row["pick"] + "_prob"]),
             "actual": actual,
             "hit": row["pick"] == actual,
+            "blend": (row.get("blend_pick") or "").strip(),
         })
 
     scored.sort(key=lambda r: r["top"], reverse=True)
@@ -140,6 +144,24 @@ def main():
                     f"- {level}: {won} of {len(group)} "
                     f"({won / len(group):.1%})"
                 )
+
+        blend_rows = [r for r in scored if r["blend"]]
+        if blend_rows:
+            engine_right = sum(1 for r in blend_rows if r["hit"])
+            blend_right = sum(
+                1 for r in blend_rows if r["blend"] == r["actual"]
+            )
+            count = len(blend_rows)
+            lines.append("")
+            lines.append("Engine pick vs odds-assisted pick (same matches):")
+            lines.append(
+                f"- Engine: {engine_right} of {count} "
+                f"({engine_right / count:.1%})"
+            )
+            lines.append(
+                f"- Odds-assisted: {blend_right} of {count} "
+                f"({blend_right / count:.1%})"
+            )
 
         lines.append("")
         lines.append("Every match, strongest picks first:")
