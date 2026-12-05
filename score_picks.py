@@ -1,9 +1,10 @@
 import csv
 import glob
+import io
 import os
 from datetime import datetime, timedelta
 
-from picks_data import parse_date
+from picks_data import parse_date, read_text
 from picks_helpers import side_name
 
 WINDOW_DAYS = 3
@@ -13,26 +14,26 @@ TOP_COUNT = 20
 def load_results():
     results = {}
     for path in glob.glob("leagues/*/data/*.csv"):
-        with open(path, newline="", encoding="utf-8-sig") as handle:
-            for row in csv.DictReader(handle):
-                date = parse_date(row.get("Date") or "")
-                home = (row.get("HomeTeam") or "").strip()
-                away = (row.get("AwayTeam") or "").strip()
-                try:
-                    hg = int(row["FTHG"])
-                    ag = int(row["FTAG"])
-                except (KeyError, TypeError, ValueError):
-                    continue
-                if date is None or not home or not away:
-                    continue
-                if hg > ag:
-                    outcome = "home"
-                elif hg == ag:
-                    outcome = "draw"
-                else:
-                    outcome = "away"
-                key = (date.strftime("%Y-%m-%d"), home, away)
-                results[key] = outcome
+        text = read_text(path)
+        for row in csv.DictReader(io.StringIO(text, newline="")):
+            date = parse_date(row.get("Date") or "")
+            home = (row.get("HomeTeam") or "").strip()
+            away = (row.get("AwayTeam") or "").strip()
+            try:
+                hg = int(row["FTHG"])
+                ag = int(row["FTAG"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if date is None or not home or not away:
+                continue
+            if hg > ag:
+                outcome = "home"
+            elif hg == ag:
+                outcome = "draw"
+            else:
+                outcome = "away"
+            key = (date.strftime("%Y-%m-%d"), home, away)
+            results[key] = outcome
     return results
 
 
