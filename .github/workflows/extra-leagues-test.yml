@@ -1,0 +1,36 @@
+name: Extra leagues test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download league files
+        run: |
+          mkdir -p extra
+          for c in JPN POL ROU AUT DNK SWZ USA ARG MEX NOR BRA SWE FIN IRL CHN RUS; do
+            curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
+          done
+
+      - name: Test every league
+        run: |
+          for c in JPN POL ROU AUT DNK SWZ USA ARG MEX NOR BRA SWE FIN IRL CHN RUS; do
+            echo "Testing $c"
+            if ! LEAGUE=$c python extra_leagues_test.py > out_$c.txt 2>&1; then
+              {
+                echo "## Problem in $c"
+                echo '```'
+                tail -n 8 out_$c.txt
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
