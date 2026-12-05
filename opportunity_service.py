@@ -6,7 +6,9 @@ from scoring import score_opportunity
 
 
 def add_opportunity(opportunity):
-    score = score_opportunity(opportunity)
+    score_result = score_opportunity(opportunity)
+
+    numeric_score = score_result["score"]
 
     values = [
         opportunity["title"],
@@ -14,7 +16,7 @@ def add_opportunity(opportunity):
         opportunity["category"],
         opportunity["url"],
         opportunity["source"],
-        score,
+        numeric_score,
     ]
 
     values = [
@@ -36,7 +38,7 @@ def add_opportunity(opportunity):
 
         conn.commit()
 
-    return score
+    return score_result
 
 
 def get_opportunities():
