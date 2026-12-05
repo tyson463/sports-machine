@@ -1,8 +1,18 @@
 import csv
 import glob
+import io
 from datetime import datetime
 
 MIN_GAMES = 3
+
+
+def read_text(path):
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
 
 
 def parse_date(text):
@@ -41,39 +51,39 @@ def load_matches():
     matches = []
 
     for path in sorted(glob.glob("data/*.csv")):
-        with open(path, newline="", encoding="utf-8-sig") as handle:
-            for row in csv.DictReader(handle):
-                date = parse_date(row.get("Date") or "")
-                home = (row.get("HomeTeam") or "").strip()
-                away = (row.get("AwayTeam") or "").strip()
+        text = read_text(path)
+        for row in csv.DictReader(io.StringIO(text, newline="")):
+            date = parse_date(row.get("Date") or "")
+            home = (row.get("HomeTeam") or "").strip()
+            away = (row.get("AwayTeam") or "").strip()
 
-                try:
-                    home_goals = int(row["FTHG"])
-                    away_goals = int(row["FTAG"])
-                except (KeyError, TypeError, ValueError):
-                    continue
+            try:
+                home_goals = int(row["FTHG"])
+                away_goals = int(row["FTAG"])
+            except (KeyError, TypeError, ValueError):
+                continue
 
-                if date is None or not home or not away:
-                    continue
+            if date is None or not home or not away:
+                continue
 
-                if home_goals > away_goals:
-                    result = "home"
-                elif home_goals == away_goals:
-                    result = "draw"
-                else:
-                    result = "away"
+            if home_goals > away_goals:
+                result = "home"
+            elif home_goals == away_goals:
+                result = "draw"
+            else:
+                result = "away"
 
-                matches.append({
-                    "date": date,
-                    "home_team": home,
-                    "away_team": away,
-                    "home_goals": home_goals,
-                    "away_goals": away_goals,
-                    "status": "completed",
-                    "kickoff": date.strftime("%Y-%m-%dT15:00:00+00:00"),
-                    "result": result,
-                    "odds": read_odds(row),
-                })
+            matches.append({
+                "date": date,
+                "home_team": home,
+                "away_team": away,
+                "home_goals": home_goals,
+                "away_goals": away_goals,
+                "status": "completed",
+                "kickoff": date.strftime("%Y-%m-%dT15:00:00+00:00"),
+                "result": result,
+                "odds": read_odds(row),
+            })
 
     matches.sort(key=lambda m: m["date"])
     return matches
