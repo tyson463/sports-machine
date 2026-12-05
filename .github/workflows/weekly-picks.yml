@@ -1,9 +1,9 @@
-name: Weekly picks
+name: Daily picks
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 8 * * 5"
+    - cron: "0 8 * * *"
 
 permissions:
   contents: write
@@ -37,7 +37,7 @@ jobs:
             git config user.name "github-actions"
             git config user.email "github-actions@users.noreply.github.com"
             git add picks
-            git diff --cached --quiet || git commit -m "Save weekly picks"
+            git diff --cached --quiet || git commit -m "Save daily picks"
             git push
           else
             echo "No picks file was created." | tee -a "$GITHUB_STEP_SUMMARY"
