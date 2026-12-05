@@ -2,7 +2,7 @@ import csv
 import os
 from datetime import datetime
 
-from backtest import MIN_GAMES, load_matches, odds_to_probs
+from picks_data import MIN_GAMES, load_matches, odds_to_probs
 from elo import build_elo_ratings
 from match_engine import analyze_match
 from picks_helpers import LEAGUES, describe, load_fixtures
