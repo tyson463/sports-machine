@@ -27,18 +27,13 @@ jobs:
             done
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
+          mkdir -p extra
+          for c in ROU AUT DNK NOR SWE FIN; do
+            curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
+          done
+          curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/new_league_fixtures.csv -o extra_fixtures.csv || echo "extra fixtures failed"
 
-      - name: Make picks
-        run: python picks_run.py
-
-      - name: Save picks to the repo
+      - name: Check extra files
         run: |
-          if ls picks/*.csv >/dev/null 2>&1; then
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add picks
-            git diff --cached --quiet || git commit -m "Save daily picks"
-            git push
-          else
-            echo "No picks file was created." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          {
+            echo "## Ext
