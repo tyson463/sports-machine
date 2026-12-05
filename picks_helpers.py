@@ -10,6 +10,32 @@ LEAGUES = {
     "F1": "Ligue 1",
 }
 
+# Taken from the bands test on 8664 past matches:
+# (what the engine said, how often that really won)
+CALIBRATION = [
+    (0.40, 0.40),
+    (0.47, 0.45),
+    (0.53, 0.50),
+    (0.57, 0.51),
+    (0.65, 0.56),
+    (0.74, 0.70),
+    (0.84, 0.78),
+]
+
+TOP_TIER = 0.70
+
+
+def honest_chance(raw):
+    if raw <= CALIBRATION[0][0]:
+        return raw
+    if raw >= CALIBRATION[-1][0]:
+        return CALIBRATION[-1][1]
+    for (x1, y1), (x2, y2) in zip(CALIBRATION, CALIBRATION[1:]):
+        if x1 <= raw <= x2:
+            share = (raw - x1) / (x2 - x1)
+            return y1 + share * (y2 - y1)
+    return raw
+
 
 def side_name(key, home, away):
     if key == "home":
@@ -55,11 +81,13 @@ def describe(p):
             p["market"], p["home"], p["away"]
         )
     reasons = ", ".join(p["reasons"][:2])
+    chance = honest_chance(p["top"])
+    tier = " TOP TIER" if p["top"] >= TOP_TIER else ""
     line = (
         f"- {LEAGUES[p['league']]}: {p['home']} v {p['away']} "
         f"({p['date']:%d/%m}) -> "
         f"{side_name(p['pick'], p['home'], p['away'])} "
-        f"{p['top']:.0%} [{p['confidence']}] - {market}"
+        f"~{chance:.0%} [{p['confidence']}]{tier} - {market}"
     )
     if reasons:
         line += f" ({reasons})"
