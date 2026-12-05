@@ -1,0 +1,29 @@
+name: Extra leagues check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and inspect
+        run: |
+          set +e
+          {
+            echo "## Extra leagues check"
+            for c in ARG AUT BRA CHN DNK FIN IRL JPN MEX NOR POL ROU RUS SWE SWZ USA; do
+              if curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o $c.csv; then
+                echo "$c: $(($(wc -l < $c.csv) - 1)) rows, last line: $(tail -n 1 $c.csv | cut -c1-70)"
+              else
+                echo "$c: download failed"
+              fi
+            done
+            echo ""
+            echo "First two lines of JPN.csv:"
+            head -n 2 JPN.csv
+            echo ""
+            echo "Upcoming fixtures by country and league:"
+            curl -fsSL https://www.football-data.co.uk/new_league_fixtures.csv -o nf.csv
+            cut -d, -f1,2 nf.csv | sort | uniq -c | head -n 40
+          } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
