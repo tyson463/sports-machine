@@ -1,0 +1,30 @@
+name: More leagues test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        league: [E1, E2, E3, EC, D2, I2, SP2, F2, N1, B1, P1, T1, G1, SC0]
+    env:
+      LEAGUE: ${{ matrix.league }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download past results
+        run: |
+          mkdir -p leagues/$LEAGUE/data
+          for season in 2122 2223 2324 2425 2526; do
+            curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$LEAGUE.csv -o leagues/$LEAGUE/data/$season.csv || echo "$LEAGUE $season failed"
+          done
+
+      - name: Run league test
+        run: python more_leagues_test.py
