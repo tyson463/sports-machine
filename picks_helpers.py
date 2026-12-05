@@ -8,9 +8,16 @@ LEAGUES = {
     "SP1": "La Liga",
     "I1": "Serie A",
     "F1": "Ligue 1",
+    "N1": "Eredivisie",
+    "P1": "Portugal",
+    "T1": "Turkey",
+    "G1": "Greece",
+    "SC0": "Scottish Premiership",
+    "EC": "Conference",
+    "E2": "League One",
 }
 
-# Taken from the bands test on 8664 past matches:
+# Taken from the bands test on 8664 past matches in the top five leagues:
 # (what the engine said, how often that really won)
 CALIBRATION = [
     (0.40, 0.40),
