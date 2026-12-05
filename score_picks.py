@@ -36,8 +36,18 @@ def main():
     files = sorted(glob.glob("picks/picks_*.csv"))
 
     lines = ["# Sports Machine scorecard", ""]
+    lines.append("Each match is scored once, using its latest pick.")
+    lines.append("")
+
     if not files:
         lines.append("No picks files found.")
+
+    latest_file = {}
+    for path in files:
+        with open(path, newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                key = (row["match_date"], row["home"], row["away"])
+                latest_file[key] = path
 
     by_conf = {}
     total = 0
@@ -55,6 +65,9 @@ def main():
 
         for index, row in enumerate(rows):
             key = (row["match_date"], row["home"], row["away"])
+            if latest_file.get(key) != path:
+                continue
+
             actual = results.get(key)
             if actual is None:
                 pending += 1
