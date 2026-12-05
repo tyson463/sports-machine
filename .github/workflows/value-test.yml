@@ -1,0 +1,27 @@
+name: Value test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  value:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download past results
+        run: |
+          for league in E0 D1 SP1 I1 F1 N1 P1 T1 G1 SC0 EC E2; do
+            mkdir -p leagues/$league/data
+            for season in 2122 2223 2324 2425 2526; do
+              curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
+            done
+          done
+
+      - name: Run value test
+        run: python value_test.py
