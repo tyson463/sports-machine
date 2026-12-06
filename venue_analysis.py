@@ -1,4 +1,3 @@
-
 def analyze_venue_form(matches, team):
     home_matches = []
     away_matches = []
@@ -9,7 +8,6 @@ def analyze_venue_form(matches, team):
 
         if match["home_team"] == team:
             home_matches.append(match)
-
         elif match["away_team"] == team:
             away_matches.append(match)
 
@@ -21,9 +19,13 @@ def analyze_venue_form(matches, team):
             if is_home:
                 scored = match["home_goals"]
                 conceded = match["away_goals"]
+                if scored is None or conceded is None:
+                    continue
             else:
                 scored = match["away_goals"]
                 conceded = match["home_goals"]
+                if scored is None or conceded is None:
+                    continue
 
             goals_scored += scored
             goals_conceded += conceded
@@ -50,9 +52,32 @@ def analyze_venue_form(matches, team):
             ) if total else 0
         }
 
+    home_count = len(home_matches)
+    away_count = len(away_matches)
+
+    if home_count == 0 or away_count == 0:
+        print("Insufficient match data")
+        return {
+            "home_matches": home_count,
+            "away_matches": away_count,
+            "venue_form": None,
+            "status": "insufficient_data"
+        }
+
+    home = calculate(home_matches, True)
+    away = calculate(away_matches, False)
+
     return {
         "team": team,
-        "home": calculate(home_matches, True),
-        "away": calculate(away_matches, False)
+        "home": home,
+        "away": away,
+        "home_matches": home_count,
+        "away_matches": away_count,
+        "home_wins": home["wins"],
+        "home_draws": home["draws"],
+        "home_losses": home["losses"],
+        "away_wins": away["wins"],
+        "away_draws": away["draws"],
+        "away_losses": away["losses"],
+        "status": "available"
     }
-  
