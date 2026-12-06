@@ -183,8 +183,11 @@ def predict_match(
         elif value < 0:
             reasons.append(f"{name} favours the away team")
 
+    from win_mode import evaluate_win_mode
+    win_mode_result = evaluate_win_mode(pick, confidence)
     return {
         "fixture": report.get("fixture"),
+        "win_mode": win_mode_result,
         "probabilities": probabilities,
         "pick": pick,
         "confidence": confidence,
