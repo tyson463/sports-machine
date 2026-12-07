@@ -16,6 +16,7 @@ from win_mode import evaluate_win_mode
 from challenger import challenge
 from risk_detector import assess_risk
 from value_check import value_check
+from model_version import VERSION as MODEL_VERSION
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -35,6 +36,7 @@ FIELDS = [
     "challenger_pick", "challenger_prob", "challenger_agrees",
     "risk_level", "risk_flags",
     "ev", "value_gap",
+    "model_version",
     "picked_at",
 ]
 
@@ -254,6 +256,7 @@ def main():
             "blend_prob": round(p["blend_top"], 3),
             "win_approved": "yes" if p["win"]["approved"] else "no",
             "win_reason": p["win"]["reason"],
+            "model_version": MODEL_VERSION,
             "risk_level": p["risk"]["level"],
             "risk_flags": "; ".join(p["risk"]["flags"]),
             "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
