@@ -82,5 +82,13 @@ def analyze_venue_form(matches, team):
         "away_wins": away["wins"],
         "away_draws": away["draws"],
         "away_losses": away["losses"],
+        "home_goals_scored": home["goals_scored"],
+        "home_goals_conceded": home["goals_conceded"],
+        "home_points": home["points"],
+        "home_average_goals": home["average_goals_scored"],
+        "away_goals_scored": away["goals_scored"],
+        "away_goals_conceded": away["goals_conceded"],
+        "away_points": away["points"],
+        "away_average_goals": away["average_goals_scored"],
         "status": "available"
     }
