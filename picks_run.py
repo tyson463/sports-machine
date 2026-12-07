@@ -15,6 +15,7 @@ from predictor import predict_match
 from win_mode import evaluate_win_mode
 from challenger import challenge
 from risk_detector import assess_risk
+from value_check import value_check
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -33,6 +34,7 @@ FIELDS = [
     "win_approved", "win_reason",
     "challenger_pick", "challenger_prob", "challenger_agrees",
     "risk_level", "risk_flags",
+    "ev", "value_gap",
     "picked_at",
 ]
 
@@ -154,6 +156,10 @@ def main():
                 "blend_pick": blend_pick,
                 "blend_top": blend_top,
                 "reasons": prediction["reasons"],
+                "value": value_check(
+                    probs[prediction["pick"]], prediction["pick"],
+                    f["odds"],
+                ),
                 "risk": assess_risk(
                     history, f["home"], f["away"],
                     f["kickoff"], prediction["pick"],
@@ -250,6 +256,10 @@ def main():
             "win_reason": p["win"]["reason"],
             "risk_level": p["risk"]["level"],
             "risk_flags": "; ".join(p["risk"]["flags"]),
+            "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
+            "value_gap": (
+                p["value"]["gap"] if p["value"]["gap"] is not None else ""
+            ),
             "challenger_pick": p["challenger"]["pick"] or "",
             "challenger_prob": (
                 p["challenger"]["prob"]
