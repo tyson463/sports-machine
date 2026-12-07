@@ -23,6 +23,14 @@ def _points_rating(wins, draws, played):
     return (3 * (wins or 0) + (draws or 0)) / (3 * played)
 
 
+def _goal_rating(scored, conceded, played):
+    """Goal difference per match as a fair 0 to 1 rating."""
+    if not played or scored is None or conceded is None:
+        return None
+    diff = (scored - conceded) / played
+    return 1 / (1 + math.exp(-diff))
+
+
 def _form_rating(team_form):
     if not isinstance(team_form, dict):
         return None
@@ -40,11 +48,19 @@ def _venue_rating(venue, side):
     record = venue.get(side)
     if not isinstance(record, dict):
         return None
-    return _points_rating(
+    points = _points_rating(
         record.get("wins"),
         record.get("draws"),
         record.get("matches"),
     )
+    goals = _goal_rating(
+        record.get("goals_scored"),
+        record.get("goals_conceded"),
+        record.get("matches"),
+    )
+    if points is None or goals is None:
+        return points
+    return 0.7 * points + 0.3 * goals
 
 
 def _difference(a, b):
