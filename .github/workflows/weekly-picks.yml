@@ -28,7 +28,7 @@ jobs:
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
           mkdir -p extra
-          for c in ROU AUT DNK NOR SWE FIN; do
+          for c in ARG AUT BRA CHN DNK FIN IRL JPN MEX NOR POL ROU RUS SWE SWZ USA; do
             curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/new_league_fixtures.csv -o extra_fixtures.csv || echo "extra fixtures failed"

@@ -20,6 +20,16 @@ EXTRA_LEAGUES = {
     "NOR": ("Norway", "Norway"),
     "SWE": ("Sweden", "Sweden"),
     "FIN": ("Finland", "Finland"),
+    "ARG": ("Argentina", "Argentina"),
+    "BRA": ("Brazil", "Brazil"),
+    "CHN": ("China", "China"),
+    "IRL": ("Ireland", "Ireland"),
+    "JPN": ("Japan", "Japan"),
+    "MEX": ("Mexico", "Mexico"),
+    "POL": ("Poland", "Poland"),
+    "RUS": ("Russia", "Russia"),
+    "SWZ": ("Switzerland", "Switzerland"),
+    "USA": ("USA", "USA"),
 }
 
 
