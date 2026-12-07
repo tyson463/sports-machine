@@ -37,7 +37,7 @@ def analyze_venue_form(matches, team):
             else:
                 losses += 1
 
-        total = len(records)
+        total = wins + draws + losses
 
         return {
             "matches": total,
@@ -55,17 +55,20 @@ def analyze_venue_form(matches, team):
     home_count = len(home_matches)
     away_count = len(away_matches)
 
+    home = calculate(home_matches, True)
+    away = calculate(away_matches, False)
+
     if home_count == 0 or away_count == 0:
         print("Insufficient match data")
         return {
+            "team": team,
+            "home": home,
+            "away": away,
             "home_matches": home_count,
             "away_matches": away_count,
             "venue_form": None,
             "status": "insufficient_data"
         }
-
-    home = calculate(home_matches, True)
-    away = calculate(away_matches, False)
 
     return {
         "team": team,
