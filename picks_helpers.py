@@ -10,6 +10,7 @@ LEAGUES = {
     "I1": "Serie A",
     "F1": "Ligue 1",
     "N1": "Eredivisie",
+    "B1": "Belgium",
     "P1": "Portugal",
     "T1": "Turkey",
     "G1": "Greece",
