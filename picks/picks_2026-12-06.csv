@@ -1,0 +1,59 @@
+match_date,league,home,away,pick,home_prob,draw_prob,away_prob,confidence,market_pick,odds_home,odds_draw,odds_away,blend_pick,blend_prob,picked_at
+2026-12-06,G1,PAOK,Volos NFC,home,0.874,0.094,0.031,high,home,1.17,6.25,13.0,home,0.806,2026-12-06 08:43 UTC
+2026-12-06,DNK,Midtjylland,Silkeborg,home,0.826,0.117,0.057,high,home,1.26,5.76,8.29,home,0.754,2026-12-06 08:43 UTC
+2026-12-06,E0,Tottenham,Arsenal,away,0.072,0.128,0.8,high,away,4.1,3.5,1.91,away,0.573,2026-12-06 08:43 UTC
+2026-12-06,DNK,Nordsjaelland,Lyngby,home,0.792,0.131,0.076,high,home,1.39,4.91,6.12,home,0.695,2026-12-06 08:43 UTC
+2026-12-06,I1,Milan,Parma,home,0.781,0.136,0.084,high,home,1.22,7.0,11.0,home,0.779,2026-12-06 08:43 UTC
+2026-12-06,D1,Schalke 04,Dortmund,away,0.1,0.146,0.754,high,away,5.0,4.33,1.62,away,0.63,2026-12-06 08:43 UTC
+2026-12-06,T1,Trabzonspor,Corum,home,0.744,0.15,0.107,high,home,1.37,4.5,6.25,home,0.678,2026-12-06 08:43 UTC
+2026-12-06,N1,Heerenveen,Cambuur,home,0.738,0.152,0.11,high,home,1.6,4.5,5.0,home,0.632,2026-12-06 08:43 UTC
+2026-12-06,G1,Panathinaikos,Aris,home,0.717,0.159,0.124,high,home,1.35,4.75,7.5,home,0.691,2026-12-06 08:43 UTC
+2026-12-06,I1,Juventus,Udinese,home,0.709,0.162,0.129,high,home,1.42,4.5,7.5,home,0.676,2026-12-06 08:43 UTC
+2026-12-06,T1,Besiktas,Samsunspor,home,0.7,0.165,0.135,high,home,1.19,5.75,10.0,home,0.741,2026-12-06 08:43 UTC
+2026-12-06,N1,Ajax,Utrecht,home,0.698,0.166,0.136,high,home,1.33,5.5,8.0,home,0.707,2026-12-06 08:43 UTC
+2026-12-07,DNK,Viborg,Sonderjyske,home,0.688,0.169,0.143,high,home,1.42,4.64,5.9,home,0.657,2026-12-06 08:43 UTC
+2026-12-06,SP1,Ath Bilbao,Real Madrid,away,0.149,0.172,0.679,high,away,5.0,4.5,1.57,away,0.621,2026-12-06 08:43 UTC
+2026-12-06,F1,Troyes,Lyon,away,0.155,0.176,0.669,high,away,3.8,3.6,1.9,away,0.537,2026-12-06 08:43 UTC
+2026-12-07,SC0,Hibernian,Rangers,away,0.168,0.182,0.649,high,away,4.33,4.2,1.67,away,0.583,2026-12-06 08:43 UTC
+2026-12-06,DNK,Horsens,FC Copenhagen,away,0.171,0.184,0.646,high,away,5.53,4.06,1.51,away,0.617,2026-12-06 08:43 UTC
+2026-12-07,ROU,Dinamo Bucuresti,Otelul,home,0.639,0.186,0.175,high,home,1.47,4.05,5.69,home,0.622,2026-12-06 08:43 UTC
+2026-12-06,ROU,Petrolul,Univ. Craiova,away,0.178,0.187,0.634,high,away,5.02,3.92,1.54,away,0.6,2026-12-06 08:43 UTC
+2026-12-06,N1,Go Ahead Eagles,Twente,away,0.18,0.188,0.632,high,away,4.75,4.5,1.6,away,0.601,2026-12-06 08:43 UTC
+2026-12-06,T1,Genclerbirligi,Eyupspor,home,0.626,0.19,0.184,high,home,1.41,4.33,6.5,home,0.643,2026-12-06 08:43 UTC
+2026-12-06,NOR,Tromso,Start,home,0.626,0.19,0.184,high,home,1.53,4.13,5.03,home,0.604,2026-12-06 08:43 UTC
+2026-12-06,ROU,FC Botosani,U. Cluj,away,0.194,0.195,0.611,high,away,2.79,3.38,2.23,away,0.458,2026-12-06 08:43 UTC
+2026-12-07,SP1,Sevilla,Malaga,home,0.607,0.196,0.197,high,home,1.42,4.5,7.5,home,0.65,2026-12-06 08:43 UTC
+2026-12-06,ROU,UTA Arad,FC Voluntari,home,0.6,0.199,0.201,high,home,1.72,3.62,4.09,home,0.546,2026-12-06 08:43 UTC
+2026-12-06,AUT,Sturm Graz,Austria Vienna,home,0.592,0.201,0.207,high,home,1.78,3.64,3.87,home,0.533,2026-12-06 08:43 UTC
+2026-12-06,E0,Newcastle,Sunderland,home,0.586,0.203,0.21,high,home,1.73,3.9,4.33,home,0.553,2026-12-06 08:43 UTC
+2026-12-06,F1,Marseille,Nice,home,0.583,0.204,0.213,high,home,1.95,3.8,3.6,home,0.511,2026-12-06 08:43 UTC
+2026-12-06,SP1,Ath Madrid,Betis,home,0.581,0.205,0.214,high,home,1.62,4.33,4.75,home,0.583,2026-12-06 08:43 UTC
+2026-12-06,I1,Lazio,Atalanta,home,0.578,0.206,0.216,high,home,1.95,3.8,3.6,home,0.509,2026-12-06 08:43 UTC
+2026-12-06,DNK,Brondby,Odense,home,0.54,0.219,0.242,medium,home,1.71,3.84,4.1,home,0.538,2026-12-06 08:43 UTC
+2026-12-06,P1,Estrela,Gil Vicente,away,0.248,0.222,0.53,medium,away,2.75,3.25,2.45,away,0.416,2026-12-06 08:43 UTC
+2026-12-06,NOR,Sarpsborg 08,Brann,away,0.252,0.224,0.524,medium,home,2.09,3.83,2.81,home,0.391,2026-12-06 08:43 UTC
+2026-12-07,P1,Alverca,Moreirense,home,0.522,0.225,0.253,medium,home,1.9,3.3,4.0,home,0.496,2026-12-06 08:43 UTC
+2026-12-06,I1,Genoa,Torino,home,0.511,0.228,0.261,medium,home,2.2,3.1,3.6,home,0.451,2026-12-06 08:43 UTC
+2026-12-06,AUT,Ried,Tirol,home,0.505,0.23,0.264,medium,home,2.11,3.52,2.98,home,0.451,2026-12-06 08:43 UTC
+2026-12-07,I1,Fiorentina,Cagliari,home,0.504,0.231,0.265,medium,home,1.67,3.8,5.25,home,0.553,2026-12-06 08:43 UTC
+2026-12-06,D1,Elversberg,Stuttgart,away,0.275,0.236,0.489,medium,away,3.6,4.33,1.83,away,0.511,2026-12-06 08:43 UTC
+2026-12-06,G1,Kalamata,Levadeiakos,home,0.489,0.236,0.275,medium,home,2.4,3.25,2.8,home,0.411,2026-12-06 08:43 UTC
+2026-12-06,AUT,Wolfsberger AC,A. Lustenau,home,0.478,0.24,0.282,medium,home,2.07,3.59,3.0,home,0.45,2026-12-06 08:43 UTC
+2026-12-06,P1,Famalicao,Academico Viseu,home,0.477,0.24,0.283,medium,home,1.96,3.4,3.7,home,0.475,2026-12-06 08:43 UTC
+2026-12-06,NOR,Kristiansund,Lillestrom,away,0.283,0.241,0.476,medium,away,2.45,3.74,2.39,away,0.406,2026-12-06 08:43 UTC
+2026-12-06,F1,Rennes,Brest,home,0.465,0.244,0.29,medium,home,2.0,3.75,3.5,home,0.473,2026-12-06 08:43 UTC
+2026-12-06,E0,Everton,Fulham,home,0.461,0.246,0.293,medium,home,2.35,3.3,3.1,home,0.419,2026-12-06 08:43 UTC
+2026-12-06,SP1,Osasuna,Elche,home,0.457,0.247,0.296,medium,home,2.0,3.5,3.6,home,0.467,2026-12-06 08:43 UTC
+2026-12-06,N1,Den Haag,Excelsior,home,0.456,0.248,0.296,medium,home,2.35,3.6,2.88,home,0.418,2026-12-06 08:43 UTC
+2026-12-06,G1,OFI Crete,Iraklis,home,0.441,0.253,0.306,low,home,1.86,3.4,4.2,home,0.487,2026-12-06 08:43 UTC
+2026-12-06,P1,Rio Ave,Casa Pia,home,0.435,0.255,0.31,low,home,2.2,3.2,3.25,home,0.426,2026-12-06 08:43 UTC
+2026-12-06,P1,Estoril,Guimaraes,away,0.326,0.265,0.408,low,away,3.4,3.6,2.05,away,0.447,2026-12-06 08:43 UTC
+2026-12-07,T1,Kasimpasa,Goztep,home,0.398,0.27,0.333,low,home,2.45,3.3,2.6,home,0.379,2026-12-06 08:43 UTC
+2026-12-06,T1,Erzurumspor,Kocaelispor,away,0.334,0.27,0.395,low,home,2.45,3.0,2.75,home,0.361,2026-12-06 08:43 UTC
+2026-12-06,NOR,HamKam,Sandefjord,home,0.391,0.272,0.337,low,home,2.41,3.39,2.59,home,0.382,2026-12-06 08:43 UTC
+2026-12-07,G1,Panetolikos,Atromitos,away,0.344,0.277,0.379,low,away,3.5,3.2,2.1,away,0.427,2026-12-06 08:43 UTC
+2026-12-06,SP1,Getafe,Valencia,home,0.378,0.277,0.345,low,home,2.45,2.9,3.25,home,0.383,2026-12-06 08:43 UTC
+2026-12-07,I1,Venezia,Sassuolo,away,0.345,0.278,0.377,low,home,2.2,3.4,3.25,home,0.409,2026-12-06 08:43 UTC
+2026-12-07,ROU,Sepsi Sf. Gheorghe,Corvinul,away,0.348,0.279,0.373,low,away,3.05,3.23,2.14,away,0.41,2026-12-06 08:43 UTC
+2026-12-06,G1,Asteras Tripolis,Kifisia,home,0.372,0.28,0.348,low,home,2.25,3.1,3.3,home,0.405,2026-12-06 08:43 UTC
+2026-12-06,NOR,KFUM Oslo,Fredrikstad,home,0.365,0.283,0.352,low,home,2.42,3.49,2.52,home,0.374,2026-12-06 08:43 UTC

@@ -1,0 +1,11 @@
+match_date,league,home,away,pick,home_prob,draw_prob,away_prob,confidence,market_pick,odds_home,odds_draw,odds_away,blend_pick,blend_prob,picked_at
+2026-12-07,DNK,Viborg,Sonderjyske,home,0.688,0.169,0.143,high,home,1.42,4.64,5.9,home,0.657,2026-12-07 09:20 UTC
+2026-12-07,SC0,Hibernian,Rangers,away,0.168,0.182,0.649,high,away,4.33,4.2,1.67,away,0.583,2026-12-07 09:20 UTC
+2026-12-07,ROU,Dinamo Bucuresti,Otelul,home,0.639,0.186,0.175,high,home,1.47,4.05,5.69,home,0.622,2026-12-07 09:20 UTC
+2026-12-07,SP1,Sevilla,Malaga,home,0.607,0.196,0.197,high,home,1.42,4.5,7.5,home,0.65,2026-12-07 09:20 UTC
+2026-12-07,P1,Alverca,Moreirense,home,0.522,0.225,0.253,medium,home,1.9,3.3,4.0,home,0.496,2026-12-07 09:20 UTC
+2026-12-07,I1,Fiorentina,Cagliari,home,0.504,0.231,0.265,medium,home,1.67,3.8,5.25,home,0.553,2026-12-07 09:20 UTC
+2026-12-07,T1,Kasimpasa,Goztep,home,0.398,0.27,0.333,low,home,2.45,3.3,2.6,home,0.379,2026-12-07 09:20 UTC
+2026-12-07,G1,Panetolikos,Atromitos,away,0.344,0.277,0.379,low,away,3.5,3.2,2.1,away,0.427,2026-12-07 09:20 UTC
+2026-12-07,I1,Venezia,Sassuolo,away,0.345,0.278,0.377,low,home,2.2,3.4,3.25,home,0.409,2026-12-07 09:20 UTC
+2026-12-07,ROU,Sepsi Sf. Gheorghe,Corvinul,away,0.348,0.279,0.373,low,away,3.05,3.23,2.14,away,0.41,2026-12-07 09:20 UTC
