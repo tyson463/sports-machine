@@ -13,6 +13,7 @@ from picks_extra import (
 from picks_helpers import LEAGUES, describe, load_fixtures
 from predictor import predict_match
 from win_mode import evaluate_win_mode
+from challenger import challenge
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -29,6 +30,7 @@ FIELDS = [
     "odds_home", "odds_draw", "odds_away",
     "blend_pick", "blend_prob",
     "win_approved", "win_reason",
+    "challenger_pick", "challenger_prob", "challenger_agrees",
     "picked_at",
 ]
 
@@ -150,6 +152,10 @@ def main():
                 "blend_pick": blend_pick,
                 "blend_top": blend_top,
                 "reasons": prediction["reasons"],
+                "challenger": challenge(
+                    history, f["home"], f["away"],
+                    prediction["pick"], probs[prediction["pick"]],
+                ),
                 "win": evaluate_win_mode(
                     prediction["pick"], prediction["confidence"],
                     market=market, blend_pick=blend_pick,
@@ -236,6 +242,14 @@ def main():
             "blend_prob": round(p["blend_top"], 3),
             "win_approved": "yes" if p["win"]["approved"] else "no",
             "win_reason": p["win"]["reason"],
+            "challenger_pick": p["challenger"]["pick"] or "",
+            "challenger_prob": (
+                p["challenger"]["prob"]
+                if p["challenger"]["prob"] is not None else ""
+            ),
+            "challenger_agrees": {True: "yes", False: "no", None: ""}[
+                p["challenger"]["agrees"]
+            ],
             "picked_at": stamp,
         }
 
