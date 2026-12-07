@@ -14,6 +14,7 @@ from picks_helpers import LEAGUES, describe, load_fixtures
 from predictor import predict_match
 from win_mode import evaluate_win_mode
 from challenger import challenge
+from risk_detector import assess_risk
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -31,6 +32,7 @@ FIELDS = [
     "blend_pick", "blend_prob",
     "win_approved", "win_reason",
     "challenger_pick", "challenger_prob", "challenger_agrees",
+    "risk_level", "risk_flags",
     "picked_at",
 ]
 
@@ -152,6 +154,10 @@ def main():
                 "blend_pick": blend_pick,
                 "blend_top": blend_top,
                 "reasons": prediction["reasons"],
+                "risk": assess_risk(
+                    history, f["home"], f["away"],
+                    f["kickoff"], prediction["pick"],
+                ),
                 "challenger": challenge(
                     history, f["home"], f["away"],
                     prediction["pick"], probs[prediction["pick"]],
@@ -242,6 +248,8 @@ def main():
             "blend_prob": round(p["blend_top"], 3),
             "win_approved": "yes" if p["win"]["approved"] else "no",
             "win_reason": p["win"]["reason"],
+            "risk_level": p["risk"]["level"],
+            "risk_flags": "; ".join(p["risk"]["flags"]),
             "challenger_pick": p["challenger"]["pick"] or "",
             "challenger_prob": (
                 p["challenger"]["prob"]
