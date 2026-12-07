@@ -1,22 +1,34 @@
-def evaluate_win_mode(pick, confidence):
+MIN_BLEND_PROB = 0.70
+
+
+def evaluate_win_mode(pick, confidence, market=None, blend_pick=None,
+                      blend_prob=None, strict=False):
     """
     Approve outright home or away predictions.
-    Preserve the original prediction and confidence.
+    Strict mode also needs the bookmaker and the blend to agree,
+    and a minimum blended win probability.
     """
 
+    def reject(reason):
+        return {"approved": False, "selection": None, "reason": reason}
+
     if pick not in ("home", "away"):
-        return {
-            "approved": False,
-            "selection": None,
-            "reason": "Draw or invalid outcome rejected",
-        }
+        return reject("Draw or invalid outcome rejected")
 
     if confidence == "low":
-        return {
-            "approved": False,
-            "selection": None,
-            "reason": "Low confidence rejected",
-        }
+        return reject("Low confidence rejected")
+
+    if strict:
+        if not market:
+            return reject("No bookmaker odds to confirm")
+        if market != pick:
+            return reject("Bookmaker favourite disagrees")
+        if blend_pick != pick:
+            return reject("Blend disagrees with engine pick")
+        if blend_prob is None or blend_prob < MIN_BLEND_PROB:
+            return reject(
+                "Win probability below " + format(MIN_BLEND_PROB, ".0%")
+            )
 
     return {
         "approved": True,

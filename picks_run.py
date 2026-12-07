@@ -150,7 +150,11 @@ def main():
                 "blend_pick": blend_pick,
                 "blend_top": blend_top,
                 "reasons": prediction["reasons"],
-                "win": evaluate_win_mode(prediction["pick"], prediction["confidence"]),
+                "win": evaluate_win_mode(
+                    prediction["pick"], prediction["confidence"],
+                    market=market, blend_pick=blend_pick,
+                    blend_prob=blend_top, strict=True,
+                ),
             })
 
     picks.sort(key=lambda p: p["top"], reverse=True)
