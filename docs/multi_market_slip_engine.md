@@ -1,6 +1,6 @@
 # Multi-Market Slip Engine (MMSE)
 
-**Status:** Architecture approved; implementation pending  
+**Status:** Architecture approved; phased implementation underway  
 **Control model:** Hybrid AI recommendations with explicit user approval  
 **Slip modes:** Combine and distribute  
 **Initial scope:** Football-first, reusing existing Sports Machine infrastructure
@@ -128,10 +128,12 @@ The objective is configurable (for example, maximize estimated expected value su
 5. Approval freezes a versioned proposal snapshot. No background mutation and no automatic bookmaker submission.
 6. Settled outcomes feed the Results Tracker and Prediction Autopsy; reporting separates market accuracy, calibration, slip hit rate, and return.
 
-## 8. Proposed API surface (not yet implemented)
+## 8. API surface and implementation status
 
-- `POST /football/markets/analyze` — analyze verified fixtures and return eligible/ineligible market selections with evidence.
-- `POST /slips/generate` — accept a SlipObjective and fixture/event scope; return combination, distribution, or both.
+- `POST /slips/markets/candidates` — implemented initial candidate eligibility analysis using verified event and quote contracts. Model-backed eligibility requires explicit validated probability metadata.
+- `POST /slips/markets/dependencies` — implemented structural same-event exposure and obvious conflict checks. It does not estimate correlation or joint probabilities.
+- `POST /football/markets/analyze` — future provider-backed market discovery and analysis workflow.
+- `POST /slips/generate` — future SlipObjective-driven combination/distribution optimizer.
 - `GET /slips/proposals/{proposal_id}` — retrieve proposal and evidence summary.
 - `POST /slips/proposals/{proposal_id}/actions` — versioned `approve`, `reject`, `remove_candidate`, `replace_candidate`, `edit_constraints`, or `regenerate` actions.
 - `GET /slips/performance` — report settled performance and calibration by market, model version, and slip mode.
@@ -148,7 +150,7 @@ Use typed request/response schemas, validation errors, bounded candidate counts,
 - `slip_schemas.py`: request/response/domain validation.
 - tests: market selection, quote identity/migration, dependency logic, optimizer, hybrid actions, and API behavior.
 
-These are proposed boundaries, not claims that the files or services already exist.
+`market_selection_service.py` and `market_dependency.py` are now implemented as initial foundations. They do not yet provide a validated joint-probability model or a slip optimizer. The remaining module boundaries are proposed, not claims that those services already exist.
 
 ## 10. Delivery sequence and acceptance gates
 
@@ -159,14 +161,17 @@ These are proposed boundaries, not claims that the files or services already exi
 - Correct bookmaker/point-aware quote identity before multi-bookmaker or alternate-line ingestion.
 
 ### Phase 1 — normalized market selection
-- Define and validate candidate/proposal/decision schemas.
+- [x] Initial candidate eligibility service and API route.
+- [x] Quote freshness, event identity, and explicit validated-model metadata gates.
+- [ ] Provider-backed candidate ingestion and typed candidate/proposal/decision schemas.
 - Connect provider quotes to verified event IDs.
 - Adapt existing 1X2 predictions as the first market candidate source.
 - Support only markets with real quote coverage and a tested probability model.
 - Test stale quotes, duplicate events, missing lines, malformed odds, and provider mismatch.
 
 ### Phase 2 — dependency-aware combination
-- Add explicit same-event dependency interfaces and logical-conflict checks.
+- [x] Initial same-event grouping and structural conflict checks.
+- [ ] Add validated same-event joint probability estimation and calibration.
 - Initially reject same-event multi-market combinations when no validated joint estimate exists.
 - Add calibrated joint-probability tests before enabling any same-match combinations.
 
