@@ -218,3 +218,43 @@ audit before odds ingestion is enabled.
 
 If no key is configured, the API returns HTTP 503 with a configuration
 message. Provider outages or invalid provider responses return HTTP 502.
+
+
+### Controlled provider sync workflow
+
+`provider_sync.py` performs account-aware sport discovery and can ingest only
+explicitly mapped competitions. It checks each provider sport key against the
+account's currently active sport catalogue, validates the internal competition
+and sport-specific markets, applies the snapshot quality gate, and appends
+observations to SQLite. It never guesses that a provider key represents an
+internal competition.
+
+The GitHub Actions workflow `.github/workflows/provider-sync.yml` is
+**manual-dispatch only** so provider quota is not consumed on an automatic
+schedule. It requires one GitHub Actions secret, `THE_ODDS_API_KEY`. An
+optional repository variable, `THE_ODDS_API_MAPPINGS`, can hold a JSON array
+of reviewed mappings. If that variable is absent, the workflow performs
+discovery only and uploads a sanitized provider catalogue report; it does not
+request odds. The mappings variable is configuration, not a credential.
+
+Each mapping contains `competition_id`, `sport`, `provider_sport_key`,
+`markets` (internal market IDs), and `provider_markets` (provider market
+keys). Example for a reviewed NBA mapping:
+
+```json
+[
+  {
+    "competition_id": "nba",
+    "sport": "basketball",
+    "provider_sport_key": "basketball_nba",
+    "markets": ["moneyline", "spread", "game_totals"],
+    "provider_markets": ["h2h", "spreads", "totals"]
+  }
+]
+```
+
+The example is a configuration shape, not a claim that every market is
+available on every account or in every region. Provider discovery and
+competition-level verification must happen before adding production mappings.
+The workflow stores the SQLite database as a downloadable run artifact; it is
+not yet a continuously mounted production database.
