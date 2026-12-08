@@ -52,8 +52,9 @@ def test_ingestion_persists_and_replay_is_idempotent(tmp_path):
             "regions": "us",
             "markets": ["h2h"],
         }
-        first = ingest(FakeAdapter(), connection, **kwargs)
-        second = ingest(FakeAdapter(), connection, **kwargs)
+        adapter = FakeAdapter()
+        first = ingest(adapter, connection, **kwargs)
+        second = ingest(adapter, connection, **kwargs)
         assert first["status"] == "ingested"
         assert first["events_inserted"] == 1
         assert first["quotes_inserted"] == 1
