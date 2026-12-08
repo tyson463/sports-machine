@@ -19,7 +19,8 @@ def test_single_selection_per_event_does_not_require_joint_model():
     ])
     assert result["same_event_groups"] == []
     assert result["conflicts"] == []
-    assert result["safe_to_multiply_marginals"] is True
+    assert result["safe_to_multiply_marginals"] is False
+    assert result["cross_event_dependence_status"] == "not_assessed"
 
 
 def test_two_markets_from_same_event_are_flagged_for_joint_model():
@@ -67,3 +68,31 @@ def test_missing_event_or_market_is_rejected():
 def test_non_list_is_rejected():
     with pytest.raises(ValueError, match="list"):
         analyze_market_dependencies(None)
+
+
+def test_three_way_home_and_draw_are_mutually_exclusive():
+    result = analyze_market_dependencies([
+        pick("e1", "1x2", "home"),
+        pick("e1", "1x2", "draw"),
+    ])
+    assert result["conflicts"][0]["type"] == "mutually_exclusive_outcomes"
+
+
+def test_multiple_different_events_are_not_certified_independent():
+    result = analyze_market_dependencies([
+        pick("e1", "1x2", "home"),
+        pick("e2", "1x2", "away"),
+    ])
+    assert result["same_event_groups"] == []
+    assert result["safe_to_multiply_marginals"] is False
+    assert result["cross_event_dependence_status"] == "not_assessed"
+
+
+def test_non_string_selection_fields_are_rejected():
+    with pytest.raises(ValueError, match="string event_id"):
+        analyze_market_dependencies([pick(None, "1x2", "home")])
+
+
+def test_non_finite_line_point_is_rejected():
+    with pytest.raises(ValueError, match="finite"):
+        analyze_market_dependencies([pick("e1", "totals", "over", float("nan"))])
