@@ -2,8 +2,6 @@ name: Score picks
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 8 * * *"
 
 jobs:
   score:
@@ -15,16 +13,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download latest results
+      - name: Require locally supplied licensed results
         run: |
-          for league in E0 D1 SP1 I1 F1 N1 B1 P1 T1 G1 SC0 EC E2; do
-            mkdir -p leagues/$league/data
-            curl -fsSL https://www.football-data.co.uk/mmz4281/2627/$league.csv -o leagues/$league/data/2627.csv || echo "$league failed"
-          done
-          mkdir -p extra
-          for c in ARG AUT BRA CHN DNK FIN IRL JPN MEX NOR POL ROU RUS SWE SWZ USA; do
-            curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
-          done
+          find leagues -type f -name '*.csv' -print -quit | grep -q . || { echo "No licensed historical results found; scoring stopped."; exit 1; }
 
       - name: Score picks
         run: python score_picks.py
