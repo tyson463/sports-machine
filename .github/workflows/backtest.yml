@@ -13,15 +13,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download past results
+      - name: Require locally supplied licensed backtest data
         run: |
-          mkdir -p data
-          curl -fsSL https://www.football-data.co.uk/mmz4281/2122/E0.csv -o data/2122.csv || echo "2122 download failed"
-          curl -fsSL https://www.football-data.co.uk/mmz4281/2223/E0.csv -o data/2223.csv || echo "2223 download failed"
-          curl -fsSL https://www.football-data.co.uk/mmz4281/2324/E0.csv -o data/2324.csv || echo "2324 download failed"
-          curl -fsSL https://www.football-data.co.uk/mmz4281/2425/E0.csv -o data/2425.csv || echo "2425 download failed"
-          curl -fsSL https://www.football-data.co.uk/mmz4281/2526/E0.csv -o data/2526.csv || echo "2526 download failed"
-          ls -l data
+          test -d data || { echo "Add a licensed backtest dataset under data/ before running."; exit 1; }
+          find data -type f -name '*.csv' -print -quit | grep -q . || { echo "No licensed backtest CSV files found."; exit 1; }
 
       - name: Run backtest
         run: python backtest.py
