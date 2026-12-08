@@ -92,3 +92,72 @@ def test_market_store_rejects_invalid_quotes_and_limits(tmp_path):
             list_event_observations(connection, "nba-game-1", limit=True)
     finally:
         connection.close()
+
+
+def test_market_quotes_keep_bookmaker_and_handicap_point_separate(tmp_path):
+    connection = connect(tmp_path / "bookmaker-quotes.sqlite3")
+    base = _quote()
+    base.update({"bookmaker": "book-a", "point": -3.5})
+    second = dict(base, bookmaker="book-b", odds=1.95)
+    third = dict(base, bookmaker="book-a", point=-4.5, odds=1.87)
+    try:
+        first_result = record_market_quote(connection, base)
+        second_result = record_market_quote(connection, second)
+        third_result = record_market_quote(connection, third)
+        replay_result = record_market_quote(connection, base)
+        rows = list_market_quotes(connection, "nba-game-1", market="spread")
+        assert first_result["inserted"] is True
+        assert second_result["inserted"] is True
+        assert third_result["inserted"] is True
+        assert replay_result["inserted"] is False
+        assert len(rows) == 3
+        assert {row["bookmaker"] for row in rows} == {"book-a", "book-b"}
+        assert {row["point"] for row in rows} == {"-3.5", "-4.5"}
+    finally:
+        connection.close()
+
+
+def test_market_store_migrates_legacy_quote_table_without_losing_rows(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy.sqlite3"
+    raw = sqlite3.connect(path)
+    raw.execute("""
+        CREATE TABLE sport_market_quotes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT NOT NULL,
+            competition_id TEXT NOT NULL,
+            sport TEXT NOT NULL,
+            market TEXT NOT NULL,
+            selection TEXT NOT NULL,
+            odds REAL NOT NULL,
+            provider TEXT NOT NULL,
+            captured_at TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            UNIQUE(event_id, market, selection, provider, captured_at)
+        )
+    """)
+    raw.execute("""
+        INSERT INTO sport_market_quotes
+        (event_id, competition_id, sport, market, selection, odds, provider,
+         captured_at, payload_json)
+        VALUES ('legacy-event', 'nba', 'basketball', 'moneyline', 'Team A',
+                1.8, 'old-feed', '2026-12-08T16:00:00Z', '{}')
+    """)
+    raw.commit()
+    raw.close()
+
+    connection = connect(path)
+    try:
+        rows = list_market_quotes(connection, "legacy-event")
+        assert len(rows) == 1
+        columns = {
+            row["name"] for row in connection.execute(
+                "PRAGMA table_info(sport_market_quotes)"
+            ).fetchall()
+        }
+        assert {"bookmaker", "point"}.issubset(columns)
+        assert rows[0]["bookmaker"] == ""
+        assert rows[0]["point"] == ""
+    finally:
+        connection.close()
