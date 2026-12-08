@@ -82,12 +82,19 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
             })
             continue
 
-        event_results = [
-            record_event(connection, event) for event in snapshot["events"]
-        ]
-        quote_results = [
-            record_market_quote(connection, quote) for quote in snapshot["quotes"]
-        ]
+        try:
+            event_results = [
+                record_event(connection, event, commit=False)
+                for event in snapshot["events"]
+            ]
+            quote_results = [
+                record_market_quote(connection, quote, commit=False)
+                for quote in snapshot["quotes"]
+            ]
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
         results.append({
             "competition_id": competition_id,
             "provider_sport_key": sport_key,
