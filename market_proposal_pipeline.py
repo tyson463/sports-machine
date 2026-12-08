@@ -59,6 +59,12 @@ def run_market_proposal_pipeline(
         }
 
     optimized = generate_slip_proposals(eligible, objective)
+    # Preserve every evaluated candidate's quote and model provenance inside
+    # the immutable proposal snapshot so later reviews are reproducible.
+    optimized["candidate_snapshots"] = candidates
+    optimized["candidate_count"] = len(candidates)
+    optimized["eligible_candidate_count"] = len(eligible)
+    optimized["excluded_candidate_count"] = excluded_count
     generated = sum(
         mode.get("generated_count", 0)
         for mode in optimized["proposals"].values()
