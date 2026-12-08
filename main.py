@@ -15,6 +15,7 @@ from sports_market_store import (
     list_event_observations,
     list_market_quotes,
     storage_report,
+    provider_coverage_report,
 )
 
 
@@ -183,6 +184,15 @@ def sports_data_health():
     connection = connect_sports_market_db()
     try:
         return storage_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/sports/data/coverage")
+def sports_data_coverage():
+    connection = connect_sports_market_db()
+    try:
+        return provider_coverage_report(connection)
     finally:
         connection.close()
 
