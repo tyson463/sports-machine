@@ -434,3 +434,8 @@ To enable the bridge:
 5. Configure `SPORTS_MARKET_DB` on Render to a path backed by a persistent disk, then redeploy. A container's ordinary filesystem may be ephemeral; the ingestion endpoint alone does not make SQLite durable.
 
 The workflow skips the push safely when the GitHub secret is absent. After configuration, manually run **Sports Machine Provider Sync** and verify `GET /sports/data/health` and `GET /sports/data/coverage` on the deployed API. Do not treat an artifact upload or a successful HTTP push as proof of durable storage until the deployment's persistent disk is confirmed. This bridge currently transfers event observations only; it does not create odds quotes or validate prediction models.
+
+
+### Protected provider transfer
+
+The scheduled provider workflow pushes normalized event observations and bookmaker market quotes separately to the deployed API using bounded, authenticated, idempotent batches. Configure `SPORTS_MACHINE_INGEST_TOKEN` as a GitHub Actions secret and the same value on the deployment; no credential is stored in the repository. API-Sports league-discovery errors are recorded in the run report and no longer prevent explicitly mapped fixture sync or transfer from the other provider.
