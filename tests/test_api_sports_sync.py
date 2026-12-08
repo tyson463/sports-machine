@@ -14,7 +14,7 @@ class FakeAdapter:
             "status": "scheduled",
             "provider": "api_sports_football",
             "source_observed_at": "2026-12-08T19:00:00+00:00",
-        }]}
+        }], "requests_remaining": "71"}
 
 
 def test_api_sports_fixture_sync_persists_observations(tmp_path):
@@ -95,4 +95,5 @@ def test_discovery_failure_does_not_block_explicit_fixture_mappings(tmp_path, mo
     assert report["status"] == "completed_with_errors"
     assert report["discovery_error"] == "API-Sports returned league errors"
     assert report["events_inserted"] == 1
+    assert report["requests_remaining"] == "71"
     assert adapter.fixture_requests == 1
