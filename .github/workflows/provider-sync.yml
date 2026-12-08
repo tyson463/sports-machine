@@ -201,13 +201,49 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Push provider events to deployed Sports Machine API
+      - name: Push provider events and odds quotes to deployed Sports Machine API
         if: always() && steps.credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
+          SPORTS_MACHINE_PUSH_REPORT: provider_push.json
         run: python push_provider_data.py
+
+      - name: Add deployed API ingestion summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f provider_push.json ]; then
+            python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          data = json.loads(Path("provider_push.json").read_text())
+          lines = [
+              "## Deployed Sports Machine API ingestion",
+              f"- Status: **{data.get('status', 'unknown')}**",
+              f"- Events received / inserted / replayed: **{data.get('events_received', 0)} / {data.get('events_inserted', 0)} / {data.get('events_replayed', 0)}**",
+              f"- Odds quotes received / inserted / replayed: **{data.get('quotes_received', 0)} / {data.get('quotes_inserted', 0)} / {data.get('quotes_replayed', 0)}**",
+              f"- Batches transferred: **{data.get('batches', 0)}**",
+              f"- Message: {data.get('message', 'No additional detail reported.')}",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\\n".join(lines) + "\\n")
+          PY
+          else
+            echo "## Deployed Sports Machine API ingestion" >> "$GITHUB_STEP_SUMMARY"
+            echo "No transfer report was produced; inspect the push step logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload deployed API ingestion report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sports-machine-api-ingestion-report
+          path: provider_push.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload ingested market database
         if: always()
