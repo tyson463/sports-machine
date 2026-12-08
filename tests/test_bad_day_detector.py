@@ -43,3 +43,24 @@ def test_incomplete_or_warned_landscape_is_mixed():
     )
     assert result["classification"] == "MIXED"
     assert result["evidence"]["unanalysed"] == 1
+
+
+def test_multiple_trap_rated_picks_make_day_bad():
+    fixtures = [{"home": "A"}, {"home": "B"}, {"home": "C"}, {"home": "D"}]
+    picks = [
+        {"risk": {"level": "none"}, "drawrisk": {"level": "low"},
+         "challenger": {"agrees": True}, "odds": (2.0, 3.0, 4.0),
+         "trap": {"level": "TRAP"}},
+        {"risk": {"level": "none"}, "drawrisk": {"level": "low"},
+         "challenger": {"agrees": True}, "odds": (2.0, 3.0, 4.0),
+         "trap": {"level": "TRAP"}},
+        {"risk": {"level": "none"}, "drawrisk": {"level": "low"},
+         "challenger": {"agrees": True}, "odds": (2.0, 3.0, 4.0),
+         "trap": {"level": "CLEAR"}},
+        {"risk": {"level": "none"}, "drawrisk": {"level": "low"},
+         "challenger": {"agrees": True}, "odds": (2.0, 3.0, 4.0),
+         "trap": {"level": "CLEAR"}},
+    ]
+    result = assess_bad_day(fixtures, picks)
+    assert result["classification"] == "BAD"
+    assert result["evidence"]["trap_rated"] == 2
