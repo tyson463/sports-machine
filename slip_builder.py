@@ -4,6 +4,8 @@ import os
 from datetime import datetime, timezone
 from itertools import combinations
 
+from correlation_detector import assess_correlation
+
 MIN_ODDS = 2.50
 MAX_ODDS = 3.00
 LEG_SIZES = (2, 3)
@@ -44,6 +46,7 @@ def leg_from_row(row, today):
     return {
         "key": (row["match_date"], row["home"], row["away"]),
         "team": team,
+        "league": row.get("league", ""),
         "label": team + " to win (" + row["home"] + " v " + row["away"]
                  + ", " + row["match_date"] + ")",
         "prob": prob, "odds": odds, "flags": flags,
@@ -75,14 +78,20 @@ def build_slips(rows, today):
                 prob *= leg["prob"]
             if not MIN_ODDS <= odds <= MAX_ODDS:
                 continue
+            correlation = assess_correlation(list(combo))
+            if correlation["level"] == "high":
+                continue
             flagged = sum(1 for l in combo if l["flags"])
             candidates.append({
                 "legs": list(combo), "odds": odds, "prob": prob,
                 "ev": prob * odds - 1, "flagged": flagged,
                 "risk": "lower risk" if flagged == 0 else "higher risk",
                 "weak": min(combo, key=lambda l: l["prob"])["label"],
+                "correlation": correlation,
             })
-    candidates.sort(key=lambda c: (c["flagged"], -c["ev"]))
+    candidates.sort(key=lambda c: (
+        c["correlation"]["level"] != "none", c["flagged"], -c["ev"]
+    ))
 
     chosen = []
     uses = {}
