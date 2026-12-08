@@ -37,7 +37,23 @@ def test_quote_without_validated_model_is_excluded_not_invented():
     assert "market_model_not_validated" in candidate["exclusion_reasons"]
 
 
-def test_validated_model_candidate_calculates_fair_odds_and_ev():
+def test_validated_model_candidate_calculates_fair_odds_and_ev(monkeypatch):
+    import market_selection_service
+
+    monkeypatch.setattr(
+        market_selection_service,
+        "get_validated_market_model",
+        lambda version, sport, competition, market: {
+            "model_version": version,
+            "sport": sport,
+            "competition_id": competition,
+            "market": market,
+            "status": "validated",
+            "validation_report_id": "validation-report-001",
+            "sample_size": 500,
+            "validated_at": NOW.isoformat(),
+        },
+    )
     quote = {
         **QUOTE,
         "model_probability": 0.60,
