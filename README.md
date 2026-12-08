@@ -419,3 +419,18 @@ identity, market/selection, line point, provider/bookmaker, odds, quote capture
 time, model version, model probability, freshness, eligibility, and exclusion
 reasons. This preserves the inputs needed to review and reproduce why a leg
 was or was not considered.
+
+
+### Protected provider ingestion bridge
+
+The provider-sync workflow can now push its normalized event observations into the deployed API through `POST /sports/data/ingest/events`. The endpoint is disabled unless the server has `SPORTS_MACHINE_INGEST_TOKEN` configured, requires the matching Bearer token, accepts at most 250 validated events per request, and commits each batch atomically. Exact replays are ignored by the append-only store.
+
+To enable the bridge:
+
+1. Generate a long random token outside the repository. Do not paste it into chat or commit it.
+2. Add the same token as the Render environment variable `SPORTS_MACHINE_INGEST_TOKEN`.
+3. Add it as the GitHub Actions repository secret `SPORTS_MACHINE_INGEST_TOKEN`.
+4. Optionally set the GitHub Actions repository variable `SPORTS_MACHINE_API_URL` to the deployed API base URL. The workflow default is `https://sports-machine-3.onrender.com`.
+5. Configure `SPORTS_MARKET_DB` on Render to a path backed by a persistent disk, then redeploy. A container's ordinary filesystem may be ephemeral; the ingestion endpoint alone does not make SQLite durable.
+
+The workflow skips the push safely when the GitHub secret is absent. After configuration, manually run **Sports Machine Provider Sync** and verify `GET /sports/data/health` and `GET /sports/data/coverage` on the deployed API. Do not treat an artifact upload or a successful HTTP push as proof of durable storage until the deployment's persistent disk is confirmed. This bridge currently transfers event observations only; it does not create odds quotes or validate prediction models.
