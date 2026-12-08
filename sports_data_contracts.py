@@ -35,24 +35,30 @@ def validate_competition_mapping(mapping):
     if missing:
         raise ValueError(f"missing mapping fields: {', '.join(missing)}")
 
-    competition_id = str(mapping["competition_id"]).strip().lower()
+    if any(not isinstance(mapping[key], str) for key in (
+        "competition_id", "provider", "external_competition_id", "sport"
+    )):
+        raise ValueError("competition_id, provider, external_competition_id, and sport must be strings")
+    competition_id = mapping["competition_id"].strip().lower()
     competition = COMPETITIONS.get(competition_id)
     if competition is None:
         raise ValueError("unknown competition_id")
-    provider = str(mapping["provider"]).strip()
-    external_id = str(mapping["external_competition_id"]).strip()
-    sport = str(mapping["sport"]).strip().lower()
+    provider = mapping["provider"].strip()
+    external_id = mapping["external_competition_id"].strip()
+    sport = mapping["sport"].strip().lower()
     if not provider or not external_id:
         raise ValueError("provider and external_competition_id are required")
     if sport != competition["sport"]:
         raise ValueError("mapping sport does not match the registered competition")
     markets = mapping["markets"]
-    if not isinstance(markets, list) or not markets:
-        raise ValueError("markets must be a non-empty list")
+    if (not isinstance(markets, list) or not markets
+            or any(not isinstance(item, str) or not item.strip() for item in markets)):
+        raise ValueError("markets must be a non-empty list of non-empty strings")
     allowed = set(SPORTS[sport]["markets"])
-    normalized_markets = sorted({str(item).strip().lower() for item in markets})
-    if any(not item for item in normalized_markets):
-        raise ValueError("market identifiers cannot be empty")
+    normalized_values = [item.strip().lower() for item in markets]
+    if len(set(normalized_values)) != len(normalized_values):
+        raise ValueError("markets cannot contain duplicates")
+    normalized_markets = sorted(normalized_values)
     unsupported = sorted(set(normalized_markets) - allowed)
     if unsupported:
         raise ValueError(f"markets are not supported for {sport}: {', '.join(unsupported)}")
@@ -83,25 +89,33 @@ def validate_event_payload(event):
     if not (has_raw_participants or has_normalized_participants):
         raise ValueError("event requires both participant fields")
 
-    competition_id = str(event["competition_id"]).strip().lower()
+    if any(not isinstance(event[key], str) for key in (
+        "event_id", "competition_id", "sport", "status"
+    )):
+        raise ValueError("event_id, competition_id, sport, and status must be strings")
+    competition_id = event["competition_id"].strip().lower()
     competition = COMPETITIONS.get(competition_id)
     if competition is None:
         raise ValueError("unknown competition_id")
-    sport = str(event["sport"]).strip().lower()
+    sport = event["sport"].strip().lower()
     if sport != competition["sport"]:
         raise ValueError("event sport does not match competition")
-    event_id = str(event["event_id"]).strip()
-    side_a = str(
+    event_id = event["event_id"].strip()
+    raw_side_a = (
         event["home_or_player_a"] if has_raw_participants else event["participant_a"]
-    ).strip()
-    side_b = str(
+    )
+    raw_side_b = (
         event["away_or_player_b"] if has_raw_participants else event["participant_b"]
-    ).strip()
+    )
+    if not isinstance(raw_side_a, str) or not isinstance(raw_side_b, str):
+        raise ValueError("event participants must be strings")
+    side_a = raw_side_a.strip()
+    side_b = raw_side_b.strip()
     if not event_id or not side_a or not side_b:
         raise ValueError("event_id and both participants are required")
     if side_a.casefold() == side_b.casefold():
         raise ValueError("event participants must be different")
-    status = str(event["status"]).strip().lower()
+    status = event["status"].strip().lower()
     if status not in EVENT_STATUSES:
         raise ValueError(f"status must be one of: {', '.join(sorted(EVENT_STATUSES))}")
     start_time = _aware_datetime(event["start_time"], "start_time")
@@ -113,10 +127,15 @@ def validate_event_payload(event):
         "participant_a": side_a,
         "participant_b": side_b,
         "status": status,
-        "provider": str(event.get("provider", "")).strip() or None,
+        "provider": (
+            event.get("provider").strip()
+            if isinstance(event.get("provider"), str) and event.get("provider").strip()
+            else None
+        ),
         "source_observed_at": (
             _aware_datetime(event["source_observed_at"], "source_observed_at").isoformat()
-            if event.get("source_observed_at") else None
+            if "source_observed_at" in event and event["source_observed_at"] is not None
+            else None
         ),
     }
 
@@ -129,19 +148,23 @@ def validate_market_quote(quote):
     missing = [key for key in required if key not in quote]
     if missing:
         raise ValueError(f"missing quote fields: {', '.join(missing)}")
-    competition_id = str(quote["competition_id"]).strip().lower()
+    if any(not isinstance(quote[key], str) for key in (
+        "event_id", "competition_id", "sport", "market", "selection", "provider"
+    )):
+        raise ValueError("event_id, competition_id, sport, market, selection, and provider must be strings")
+    competition_id = quote["competition_id"].strip().lower()
     competition = COMPETITIONS.get(competition_id)
     if competition is None:
         raise ValueError("unknown competition_id")
-    sport = str(quote["sport"]).strip().lower()
+    sport = quote["sport"].strip().lower()
     if sport != competition["sport"]:
         raise ValueError("quote sport does not match competition")
-    market = str(quote["market"]).strip().lower()
+    market = quote["market"].strip().lower()
     if market not in SPORTS[sport]["markets"]:
         raise ValueError(f"market is not supported for {sport}")
-    selection = str(quote["selection"]).strip()
-    provider = str(quote["provider"]).strip()
-    if not str(quote["event_id"]).strip() or not selection or not provider:
+    selection = quote["selection"].strip()
+    provider = quote["provider"].strip()
+    if not quote["event_id"].strip() or not selection or not provider:
         raise ValueError("event_id, selection, and provider are required")
     try:
         odds = float(quote["odds"])
