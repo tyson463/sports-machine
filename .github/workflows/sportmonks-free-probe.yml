@@ -1,0 +1,94 @@
+name: Sportmonks Free Plan Probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install HTTP client
+        run: python -m pip install httpx
+
+      - name: Check provider credential
+        id: credential
+        shell: bash
+        env:
+          SPORTMONKS_API_TOKEN: ${{ secrets.SPORTMONKS_API_TOKEN }}
+        run: |
+          if [ -n "$SPORTMONKS_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report missing credential
+        if: steps.credential.outputs.configured != 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("sportmonks_free_probe.json").write_text(json.dumps({
+              "provider": "sportmonks_football",
+              "status": "not_configured",
+              "data_persisted": False,
+              "scoring_data_created": False,
+              "message": "Add SPORTMONKS_API_TOKEN as a GitHub Actions repository secret, then rerun this workflow."
+          }, indent=2))
+          PY
+
+      - name: Probe free-plan leagues and seasons
+        if: steps.credential.outputs.configured == 'true'
+        env:
+          SPORTMONKS_API_TOKEN: ${{ secrets.SPORTMONKS_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from sportmonks_football import SportmonksFootball
+          report = SportmonksFootball().inspect_free_plan_leagues()
+          Path("sportmonks_free_probe.json").write_text(json.dumps(report, indent=2))
+          for league in report["leagues"]:
+              print(f'{league["expected_free_plan_league"]}: {league["seasons_returned"]} seasons returned')
+          PY
+
+      - name: Add probe summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("sportmonks_free_probe.json").read_text())
+          lines = [
+              "## Sportmonks free-plan probe",
+              f'- Status: **{report.get("status", "unknown")}**',
+              f'- Provider: **{report.get("provider", "unknown")}**',
+              f'- Data persisted: **{report.get("data_persisted", False)}**',
+              f'- Scoring data created: **{report.get("scoring_data_created", False)}**',
+          ]
+          for league in report.get("leagues", []):
+              lines.append(f'- {league["expected_free_plan_league"]}: {league["seasons_returned"]} seasons')
+          lines.append(report.get("message", "Read-only metadata probe; no results were ingested."))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as handle:
+              handle.write("\\n".join(lines) + "\\n")
+          PY
+
+      - name: Upload probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sportmonks-free-plan-probe
+          path: sportmonks_free_probe.json
+          if-no-files-found: warn
+          retention-days: 30
