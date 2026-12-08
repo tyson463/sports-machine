@@ -1,167 +1,196 @@
 # Multi-Market Slip Engine (MMSE)
 
-Status: Architecture approved; implementation pending.
+**Status:** Architecture approved; implementation pending  
+**Control model:** Hybrid AI recommendations with explicit user approval  
+**Slip modes:** Combine and distribute  
+**Initial scope:** Football-first, reusing existing Sports Machine infrastructure
 
-## Product decision
+## 1. Product decision
 
-Sports Machine will automatically analyse available markets for each verified fixture and construct slips in two modes:
+Sports Machine will automatically scan supported, available markets for each verified fixture and generate proposals in two modes:
 
-1. **Combination mode:** place compatible selections together, including multiple markets from the same fixture when their joint probability can be estimated reliably.
-2. **Distribution mode:** allocate selections across multiple slips while managing repeated fixture/team exposure and portfolio concentration.
+1. **Combination:** combine compatible selections, including multiple markets from one match only when a validated joint-probability method supports them.
+2. **Distribution:** allocate selections across multiple slips while managing repeated fixture/team exposure, correlated risk, and portfolio concentration.
+3. **Both:** return both strategies from the same eligible candidate pool, clearly separated and not misrepresented as independent portfolios.
 
-Selection is automatic. The user supplies an objective/profile (for example target odds range, number of slips, leg limits, and risk ceiling); the engine chooses eligible selections and explains every inclusion and exclusion. It must never force a slip when evidence is insufficient.
+**Hybrid control is mandatory:** AI performs scanning, analysis, ranking, optimization, and explanation. The user reviews the proposals and may approve, remove, edit, reject, or request regeneration. The system must never silently mutate an approved proposal. An edit creates a new version and requires recalculation and fresh approval. No automatic bookmaker submission or staking is included.
 
-Football is the first implementation target. The design should allow other sports through the existing sport/market registry without pretending those markets are already modelled or validated.
+The user supplies the objective/profile (for example target odds range, number of slips, leg limits, and risk ceiling). The engine chooses eligible selections automatically and explains every inclusion and exclusion. It must return fewer slips or no slip when evidence or constraints are insufficient; it must not force a quota.
 
-## Existing repository foundations
+Football is the first implementation target. The design may later support other sports through the existing registry, without implying those markets are already modelled, supplied by a provider, or validated.
 
-- `slip_builder.py`: current CSV-based builder; currently consumes approved home/away winner picks.
-- `correlation_detector.py`: current fixture/team/league/shared-flag concentration checks.
-- `sport_market_registry.py`: sport-specific market catalogue and readiness gates.
-- `sports_market_store.py`: append-only event observations and market quote storage.
-- `sports_data_contracts.py`: event and quote validation.
-- `the_odds_api.py`: odds-provider adapter.
-- `football_intelligence_service.py` and related football modules: fixture analysis.
-- `main.py`: FastAPI integration point.
+## 2. Existing repository foundations and integration
 
-The new engine should extend these components rather than create a parallel application or replace the current builder before parity tests pass.
+Extend the existing application; do not rebuild it or replace the current builder before parity tests pass.
 
-## Target pipeline
+| Existing component | MMSE responsibility / current limitation |
+|---|---|
+| `slip_builder.py` | Existing CSV-based builder consumes approved home/away winner picks and builds odds-target/exact-ten slips. Preserve its behavior with regression tests while introducing the common candidate interface. |
+| `correlation_detector.py` | Existing initial shared-risk, fixture/team and league-concentration checks. Extend to event/market dependencies and cross-slip exposure. |
+| `sport_market_registry.py` | Source of sport-specific market identifiers and readiness gates. Catalogue membership alone does not enable a market. |
+| `sports_data_contracts.py` | Validates events and quotes. Extend carefully for stable quote identity, bookmaker, line point, and settlement metadata. |
+| `sports_market_store.py` | Append-only event and quote observations. Its current quote uniqueness key omits bookmaker and point; correct this before relying on multi-bookmaker or alternate-line ingestion. |
+| `the_odds_api.py` | Existing opt-in provider adapter. Current football mapping covers h2h → 1X2 and totals → totals; it does not establish provider availability for football corners, cards, BTTS, team totals, or Asian handicap. |
+| Football prediction/intelligence modules | Supply fixture-level features and existing 1X2 probabilities. Add market-specific estimators only when evidence and validation gates support them. |
+| `main.py` | FastAPI integration point; keep route handlers thin and put business logic in services. |
+| `evidence_vault.py` | Append immutable proposal, approval, edit, rejection, and settlement snapshots with model/data versions. |
+| Results Tracker / Prediction Autopsy | Evaluate market-level and slip-level outcomes, calibration, and failure patterns. |
+
+**Important:** the current slip builder multiplies individual leg probabilities and is designed around one winner pick per fixture. It is not suitable for same-match multi-market probability calculations. Do not reuse that assumption for dependent selections.
+
+## 3. Target pipeline
 
 1. **Fixture gate** — verify event identity, competition, kickoff, status, and provider mapping. Reject stale, duplicate, started, postponed, or ambiguous fixtures.
-2. **Market discovery** — obtain only markets actually returned by a connected provider and supported by a model. Registry catalogue entries alone do not imply provider availability.
-3. **Quote normalization** — normalize event, market, selection, line/handicap, bookmaker/provider, decimal odds, and capture timestamp. Preserve provider provenance and quote freshness.
-4. **Market analysis** — calculate calibrated probability estimates for each supported selection using football intelligence and market-specific models. Record model version, sample size, uncertainty, evidence timestamp, and data-quality status.
-5. **Eligibility/value gate** — reject invalid odds, stale quotes, unsupported lines, missing probabilities, poor data quality, unvalidated models, and selections failing configurable probability/value/risk thresholds.
-6. **Dependency modelling** — group selections by fixture and estimate joint probabilities for same-match combinations. Detect positive/negative dependence, logical conflicts, and duplicated outcomes.
-7. **Candidate generation** — create single-market and same-match multi-market candidates, then cross-fixture combinations within user objectives and computational limits.
-8. **Portfolio optimizer** — build one combined slip or distribute selections across multiple slips. Optimize objective subject to odds, leg, risk, correlation, exposure, and diversity constraints.
-9. **Validation/explanation** — recompute joint probability, combined odds, implied probability, expected value, risk flags, and selection provenance. Return explicit reasons for excluded candidates.
-10. **Outcome tracking** — persist immutable slip snapshots and settle each leg/market against verified results. Track calibration, market-level performance, joint-probability error, and portfolio outcomes.
+2. **Market discovery** — obtain only markets actually returned by a connected provider and supported by a validated model. Registry entries alone do not prove availability.
+3. **Quote normalization** — normalize event, market, selection, line/handicap, bookmaker/provider, decimal odds, and capture timestamp. Preserve provenance and freshness.
+4. **Market analysis** — calculate calibrated probability estimates using market-specific models. Record model version, sample size, uncertainty, evidence timestamp, and data-quality state.
+5. **Eligibility/value gate** — reject invalid odds, stale quotes, unsupported lines, missing probabilities, poor data quality, unvalidated models, and candidates failing configured risk/value thresholds.
+6. **Dependency modelling** — group selections by fixture and estimate joint probabilities for same-match combinations. Detect positive/negative dependence, logical conflicts, and duplicate outcomes.
+7. **Candidate generation** — create single-market and eligible same-match multi-market candidates, then cross-fixture combinations within explicit user objectives and computational limits.
+8. **Portfolio optimizer** — generate combination and distribution proposals subject to odds, leg, risk, correlation, exposure, and diversity constraints.
+9. **Hybrid review** — explain selections, exclusions, quote provenance, uncertainty, and slip-level calculations. User can approve, edit, remove, reject, or regenerate.
+10. **Outcome tracking** — persist immutable proposal/decision snapshots and settle each leg against verified results. Track calibration, market-level performance, joint-probability error, and portfolio outcomes.
 
-## Core domain objects
+## 4. Core domain contracts
 
 ### MarketSelection
 
 Required fields:
-- `event_id`, `sport`, `competition_id`, `kickoff`
-- `market`, `selection`, optional `line` / `handicap`
-- `decimal_odds`, `provider`, `captured_at`
-- `probability` (nullable until a validated model supplies it)
-- `model_id` / `model_version`, `uncertainty`, `data_quality`
-- `eligibility_status`, `exclusion_reasons`
+- `candidate_id`, `event_id`, `sport`, `competition_id`, `kickoff`
+- `market_id`, `selection_id`, human-readable market/selection labels
+- `line_point` (explicit, nullable), `settlement_rules_version`
+- `provider_id`, `bookmaker_id`, decimal `odds`, `captured_at`
+- `model_probability` (nullable until supplied by a validated model), `probability_model_version`
+- `fair_odds` and `expected_value` only when calculable
+- `evidence_status`, `freshness_status`, `uncertainty`, `risk_flags`
+- `eligibility_status` and machine-readable exclusion reasons
 
-A selection is not eligible merely because an odds quote exists.
+Do not merge quotes that differ by bookmaker, line point, selection, or capture time. Update the existing SQLite quote identity so bookmaker and point cannot silently collide. Preserve the full raw/normalized payload and expose bookmaker and point as queryable fields.
 
 ### SlipObjective
 
 - `mode`: `combine`, `distribute`, or `both`
 - `slip_count`, `min_legs`, `max_legs`
 - optional `min_combined_odds`, `max_combined_odds`
-- `risk_profile` and maximum accepted uncertainty/correlation
+- `risk_profile`, maximum accepted uncertainty/correlation
 - `max_selections_per_event`, `max_event_exposure`, `max_team_exposure`
-- `allow_same_match_multi_market` (default true only where joint modelling is validated)
+- `allow_same_match_multi_market` (enabled only where joint modelling is validated)
 
-### Slip
+### SlipProposal
 
-- stable ID, creation timestamp, objective snapshot, engine version
-- ordered legs with source quote and model references
-- combined odds, joint probability, implied probability, expected value
-- correlation/dependency summary, risk grade, explanation
-- status and settlement record
+- stable `proposal_id`, `version`, creation timestamp, objective snapshot, optimizer version
+- `mode` and ordered slips with candidate IDs and source quote/model references
+- combined odds, joint probability (nullable if not defensibly estimable), implied probability, expected value (nullable if not estimable)
+- dependency/correlation summary, risk flags, explanations, exclusion reasons
+- `input_snapshot_id` and status: `proposed`, `edited`, `approved`, `rejected`, or `superseded`
 
-## Probability and correlation rules
+### UserDecision
 
-- Decimal combined odds may be calculated as the product of decimal leg odds for a standard accumulator, subject to bookmaker rules and quote availability.
+Record action, timestamp, proposal version, changed candidate IDs, and optional reason. Approval applies only to the exact proposal version reviewed. Any edit creates a new version and requires fresh validation and approval.
+
+## 5. Probability, value, and dependency rules
+
+- Decimal accumulator odds may be calculated from the individual decimal prices, subject to bookmaker rules and quote availability.
 - **Never calculate a same-match multi-market joint probability by blindly multiplying marginal probabilities.**
-- For selections from independent fixtures, multiplication is only an approximation and may be used only when the independence assumption is documented and exposure dependencies are checked.
-- Same-event combinations require a validated joint model, conditional probability model, or calibrated score-state simulation. If unavailable, reject the combination or keep only one selection from that event.
-- Detect mutually exclusive or logically incompatible selections (for example, contradictory match outcomes).
-- Correlation detection must be event/market aware; a repeated fixture is not automatically a reason to discard every multi-market combination. It must be assessed by the joint model.
-- Expected value must use joint probability: `EV = joint_probability * decimal_odds - 1`. It is an estimate, not a guarantee.
-- Never describe model probability as certainty. Expose uncertainty and calibration quality.
+- Same-event combinations require a validated joint model, conditional probability model, or calibrated score-state simulation. If unavailable, reject the combination or retain only one selection from that event.
+- For different fixtures, multiplication is an approximation that may be used only with an explicit independence assumption and cross-event exposure checks.
+- Detect mutually exclusive or logically incompatible selections.
+- A repeated fixture is not automatically grounds to discard every multi-market combination; assess it with the event-level dependency model.
+- Expected value uses joint probability: `EV = joint_probability * decimal_odds - 1`. It is an estimate, not a guarantee.
+- Keep model probability distinct from bookmaker-implied probability. Expose uncertainty and calibration quality.
 
-## Automatic optimization
+## 6. Optimization modes
 
-The optimizer should support two output strategies:
+### Combine
 
-### Combination
-Generate candidate slips from eligible selections. Prefer high-quality evidence and calibrated joint probability while respecting the requested odds/leg/risk constraints. Same-match selections are permitted only when their dependency model is available and validated.
+Build one slip from compatible candidates. Multiple selections from one event are allowed only when settlement definitions and line points are known, the joint outcome is modelled or conservatively treated, there is no logical contradiction, quotes are fresh/consistent, and event exposure remains within limits.
 
-### Distribution
-Allocate eligible selections across the requested number of slips. Balance quality and portfolio diversity; cap repeated event/team exposure; avoid placing highly dependent selections together; and avoid copying the same weak leg into every slip. Optimize the whole set of slips, not each slip in isolation.
+If no defensible joint estimate exists, mark joint probability and EV unavailable and do not rank the combination as a probability-backed optimized slip.
+
+### Distribute
+
+Allocate eligible candidates across the requested slips. Optimize the portfolio as a whole, not each slip independently. Balance quality and diversity; cap repeated event/team exposure; avoid copying the same weak leg into every slip; and report overlap and shared risk across slips.
 
 ### Both
-Return both strategies from the same immutable eligible-selection pool, with independent objective evaluation and clear labels. Do not double-count the two strategies as independent bets in portfolio risk reporting.
 
-The optimizer must return fewer slips than requested, or no slips, when constraints cannot be met. It must not weaken safety gates to fill a quota.
+Return both strategies from the same immutable eligible-selection pool, with independent objective evaluation and clear labels. Do not count the two alternative strategies as independent bets in portfolio-risk reporting.
 
-## Proposed API surface
+### Objective and constraints
 
-Add versioned endpoints in `main.py` after the service layer is implemented:
+The objective is configurable (for example, maximize estimated expected value subject to evidence and exposure limits, or target an odds band subject to risk limits). Never optimize only for the largest displayed odds. If constraints cannot be satisfied, return fewer slips or no proposal; never weaken eligibility gates to fill a quota.
+
+## 7. Hybrid review workflow
+
+1. User requests a build and selects combine, distribute, or both; constraints are supplied explicitly or use documented defaults.
+2. AI returns ranked proposals with per-selection rationale, exclusions, quote provenance, uncertainty, dependencies, and slip-level calculations.
+3. User may approve, remove a leg, replace a leg, edit constraints, reject, or regenerate.
+4. Every change reruns quote freshness, compatibility, joint-probability, odds, and risk checks.
+5. Approval freezes a versioned proposal snapshot. No background mutation and no automatic bookmaker submission.
+6. Settled outcomes feed the Results Tracker and Prediction Autopsy; reporting separates market accuracy, calibration, slip hit rate, and return.
+
+## 8. Proposed API surface (not yet implemented)
 
 - `POST /football/markets/analyze` — analyze verified fixtures and return eligible/ineligible market selections with evidence.
 - `POST /slips/generate` — accept a SlipObjective and fixture/event scope; return combination, distribution, or both.
-- `GET /slips/{slip_id}` — retrieve an immutable generated slip and explanation.
-- `GET /slips/{slip_id}/settlement` — retrieve verified leg and slip outcomes.
-- `GET /slips/performance` — report calibration and historical performance by market/model/strategy.
+- `GET /slips/proposals/{proposal_id}` — retrieve proposal and evidence summary.
+- `POST /slips/proposals/{proposal_id}/actions` — versioned `approve`, `reject`, `remove_candidate`, `replace_candidate`, `edit_constraints`, or `regenerate` actions.
+- `GET /slips/performance` — report settled performance and calibration by market, model version, and slip mode.
 
-Keep request/response schemas in dedicated contracts; keep route handlers thin. Do not expose a live betting-placement endpoint as part of this feature.
+Use typed request/response schemas, validation errors, bounded candidate counts, and idempotency keys for mutating actions. Do not expose provider credentials or add a bet-placement endpoint as part of this feature.
 
-## Suggested module boundaries
+## 9. Suggested module boundaries
 
-- `market_selection_service.py`: provider quotes + supported model outputs -> normalized eligible market selections.
+- `market_selection_service.py`: provider quotes + supported model outputs → normalized eligible market selections.
 - `market_probability_service.py`: market-specific marginal and joint probability interfaces; calibration metadata.
-- `market_dependency.py`: logical conflicts, same-event dependencies, cross-event concentration.
+- `market_dependency.py`: logical conflicts, same-event dependencies, and cross-event concentration.
 - `multi_market_optimizer.py`: candidate generation and constrained combination/distribution optimization.
-- `slip_repository.py`: durable slip snapshots and settlement records.
+- `slip_repository.py`: durable proposal snapshots, versioned user decisions, and settlement records.
 - `slip_schemas.py`: request/response/domain validation.
-- `tests/test_market_selection_service.py`
-- `tests/test_market_dependency.py`
-- `tests/test_multi_market_optimizer.py`
-- `tests/test_multi_market_api.py`
+- tests: market selection, quote identity/migration, dependency logic, optimizer, hybrid actions, and API behavior.
 
 These are proposed boundaries, not claims that the files or services already exist.
 
-## Implementation sequence and acceptance gates
+## 10. Delivery sequence and acceptance gates
 
 ### Phase 0 — preserve and audit
 - Keep existing `slip_builder.py` behavior covered by regression tests.
-- Audit current odds ingestion, event identity, quote freshness, and persistence limitations.
-- Confirm what The Odds API account actually returns for football markets; do not infer coverage from the registry.
+- Audit odds ingestion, event identity, quote freshness, and persistence.
+- Confirm actual provider/account football-market coverage; do not infer coverage from the registry.
+- Correct bookmaker/point-aware quote identity before multi-bookmaker or alternate-line ingestion.
 
 ### Phase 1 — normalized market selection
-- Define and validate selection schemas.
+- Define and validate candidate/proposal/decision schemas.
 - Connect provider quotes to verified event IDs.
-- Support only markets with both real quote coverage and a tested probability model.
+- Adapt existing 1X2 predictions as the first market candidate source.
+- Support only markets with real quote coverage and a tested probability model.
 - Test stale quotes, duplicate events, missing lines, malformed odds, and provider mismatch.
 
-### Phase 2 — dependency-aware combinations
-- Add explicit same-event dependency interface.
+### Phase 2 — dependency-aware combination
+- Add explicit same-event dependency interfaces and logical-conflict checks.
 - Initially reject same-event multi-market combinations when no validated joint estimate exists.
-- Add logical-conflict tests and calibrated joint-probability tests before enabling any same-match combinations.
+- Add calibrated joint-probability tests before enabling any same-match combinations.
 
 ### Phase 3 — automatic combination and distribution optimizer
 - Implement deterministic candidate generation and constrained portfolio allocation.
-- Test odds/leg limits, exposure caps, repeated fixture handling, empty pools, and impossible objectives.
-- Return explanation and exclusion reasons for every generated result.
+- Test odds/leg limits, exposure caps, repeated fixtures, overlap, empty pools, and impossible objectives.
+- Return explanations and exclusion reasons for every generated result.
 
-### Phase 4 — API and persistence
-- Add versioned endpoints and durable slip snapshots.
-- Ensure deployment storage is persistent before relying on local SQLite for production slip history.
-- Add idempotency and audit metadata.
+### Phase 4 — hybrid review and persistence
+- Add versioned approve/edit/remove/reject/regenerate actions.
+- Archive proposal and decision snapshots in the Evidence Vault.
+- Add durable storage and idempotency; verify deployment storage is persistent before relying on SQLite for production proposal history.
 
 ### Phase 5 — historical validation and controlled release
 - Backtest using time-correct odds snapshots and verified outcomes; prevent look-ahead leakage.
-- Evaluate Brier score/log loss, calibration by market, joint-probability calibration, and strategy-level return/variance.
+- Evaluate Brier score, log loss, calibration by market, joint-probability calibration, and strategy-level return/variance.
 - Compare against simple baselines and report sample sizes/confidence intervals.
-- Keep markets in shadow mode until each model and joint model passes predeclared validation gates. No automatic promotion from catalogue/planned to validated/live.
+- Keep each market/joint model in shadow mode until its predeclared validation gates pass. No automatic promotion from catalogue/planned to validated/live.
 
-## Non-negotiable safeguards
+## 11. Non-negotiable safeguards
 
 - No fabricated markets, odds, probabilities, line values, provider coverage, or results.
 - No forced slips and no silent fallback to unvalidated probability assumptions.
-- No same-match combination without validated joint probability.
+- No same-match combination without a validated joint-probability method.
 - No hidden duplicate exposure across distributed slips.
-- Every output must be reproducible from saved quote/model/objective snapshots.
-- This feature generates research slips only; it does not place bets or guarantee outcomes.
+- Every output must be reproducible from saved quote, model, and objective snapshots.
+- The feature generates research slip proposals only; it does not place bets or guarantee outcomes.
