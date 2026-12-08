@@ -65,3 +65,20 @@ def test_sports_data_read_apis_validate_limits(tmp_path, monkeypatch):
         "/sports/data/events/nba-api-1/observations?limit=0"
     )
     assert response.status_code == 422
+
+
+def test_provider_coverage_distinguishes_observed_odds_from_unconnected_leagues(tmp_path, monkeypatch):
+    path = tmp_path / "coverage.sqlite3"
+    seed = _seed_database(path)
+    seed.close()
+    monkeypatch.setattr(
+        main, "connect_sports_market_db", lambda: connect(path)
+    )
+
+    response = client.get("/sports/data/coverage")
+    assert response.status_code == 200
+    coverage = {row["competition_id"]: row for row in response.json()}
+    assert coverage["nba"]["provider_data_status"] == "ODDS_AVAILABLE"
+    assert coverage["nba"]["bookmakers_observed"] == 0
+    assert coverage["eng_premier_league"]["provider_data_status"] == "NOT_CONNECTED"
+    assert coverage["nba"]["model_validation"] == "not_tested"
