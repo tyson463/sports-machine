@@ -34,12 +34,39 @@ jobs:
           pip install -r requirements.txt
 
       - name: Check provider credential
+        id: credentials
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+        shell: bash
         run: |
-          test -n "$THE_ODDS_API_KEY" || { echo "::error::THE_ODDS_API_KEY secret is missing. Provider sync cannot collect data."; exit 1; }
+          if [ -n "$THE_ODDS_API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Provider credential is configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Provider credential is absent; this run will skip external requests."
+          fi
+
+      - name: Record skipped run when provider credential is absent
+        if: steps.credentials.outputs.configured != 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("provider_discovery.json").write_text(json.dumps({
+              "provider": "the_odds_api",
+              "status": "not_configured",
+              "sports_discovered": 0,
+              "mappings_configured": 0,
+              "events_inserted": 0,
+              "quotes_inserted": 0,
+              "competitions_rejected": 0,
+              "message": "THE_ODDS_API_KEY is not configured; no provider request was made."
+          }, indent=2, sort_keys=True))
+          PY
 
       - name: Discover all provider sports and sync explicitly mapped competitions
+        if: steps.credentials.outputs.configured == 'true'
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_MAPPINGS: ${{ vars.THE_ODDS_API_MAPPINGS }}
