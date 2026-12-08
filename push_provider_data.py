@@ -1,0 +1,83 @@
+"""Push normalized provider event observations to a protected Sports Machine API."""
+import json
+import os
+import sqlite3
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+BATCH_SIZE = 100
+MAX_ATTEMPTS = 3
+
+
+def batches(items, size):
+    for start in range(0, len(items), size):
+        yield items[start:start + size]
+
+
+def post_batch(url, token, events):
+    body = json.dumps({"events": events}).encode("utf-8")
+    request = Request(
+        url,
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            with urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == MAX_ATTEMPTS - 1:
+                raise RuntimeError(f"Ingestion API returned HTTP {error.code}") from None
+        except (URLError, TimeoutError):
+            if attempt == MAX_ATTEMPTS - 1:
+                raise RuntimeError("Could not reach the ingestion API after retries") from None
+        time.sleep(2 ** attempt)
+
+
+def main():
+    api_url = os.getenv("SPORTS_MACHINE_API_URL", "").strip().rstrip("/")
+    token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    db_path = os.getenv("SPORTS_MARKET_DB", "sports_market_data.sqlite3")
+    if not api_url or not token:
+        print("Ingestion push skipped: API URL or shared token is not configured.")
+        return 0
+    if not os.path.isfile(db_path):
+        raise RuntimeError(f"Provider database not found: {db_path}")
+
+    connection = sqlite3.connect(db_path)
+    try:
+        rows = connection.execute(
+            "SELECT payload_json FROM sport_event_observations ORDER BY id"
+        ).fetchall()
+    finally:
+        connection.close()
+
+    endpoint = api_url + "/sports/data/ingest/events"
+    totals = {"received": 0, "inserted": 0, "replayed": 0, "batches": 0}
+    for batch in batches([json.loads(row[0]) for row in rows], BATCH_SIZE):
+        result = post_batch(endpoint, token, batch)
+        for key in ("received", "inserted", "replayed"):
+            totals[key] += int(result.get(key, 0))
+        totals["batches"] += 1
+    print(
+        "Provider ingestion push complete: "
+        f"{totals['received']} events received, "
+        f"{totals['inserted']} inserted, {totals['replayed']} replayed "
+        f"across {totals['batches']} batches."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print(f"Provider ingestion push failed: {error}", file=sys.stderr)
+        raise SystemExit(1)
