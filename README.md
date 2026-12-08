@@ -135,7 +135,7 @@ The registry remains a catalogue, not proof of model readiness. The first read-o
 
 ### API-Sports football league discovery
 
-The API-Sports football adapter calls the account-scoped current-leagues endpoint and records league IDs, names, countries, and current season years in `api_sports_sync.json`. A reviewed set of 16 league mappings is configured from the live discovery response, including the Kenyan FKF Premier League. The first fixture attempt confirmed the account's free-plan restriction: current 2026/27 seasons are unavailable, while the provider error response permits seasons 2022–2024. The configured backfill therefore requests the last 20 fixtures from season 2024 and runs only on integration changes or manual dispatch, not on every scheduled refresh. Provider errors are isolated per league and retained in the report so one unavailable competition does not stop the rest.
+The API-Sports football adapter calls the account-scoped current-leagues endpoint and records league IDs, names, countries, and current season years in `api_sports_sync.json`. A reviewed set of 16 league mappings is configured from the live discovery response, including the Kenyan FKF Premier League. The first fixture attempt confirmed the account's free-plan restriction: current 2026/27 seasons are unavailable, while the provider error response permits seasons 2022–2024. The configured backfill therefore requests each full 2024 league season without the restricted Last/Next filters, and runs only on integration changes or manual dispatch, not on every scheduled refresh. Provider errors are isolated per league and retained in the report so one unavailable competition does not stop the rest.
 
 ### Provider-neutral data contracts and API
 
