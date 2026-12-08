@@ -75,6 +75,8 @@ def test_market_quotes_preserve_price_history_and_dedupe_replays(tmp_path):
         rows = list_market_quotes(connection, "nba-game-1", market="spread")
         assert len(rows) == 2
         assert rows[0]["odds"] == 1.85
+        from sports_market_store import storage_report
+        assert storage_report(connection)["storage_backend"] == "sqlite"
     finally:
         connection.close()
 
