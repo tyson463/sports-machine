@@ -1,4 +1,12 @@
+def _clean_name(name):
+    if not isinstance(name, str):
+        return None
+    cleaned = " ".join(name.strip().lower().split())
+    return cleaned or None
+
+
 def analyze_venue_form(matches, team):
+    team_key = _clean_name(team)
     home_matches = []
     away_matches = []
 
@@ -6,9 +14,9 @@ def analyze_venue_form(matches, team):
         if match.get("status") != "completed":
             continue
 
-        if match["home_team"] == team:
+        if _clean_name(match.get("home_team")) == team_key:
             home_matches.append(match)
-        elif match["away_team"] == team:
+        elif _clean_name(match.get("away_team")) == team_key:
             away_matches.append(match)
 
     def calculate(records, is_home):
@@ -17,15 +25,21 @@ def analyze_venue_form(matches, team):
 
         for match in records:
             if is_home:
-                scored = match["home_goals"]
-                conceded = match["away_goals"]
-                if scored is None or conceded is None:
-                    continue
+                scored = match.get("home_goals")
+                conceded = match.get("away_goals")
             else:
-                scored = match["away_goals"]
-                conceded = match["home_goals"]
-                if scored is None or conceded is None:
-                    continue
+                scored = match.get("away_goals")
+                conceded = match.get("home_goals")
+
+            if (
+                isinstance(scored, bool)
+                or not isinstance(scored, int)
+                or scored < 0
+                or isinstance(conceded, bool)
+                or not isinstance(conceded, int)
+                or conceded < 0
+            ):
+                continue
 
             goals_scored += scored
             goals_conceded += conceded
@@ -52,14 +66,12 @@ def analyze_venue_form(matches, team):
             ) if total else 0
         }
 
-    home_count = len(home_matches)
-    away_count = len(away_matches)
-
     home = calculate(home_matches, True)
     away = calculate(away_matches, False)
+    home_count = home["matches"]
+    away_count = away["matches"]
 
     if home_count == 0 or away_count == 0:
-        print("Insufficient match data")
         return {
             "team": team,
             "home": home,
