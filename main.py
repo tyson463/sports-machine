@@ -549,7 +549,7 @@ def build_football_slip_proposals(request: dict):
 @app.get("/slips/football/automatic")
 def build_automatic_football_slip_proposals(
     max_quote_age_minutes: int = 360,
-    horizon_hours: int = 48,
+    horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 3.00,
