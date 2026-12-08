@@ -22,7 +22,7 @@ Development in progress. The repository contains a working Python prediction pip
 | Football Intelligence | Partially implemented: match analysis and daily fixture pipeline |
 | Bad Day Detector | Initial implementation: GOOD / MIXED / BAD / UNKNOWN |
 | Information Reliability Score | Initial scoring module implemented with provenance, freshness, and verified / unconfirmed / missing states; integration with live source metadata remains pending |
-| Trap Detector | Partial: challenger and hidden-risk signals; no unified trap score |
+| Trap Detector | Initial unified score integrated into daily picks; TRAP-rated selections excluded from slip candidates |
 | Hidden Risk Detector | Partial: form and fixture-congestion flags |
 | Independent Challenger | Initial implementation: separate goal-based model |
 | WIN MODE | Implemented in the prediction pipeline |
