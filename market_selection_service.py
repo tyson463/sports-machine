@@ -12,7 +12,9 @@ from sports_data_contracts import validate_event_payload, validate_market_quote
 from market_model_registry import get_validated_market_model
 
 
-def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
+def build_market_candidates(
+    event, quotes, *, model_estimates=None, now=None, max_age_seconds=300
+):
     """Normalize quotes for one event and explain why each is eligible/excluded."""
     normalized_event = validate_event_payload(event)
     if not isinstance(quotes, list):
@@ -25,6 +27,28 @@ def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
     now = now.astimezone(timezone.utc)
     kickoff = datetime.fromisoformat(normalized_event["start_time"])
     event_ok = normalized_event["status"] == "scheduled" and kickoff > now
+    if model_estimates is None:
+        model_estimates = []
+    if not isinstance(model_estimates, list):
+        raise ValueError("model_estimates must be a list")
+    estimate_by_key = {}
+    for estimate in model_estimates:
+        if not isinstance(estimate, dict):
+            raise ValueError("each model estimate must be an object")
+        required_estimate_fields = (
+            "market", "selection", "model_probability", "model_version"
+        )
+        if any(key not in estimate for key in required_estimate_fields):
+            raise ValueError("model estimate is missing required fields")
+        estimate_key = (
+            str(estimate["market"]).strip().lower(),
+            str(estimate["selection"]).strip(),
+            None if estimate.get("point") is None else str(estimate["point"]),
+        )
+        if estimate_key in estimate_by_key:
+            raise ValueError("duplicate model estimate for the same market selection")
+        estimate_by_key[estimate_key] = estimate
+
     results = []
 
     for raw in quotes:
@@ -44,8 +68,14 @@ def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
         elif age > max_age_seconds:
             reasons.append("quote_stale")
 
-        probability = raw.get("model_probability")
-        version = raw.get("model_version")
+        estimate_key = (
+            quote["market"],
+            quote["selection"],
+            None if quote["point"] is None else str(quote["point"]),
+        )
+        estimate = estimate_by_key.get(estimate_key, {})
+        probability = estimate.get("model_probability")
+        version = estimate.get("model_version")
         trusted_model = get_validated_market_model(
             version, quote["sport"], quote["competition_id"], quote["market"]
         )
