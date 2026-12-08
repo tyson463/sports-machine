@@ -229,13 +229,17 @@ and sport-specific markets, applies the snapshot quality gate, and appends
 observations to SQLite. It never guesses that a provider key represents an
 internal competition.
 
-The GitHub Actions workflow `.github/workflows/provider-sync.yml` is
-**manual-dispatch only** so provider quota is not consumed on an automatic
-schedule. It requires one GitHub Actions secret, `THE_ODDS_API_KEY`. An
+The GitHub Actions workflow `.github/workflows/provider-sync.yml`
+runs hourly at minute 17 UTC and also supports manual dispatch. It requires one GitHub Actions secret, `THE_ODDS_API_KEY`. An
 optional repository variable, `THE_ODDS_API_MAPPINGS`, can hold a JSON array
-of reviewed mappings. If that variable is absent, the manually triggered workflow performs discovery only
-and uploads a provider catalogue report; it does not request odds. A successful
-discovery-only run is not evidence that fixtures or odds were ingested. The mappings variable is configuration, not a credential.
+of reviewed mappings. If the API key is absent, the scheduled run skips external requests and records
+`not_configured`. If the key is present but the mappings variable is absent,
+the run performs provider discovery only; it does not request odds. A
+discovery-only run is not evidence that fixtures or odds were ingested. When
+mappings are configured, the workflow requests odds for those mappings on each
+hourly run, so provider quota usage depends on the number of mapped
+competitions and requested markets. The mappings variable is configuration,
+not a credential.
 
 Each mapping contains `competition_id`, `sport`, `provider_sport_key`,
 `markets` (internal market IDs), and `provider_markets` (provider market
@@ -257,7 +261,7 @@ The example is a configuration shape, not a claim that every market is
 available on every account or in every region. Provider discovery and
 competition-level verification must happen before adding production mappings.
 The workflow stores the SQLite database and per-run discovery/ingestion report
-as downloadable run artifacts; this is manually triggered batch collection, not a
+as downloadable run artifacts; this is hourly batch collection, not a
 continuously mounted production database or a real-time live-score feed.
 
 
