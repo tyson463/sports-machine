@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI, Header, HTTPException
+from football_dashboard import football_dashboard
 import hmac
 import os
 
@@ -612,6 +613,12 @@ def build_automatic_football_slip_proposals(
             raise HTTPException(status_code=422, detail=str(error))
     finally:
         connection.close()
+
+
+@app.get("/dashboard", include_in_schema=False)
+def football_dashboard_page():
+    """Serve the same-origin live football proposal dashboard."""
+    return football_dashboard()
 
 
 @app.post("/slips/markets/candidates")
