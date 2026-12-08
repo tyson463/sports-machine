@@ -13,7 +13,7 @@ Development in progress. The repository contains a working Python prediction pip
 3. Produce home/draw/away probabilities.
 4. Apply WIN MODE, bookmaker comparison, draw-risk checks, hidden-risk checks, an independent challenger, and value checks.
 5. Save dated picks and score them against later results.
-6. Build candidate slips only when the day-level risk gate permits it.\n7. Run the Prediction Autopsy against archived picks and settled outcomes.
+6. Build candidate slips only when the day-level risk gate permits it.\n7. Archive each daily decision in the hash-chained Evidence Vault.\n8. Run the Prediction Autopsy against archived picks and settled outcomes.
 
 ## Core architecture: implementation status
 
@@ -36,7 +36,7 @@ Development in progress. The repository contains a working Python prediction pip
 | Self-Improvement Engine | Partial: tuning and validation scripts; no controlled promotion process |
 | Shadow Model | Not yet implemented |
 | Model Version Control | Initial implementation: version constant and history |
-| Evidence Vault | Not yet implemented |
+| Evidence Vault | Initial hash-chained SQLite snapshots; daily picks pipeline archives decisions and source references, with source evidence explicitly unconfirmed |
 | Live Intelligence Monitor | Not yet implemented |
 
 ## Information Reliability Score
@@ -55,7 +55,7 @@ A BAD or UNKNOWN day blocks slip generation. MIXED days remain eligible only for
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -v\npython prediction_autopsy_run.py
+python -m pytest -v\npython prediction_autopsy_run.py\npython verify_evidence_vault.py
 uvicorn main:app --reload
 ```
 
@@ -71,3 +71,10 @@ uvicorn main:app --reload
 ## Validation
 
 GitHub Actions runs the automated pytest suite on pushes and pull requests. Historical backtest results are not a promise of future performance; all model changes must be evaluated on time-ordered, unseen data before being trusted.
+
+
+## Evidence Vault
+
+Daily picks runs append a decision snapshot to a separate SQLite database (`sports_machine_evidence.sqlite3` by default). Each record includes the fixture, model version, probabilities, WIN MODE result, risk and trap assessments, odds, and local data-source references. Records are hash-chained so edits or changes to earlier records can be detected by `python verify_evidence_vault.py`.
+
+The current local CSV feeds are explicitly recorded as **unconfirmed** because the pipeline does not yet retain authoritative provider and observation-time metadata. For deployment, configure `SPORTS_MACHINE_EVIDENCE_DB` to a durable storage path; an ephemeral container filesystem is not a durable evidence store.
