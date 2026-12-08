@@ -4,6 +4,7 @@ import os
 import sqlite3
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
+from sport_market_registry import COMPETITIONS
 
 DEFAULT_DB_PATH = os.getenv("SPORTS_MARKET_DB", "sports_market_data.sqlite3")
 
@@ -206,3 +207,55 @@ def storage_report(connection):
         "latest_event_observed_at": latest_event,
         "latest_quote_captured_at": latest_quote,
     }
+
+
+def provider_coverage_report(connection):
+    """Report observed provider data per catalogue competition, without model claims."""
+    report = []
+    for competition_id, competition in sorted(COMPETITIONS.items()):
+        event_stats = connection.execute("""
+            SELECT COUNT(*) AS event_count,
+                   MAX(observed_at) AS latest_event_observed_at
+            FROM sport_event_observations
+            WHERE competition_id = ?
+        """, (competition_id,)).fetchone()
+        quote_stats = connection.execute("""
+            SELECT COUNT(*) AS quote_count,
+                   COUNT(DISTINCT market) AS markets_observed,
+                   COUNT(DISTINCT bookmaker) AS bookmakers_observed,
+                   MAX(captured_at) AS latest_quote_captured_at
+            FROM sport_market_quotes
+            WHERE competition_id = ?
+        """, (competition_id,)).fetchone()
+        providers = connection.execute("""
+            SELECT provider FROM sport_event_observations
+            WHERE competition_id = ?
+            UNION
+            SELECT provider FROM sport_market_quotes
+            WHERE competition_id = ?
+            ORDER BY provider
+        """, (competition_id, competition_id)).fetchall()
+        event_count = event_stats["event_count"]
+        quote_count = quote_stats["quote_count"]
+        if quote_count:
+            data_status = "ODDS_AVAILABLE"
+        elif event_count:
+            data_status = "EVENTS_ONLY"
+        else:
+            data_status = "NOT_CONNECTED"
+        report.append({
+            "competition_id": competition_id,
+            "competition": competition["name"],
+            "sport": competition["sport"],
+            "provider_data_status": data_status,
+            "event_observations": event_count,
+            "market_quotes": quote_count,
+            "markets_observed": quote_stats["markets_observed"],
+            "bookmakers_observed": quote_stats["bookmakers_observed"],
+            "providers": [row["provider"] for row in providers],
+            "latest_event_observed_at": event_stats["latest_event_observed_at"],
+            "latest_quote_captured_at": quote_stats["latest_quote_captured_at"],
+            "model_validation": competition["validation"],
+            "warning": "Observed data does not establish model validation or live feed health.",
+        })
+    return report
