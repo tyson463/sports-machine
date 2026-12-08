@@ -102,13 +102,20 @@ This is an assessment contract, not a connected live feed: `provider_connected` 
 
 The Sports & Markets Intelligence Wing is the platform's coverage-control layer. It provides a catalogue of sports, competitions, and sport-specific markets while keeping catalogue presence separate from actual data and model readiness.
 
-Initial catalogue:
+Initial catalogue now includes 14 sport families:
 - **Football:** major European leagues and UEFA competitions, selected African competitions including the Kenyan Premier League and CAF competitions, plus selected South American, North American, Asian and Middle Eastern leagues.
 - **Basketball:** NBA, WNBA, EuroLeague and NCAA men's and women's basketball.
 - **Tennis:** ATP, WTA and Grand Slam tournaments.
 - **Baseball:** MLB.
 - **Ice hockey:** NHL.
 - **American football:** NFL.
+- **Cricket:** IPL, Big Bash, Test matches, international T20, ODI and PSL.
+- **Rugby league:** NRL and NRLW.
+- **Rugby union:** Six Nations.
+- **Handball:** Handball Bundesliga.
+- **Aussie rules:** AFL and AFLW.
+- **Lacrosse:** Premier Lacrosse League and NCAA Lacrosse.
+- **MMA and boxing:** fight-winner market catalogues.
 
 The initial implementation is in `sport_market_registry.py`. It exposes `get_sport`, `get_competition`, `list_competitions`, and `coverage_report`. Each competition begins as `planned`, with data marked `not_connected` and validation marked `not_tested`. These are catalogue entries, not claims of live coverage or predictive capability.
 
