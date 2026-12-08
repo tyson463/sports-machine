@@ -191,3 +191,15 @@ This is a manual ingestion command, not a scheduler or always-on monitor.
 Before using it operationally, verify that the provider sport key maps to the
 selected competition and that the account's plan includes the requested
 markets and region.
+
+
+### Provider snapshot quality gate
+
+Before the one-shot ingestion runner writes a provider snapshot,
+`sports_data_quality.py` checks that events exist, quote event IDs resolve,
+timestamps are timezone-aware and not materially in the future, duplicate
+event IDs are flagged, and quote freshness is within the configured window.
+Snapshots with structural contradictions are rejected before persistence;
+stale or incomplete snapshots are marked for review rather than silently
+treated as clean. These checks assess payload quality, not provider
+truthfulness or competition completeness.
