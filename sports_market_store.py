@@ -54,7 +54,7 @@ def initialize(connection):
     connection.commit()
 
 
-def record_event(connection, event):
+def record_event(connection, event, *, commit=True):
     """Append a validated event observation; exact replay is idempotent."""
     normalized = validate_event_payload(event)
     provider = normalized.get("provider")
@@ -69,7 +69,8 @@ def record_event(connection, event):
         normalized["event_id"], normalized["competition_id"], normalized["sport"],
         provider, observed_at, json.dumps(normalized, sort_keys=True, separators=(",", ":")),
     ))
-    connection.commit()
+    if commit:
+        connection.commit()
     inserted = cursor.rowcount == 1
     row = connection.execute(
         "SELECT id FROM sport_event_observations WHERE event_id = ? AND provider = ? AND observed_at = ?",
@@ -78,7 +79,7 @@ def record_event(connection, event):
     return {"inserted": inserted, "observation_id": row["id"]}
 
 
-def record_market_quote(connection, quote):
+def record_market_quote(connection, quote, *, commit=True):
     """Append a validated market quote; exact replay is idempotent."""
     normalized = validate_market_quote(quote)
     cursor = connection.execute("""
@@ -91,7 +92,8 @@ def record_market_quote(connection, quote):
         normalized["provider"], normalized["captured_at"],
         json.dumps(normalized, sort_keys=True, separators=(",", ":")),
     ))
-    connection.commit()
+    if commit:
+        connection.commit()
     inserted = cursor.rowcount == 1
     row = connection.execute(
         """SELECT id FROM sport_market_quotes
