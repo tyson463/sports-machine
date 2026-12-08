@@ -23,6 +23,7 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
     }
     results = []
     seen_competitions = set()
+    seen_provider_sport_keys = set()
     for item in mappings:
         if not isinstance(item, dict):
             raise ValueError("each provider mapping must be an object")
@@ -39,8 +40,11 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
         seen_competitions.add(competition_id)
 
         sport_key = str(item["provider_sport_key"]).strip()
+        if sport_key in seen_provider_sport_keys:
+            raise ValueError("duplicate provider sport key mapping")
+        seen_provider_sport_keys.add(sport_key)
         provider_sport = discovered.get(sport_key)
-        if not provider_sport or not provider_sport.get("active"):
+        if not provider_sport or provider_sport.get("active") is not True:
             raise ValueError(f"provider sport key is not active or discoverable: {sport_key}")
 
         mapping = validate_competition_mapping({
