@@ -90,3 +90,30 @@ The `results_tracker.py` module stores timestamped result observations with thei
 The initial `live_intelligence_monitor.py` module validates externally supplied fixture updates, requires timezone-aware observation timestamps, applies category-specific freshness windows, deduplicates events, and emits explicit REVIEW, UNCONFIRMED, STALE, INFO, or NO_DATA alerts. Critical categories include lineups, injuries, suspensions, kickoff changes, and venue changes.
 
 This is an assessment contract, not a connected live feed: `provider_connected` and `monitoring_active` remain false until a real provider adapter and scheduled ingestion are configured. A fresh event marked verified is only structurally traceable; source authority still requires independent provider validation. Alerts require human review and do not automatically alter predictions.
+
+## Sports & Markets Intelligence Wing
+
+The Sports & Markets Intelligence Wing is the platform's coverage-control layer. It provides a catalogue of sports, competitions, and sport-specific markets while keeping catalogue presence separate from actual data and model readiness.
+
+Initial catalogue:
+- **Football:** major European leagues and UEFA competitions, selected African competitions including the Kenyan Premier League and CAF competitions, plus selected South American, North American, Asian and Middle Eastern leagues.
+- **Basketball:** NBA, WNBA, EuroLeague and NCAA men's and women's basketball.
+- **Tennis:** ATP, WTA and Grand Slam tournaments.
+- **Baseball:** MLB.
+- **Ice hockey:** NHL.
+- **American football:** NFL.
+
+The initial implementation is in `sport_market_registry.py`. It exposes `get_sport`, `get_competition`, `list_competitions`, and `coverage_report`. Each competition begins as `planned`, with data marked `not_connected` and validation marked `not_tested`. These are catalogue entries, not claims of live coverage or predictive capability.
+
+### Readiness gates
+
+A competition must progress through explicit evidence-backed states:
+1. **planned** — catalogue entry only.
+2. **configured** — provider mapping and schema checks are in place.
+3. **historical_tested** — historical dataset passes quality checks and chronological evaluation has run.
+4. **validated** — model passes documented out-of-sample quality gates with adequate sample size and coverage.
+5. **live** — current provider ingestion, freshness monitoring, outage handling and operational checks are active.
+
+A status must never be advanced merely because a competition appears in the catalogue. Market types are sport-specific; football markets must not be reused as basketball or tennis models. Each sport requires its own features, probability model, calibration, risk checks and evaluation methodology. Markets without suitable data or validation remain unavailable.
+
+The registry is a foundation, not a live data integration. Provider selection, ingestion adapters, historical backfills, sport-specific engines, market-level evaluation and scheduled monitoring remain future work.
