@@ -51,6 +51,48 @@ def health():
     return {"healthy": True}
 
 
+@app.get("/configuration")
+def configuration_message():
+    """Publish the configured daily football slip-generation operating window."""
+    return {
+        "service": "Sports Machine",
+        "configuration_status": "configured_pending_live_run_verification",
+        "message": (
+            "Sports Machine is configured to refresh mapped football odds daily "
+            "and generate unapproved slip proposals from eligible fixtures in the "
+            "rolling next 72 hours."
+        ),
+        "schedule": {
+            "frequency": "daily",
+            "time_utc": "06:17",
+            "time_kenya": "09:17",
+            "timezone": "Africa/Nairobi",
+        },
+        "slip_generation": {
+            "horizon_hours": 72,
+            "max_quote_age_minutes": 360,
+            "minimum_bookmakers": 3,
+            "combined_odds_range": [2.50, 3.00],
+            "requires_qualifying_live_data": True,
+        },
+        "provider_scope": {
+            "configured_provider": "The Odds API",
+            "competition_mapping_required": True,
+            "api_sports": "not_enabled_without_dedicated_egress_and_credentials",
+        },
+        "safety": {
+            "automated_bet_placement": False,
+            "approval_required": True,
+            "market_consensus_is_not_a_validated_prediction": True,
+        },
+        "verification_note": (
+            "This endpoint reports configuration, not successful execution. "
+            "Check the latest provider-sync run and generated slip artifact "
+            "to confirm each daily run completed."
+        ),
+    }
+
+
 @app.get("/football/health")
 def football_health():
     return {
