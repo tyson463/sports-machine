@@ -33,8 +33,19 @@ def ingest(adapter, connection, *, sport_key, competition_id, sport, regions, ma
             "events_inserted": 0,
             "quotes_inserted": 0,
         }
-    event_results = [record_event(connection, event) for event in snapshot["events"]]
-    quote_results = [record_market_quote(connection, quote) for quote in snapshot["quotes"]]
+    try:
+        event_results = [
+            record_event(connection, event, commit=False)
+            for event in snapshot["events"]
+        ]
+        quote_results = [
+            record_market_quote(connection, quote, commit=False)
+            for quote in snapshot["quotes"]
+        ]
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
     return {
         "provider": snapshot["provider"],
         "events_received": snapshot["event_count"],
