@@ -299,3 +299,13 @@ movement. The API endpoint is
 `GET /sports/data/events/{event_id}/movement`, with optional filters for
 market, selection, bookmaker, and point. This is descriptive price history;
 it does not claim sharp-money activity, value, or predictive edge.
+
+
+### Trusted market-model validation gate
+
+`market_model_registry.py` is the server-side allowlist for market models that
+have passed validation. Candidate requests cannot make a model eligible merely
+by sending `model_status: validated`; the model version must be registered
+for the exact sport, competition, and market with a validation report, sample
+size, and timezone-aware validation timestamp. The registry is intentionally
+empty until a market model has passed chronological, out-of-sample validation.
