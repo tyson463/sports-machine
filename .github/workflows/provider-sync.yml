@@ -10,11 +10,10 @@ on:
       - "the_odds_api.py"
       - "api_sports_sync.py"
       - "api_sports_football.py"
-  # Run hourly so the feed stays refreshed without relying on manual clicks.
-  # GitHub Actions schedule uses UTC; 17 minutes past each hour avoids the
-  # busiest top-of-hour scheduling window.
+  # Four refreshes per day keep fixture feeds current while respecting provider quotas.
+  # GitHub Actions schedule uses UTC.
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -79,7 +78,7 @@ jobs:
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_MAPPINGS: ${{ vars.THE_ODDS_API_MAPPINGS }}
-          THE_ODDS_API_EVENT_MAPPINGS: ${{ vars.THE_ODDS_API_EVENT_MAPPINGS }}
+          THE_ODDS_API_EVENT_MAPPINGS: ${{ vars.THE_ODDS_API_EVENT_MAPPINGS || '[{"competition_id":"eng_premier_league","sport":"football","provider_sport_key":"soccer_epl"},{"competition_id":"eng_championship","sport":"football","provider_sport_key":"soccer_efl_champ"},{"competition_id":"esp_la_liga","sport":"football","provider_sport_key":"soccer_spain_la_liga"},{"competition_id":"ita_serie_a","sport":"football","provider_sport_key":"soccer_italy_serie_a"},{"competition_id":"ger_bundesliga","sport":"football","provider_sport_key":"soccer_germany_bundesliga"},{"competition_id":"fra_ligue_1","sport":"football","provider_sport_key":"soccer_france_ligue_one"},{"competition_id":"ned_eredivisie","sport":"football","provider_sport_key":"soccer_netherlands_eredivisie"},{"competition_id":"por_primeira_liga","sport":"football","provider_sport_key":"soccer_portugal_primeira_liga"},{"competition_id":"sco_premiership","sport":"football","provider_sport_key":"soccer_spl"},{"competition_id":"uefa_champions_league","sport":"football","provider_sport_key":"soccer_uefa_champs_league"},{"competition_id":"uefa_europa_league","sport":"football","provider_sport_key":"soccer_uefa_europa_league"},{"competition_id":"arg_primera","sport":"football","provider_sport_key":"soccer_argentina_primera_division"},{"competition_id":"usa_mls","sport":"football","provider_sport_key":"soccer_usa_mls"},{"competition_id":"jpn_j1","sport":"football","provider_sport_key":"soccer_japan_j_league"},{"competition_id":"sau_pro_league","sport":"football","provider_sport_key":"soccer_saudi_arabia_pro_league"},{"competition_id":"tur_super_lig","sport":"football","provider_sport_key":"soccer_turkey_super_league"}]' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
 
@@ -116,9 +115,31 @@ jobs:
         if: steps.api_sports_credentials.outputs.configured == 'true'
         env:
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
-          API_SPORTS_FOOTBALL_MAPPINGS: ${{ vars.API_SPORTS_FOOTBALL_MAPPINGS }}
+          API_SPORTS_FOOTBALL_MAPPINGS: ${{ vars.API_SPORTS_FOOTBALL_MAPPINGS || '[{"competition_id":"eng_premier_league","league_id":39,"season":2026},{"competition_id":"eng_championship","league_id":40,"season":2026},{"competition_id":"esp_la_liga","league_id":140,"season":2026},{"competition_id":"ita_serie_a","league_id":135,"season":2026},{"competition_id":"ger_bundesliga","league_id":78,"season":2026},{"competition_id":"fra_ligue_1","league_id":61,"season":2026},{"competition_id":"ned_eredivisie","league_id":88,"season":2026},{"competition_id":"por_primeira_liga","league_id":94,"season":2026},{"competition_id":"sco_premiership","league_id":179,"season":2026},{"competition_id":"uefa_champions_league","league_id":2,"season":2026},{"competition_id":"uefa_europa_league","league_id":3,"season":2026},{"competition_id":"ken_premier_league","league_id":276,"season":2026},{"competition_id":"bra_serie_a","league_id":71,"season":2026},{"competition_id":"usa_mls","league_id":253,"season":2026},{"competition_id":"sau_pro_league","league_id":307,"season":2026},{"competition_id":"jpn_j1","league_id":98,"season":2027}]' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python api_sports_sync.py
+
+      - name: Add API-Sports sync summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f api_sports_sync.json ]; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("api_sports_sync.json").read_text())
+          lines = [
+              "## API-Sports football sync",
+              f"- Status: **{data.get('status', 'unknown')}**",
+              f"- Current leagues discovered: **{data.get('league_count', 0)}**",
+              f"- League mappings configured: **{data.get('mappings_configured', 0)}**",
+              f"- Upcoming fixtures inserted: **{data.get('events_inserted', 0)}**",
+              f"- Provider requests remaining: **{data.get('requests_remaining', 'not reported')}**",
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\\n".join(lines) + "\\n")
+          PY
+          fi
 
       - name: Upload API-Sports fixture report
         if: always()
