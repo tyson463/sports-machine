@@ -1,0 +1,95 @@
+import httpx
+import pytest
+
+from the_odds_api import (
+    ProviderConfigurationError,
+    ProviderRequestError,
+    TheOddsApi,
+)
+
+
+def _response():
+    return [{
+        "id": "event-123",
+        "commence_time": "2026-12-09T19:00:00Z",
+        "home_team": "Boston",
+        "away_team": "New York",
+        "bookmakers": [{
+            "key": "book-a",
+            "markets": [
+                {"key": "h2h", "last_update": "2026-12-08T18:00:00Z",
+                 "outcomes": [{"name": "Boston", "price": 1.8},
+                              {"name": "New York", "price": 2.1}]},
+                {"key": "spreads", "last_update": "2026-12-08T18:00:00Z",
+                 "outcomes": [{"name": "Boston", "price": 1.9, "point": -3.5}]},
+            ],
+        }],
+    }]
+
+
+def test_requires_api_key():
+    with pytest.raises(ProviderConfigurationError, match="not configured"):
+        TheOddsApi(api_key="")
+
+
+def test_fetch_normalizes_events_and_quotes_without_exposing_key():
+    def handler(request):
+        assert request.url.params["apiKey"] == "secret-test-key"
+        return httpx.Response(200, json=_response())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret-test-key", client=client)
+    result = adapter.fetch_odds(
+        sport_key="basketball_nba",
+        competition_id="nba",
+        sport="basketball",
+        markets=["h2h", "spreads"],
+    )
+    assert result["event_count"] == 1
+    assert result["quote_count"] == 3
+    assert result["events"][0]["provider"] == "the_odds_api"
+    assert {q["market"] for q in result["quotes"]} == {"moneyline", "spread"}
+    assert result["quotes"][2]["point"] == -3.5
+    client.close()
+
+
+def test_rejects_cross_sport_market_before_request():
+    adapter = TheOddsApi(api_key="secret")
+    with pytest.raises(ValueError, match="not supported"):
+        adapter.fetch_odds(
+            sport_key="basketball_nba",
+            competition_id="nba",
+            sport="basketball",
+            markets=["both_teams_to_score"],
+        )
+
+
+def test_provider_error_does_not_leak_api_key():
+    def handler(request):
+        return httpx.Response(503, text="temporarily unavailable")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret-test-key", client=client)
+    with pytest.raises(ProviderRequestError) as error:
+        adapter.fetch_odds(
+            sport_key="basketball_nba",
+            competition_id="nba",
+            sport="basketball",
+        )
+    assert "secret-test-key" not in str(error.value)
+    client.close()
+
+
+def test_rejects_non_list_provider_payload():
+    def handler(request):
+        return httpx.Response(200, json={"error": "bad response"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret", client=client)
+    with pytest.raises(ProviderRequestError, match="unexpected payload"):
+        adapter.fetch_odds(
+            sport_key="basketball_nba",
+            competition_id="nba",
+            sport="basketball",
+        )
+    client.close()
