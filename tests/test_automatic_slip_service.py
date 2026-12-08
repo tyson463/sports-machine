@@ -127,3 +127,36 @@ def test_invalid_configuration_is_rejected(database):
             now=datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc),
             min_bookmakers=1,
         )
+
+
+
+def test_ukrainian_clubs_are_excluded(database):
+    now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
+    _seed_event(database, now, "ukraine_event", "Slovan Bratislava", "Shakhtar Donetsk")
+    _seed_event(database, now, "normal_event", "Home One", "Away One")
+
+    result = build_automatic_football_slips(database, now=now)
+
+    assert result["candidate_count"] == 1
+    assert all(
+        "shakhtar" not in leg["home_team"].lower()
+        and "shakhtar" not in leg["away_team"].lower()
+        for candidate in result["candidate_pool"]
+        for leg in [candidate]
+    )
+
+
+def test_generated_slips_do_not_repeat_fixtures_across_slips(database):
+    now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
+    for index in range(6):
+        _seed_event(database, now, f"event_{index}", f"Home {index}", f"Away {index}")
+
+    result = build_automatic_football_slips(database, now=now)
+    event_ids = [
+        leg["event_id"]
+        for slip in result["slips"]
+        for leg in slip["legs"]
+    ]
+
+    assert len(event_ids) == len(set(event_ids))
+    assert result["filters"]["unique_fixtures_across_slips"] is True
