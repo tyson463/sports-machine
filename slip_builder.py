@@ -28,6 +28,8 @@ def num(value):
 def leg_from_row(row, today):
     if row.get("win_approved") != "yes":
         return None
+    if str(row.get("trap_level", "")).upper() == "TRAP":
+        return None
     if (row.get("match_date") or "") < today:
         return None
     if row.get("day_status", "").upper() in ("BAD", "UNKNOWN"):
@@ -47,6 +49,8 @@ def leg_from_row(row, today):
         flags.append("hidden risk " + row["risk_level"])
     if row.get("challenger_agrees") == "no":
         flags.append("challenger disagrees")
+    if str(row.get("trap_level", "")).upper() == "CAUTION":
+        flags.append("trap caution")
     return {
         "key": (row["match_date"], row["home"], row["away"]),
         "team": team,
