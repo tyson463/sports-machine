@@ -46,3 +46,13 @@ def test_past_fixtures_are_not_selected():
 def test_no_forced_exact_ten_when_fewer_than_ten_qualify():
     slips = build_slips([approved_row(i) for i in range(8)], "2026-12-08")
     assert not any(slip["type"] == "exact_ten" for slip in slips)
+
+
+def test_trap_rated_selections_are_not_used():
+    rows = [approved_row(i) for i in range(12)]
+    rows[0]["trap_level"] = "TRAP"
+    slips = build_slips(rows, "2026-12-08")
+    assert all(
+        all(leg["team"] != "Home0" for leg in slip["legs"])
+        for slip in slips
+    )
