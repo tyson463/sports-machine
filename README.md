@@ -67,6 +67,13 @@ uvicorn main:app --reload
 - `POST /football/intelligence/analyze` — integrated football intelligence
 - `POST /football/fixtures/validate` — validate and save a fixture
 - `GET /football/fixtures` — list saved fixtures
+- `GET /sports`, `GET /sports/coverage` — sport catalogue and honest coverage summary
+- `GET /sports/competitions` — list/filter registered competitions
+- `GET /sports/competitions/{competition_id}` — competition detail
+- `GET /sports/{sport_id}` — sport and market catalogue
+- `POST /sports/contracts/competition-mapping/validate` — validate provider competition mapping
+- `POST /sports/contracts/event/validate` — validate a normalized event payload
+- `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
 
 ## Validation
 
@@ -117,3 +124,25 @@ A competition must progress through explicit evidence-backed states:
 A status must never be advanced merely because a competition appears in the catalogue. Market types are sport-specific; football markets must not be reused as basketball or tennis models. Each sport requires its own features, probability model, calibration, risk checks and evaluation methodology. Markets without suitable data or validation remain unavailable.
 
 The registry is a foundation, not a live data integration. Provider selection, ingestion adapters, historical backfills, sport-specific engines, market-level evaluation and scheduled monitoring remain future work.
+
+
+### Provider-neutral data contracts and API
+
+`sports_data_contracts.py` defines the first common ingestion boundary for external providers:
+- Competition mapping checks the internal competition, sport identity, provider identifier and sport-specific market catalogue. Provider credentials are never accepted into the normalized mapping result.
+- Event validation requires a known competition, matching sport, distinct participants, a recognized event state and timezone-aware start time.
+- Market quote validation requires a known competition, a market belonging to that sport, a finite decimal price greater than 1, a provider identifier and timezone-aware capture time.
+
+The contracts are exposed through the `/sports/contracts/*/validate` API routes, while the registry is exposed through `/sports`, `/sports/coverage` and `/sports/competitions`. These endpoints validate payload shape and internal consistency only. They do not prove that a provider is authoritative, that a feed is connected, that events are complete, or that odds are current. No provider credentials or live data source are configured by this work.
+
+### Wing completion gates
+
+The wing is not considered operational until each sport/competition/market has:
+1. A selected provider with documented rights, coverage and service limits.
+2. A tested provider adapter, stable external-ID mapping and credential handling outside source control.
+3. Scheduled event/odds ingestion, freshness checks, retries, outage alerts and duplicate handling.
+4. Historical data backfill with completeness, timestamp, participant and settlement-quality checks.
+5. Sport- and market-specific models with chronological out-of-sample evaluation and calibration.
+6. Prospective shadow operation, monitoring and documented promotion/rollback criteria.
+
+Until those gates pass, registry entries remain `planned`; structurally valid payloads must not be described as verified data or validated predictions.
