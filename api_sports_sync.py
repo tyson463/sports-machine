@@ -31,6 +31,8 @@ def sync_mappings(adapter, connection, mappings):
                 competition_id=competition_id,
                 league_id=item["league_id"],
                 season=item["season"],
+                window=item.get("window", "next"),
+                window_count=item.get("window_count", 20),
             )
         except ApiSportsRequestError as exc:
             results.append({
@@ -53,6 +55,8 @@ def sync_mappings(adapter, connection, mappings):
             "competition_id": competition_id,
             "league_id": int(item["league_id"]),
             "season": int(item["season"]),
+            "window": str(item.get("window", "next")),
+            "window_count": int(item.get("window_count", 20)),
             "status": "events_ingested",
             "events_received": len(snapshot["events"]),
             "events_inserted": sum(row["inserted"] for row in inserted),
