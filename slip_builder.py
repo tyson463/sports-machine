@@ -51,6 +51,10 @@ def leg_from_row(row, today):
 
 
 def build_slips(rows, today):
+    day_statuses = {str(row.get("day_status", "")).upper() for row in rows}
+    if "BAD" in day_statuses or "UNKNOWN" in day_statuses:
+        return []
+
     legs = {}
     for row in rows:
         leg = leg_from_row(row, today)
