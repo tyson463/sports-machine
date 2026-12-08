@@ -322,3 +322,11 @@ server-side code and are eligible only when their exact model version and
 sport/competition/market scope appear in the trusted registry. Until a validated
 model is registered and connected to that internal path, public candidate
 requests remain excluded from probability-backed slip generation.
+
+
+The first-pass combination/distribution optimizer is implemented as an internal
+service in `multi_market_optimizer.py`, with bounded search and explicit
+cross-event independence assumptions. Its public API route intentionally
+returns HTTP 503 until trusted candidate persistence and API authentication
+are available; callers cannot submit fabricated eligible candidates and
+receive proposal outputs.
