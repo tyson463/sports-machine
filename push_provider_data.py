@@ -16,8 +16,8 @@ def batches(items, size):
         yield items[start:start + size]
 
 
-def post_batch(url, token, events):
-    body = json.dumps({"events": events}).encode("utf-8")
+def post_batch(url, token, records, *, field):
+    body = json.dumps({field: records}).encode("utf-8")
     request = Request(
         url,
         data=body,
@@ -53,24 +53,37 @@ def main():
 
     connection = sqlite3.connect(db_path)
     try:
-        rows = connection.execute(
+        event_rows = connection.execute(
             "SELECT payload_json FROM sport_event_observations ORDER BY id"
+        ).fetchall()
+        quote_rows = connection.execute(
+            "SELECT payload_json FROM sport_market_quotes ORDER BY id"
         ).fetchall()
     finally:
         connection.close()
 
-    endpoint = api_url + "/sports/data/ingest/events"
-    totals = {"received": 0, "inserted": 0, "replayed": 0, "batches": 0}
-    for batch in batches([json.loads(row[0]) for row in rows], BATCH_SIZE):
-        result = post_batch(endpoint, token, batch)
-        for key in ("received", "inserted", "replayed"):
-            totals[key] += int(result.get(key, 0))
-        totals["batches"] += 1
+    datasets = [
+        ("events", "/sports/data/ingest/events", event_rows),
+        ("quotes", "/sports/data/ingest/quotes", quote_rows),
+    ]
+    totals = {
+        "events_received": 0, "events_inserted": 0, "events_replayed": 0,
+        "quotes_received": 0, "quotes_inserted": 0, "quotes_replayed": 0,
+        "batches": 0,
+    }
+    for field, path, rows in datasets:
+        endpoint = api_url + path
+        for batch in batches([json.loads(row[0]) for row in rows], BATCH_SIZE):
+            result = post_batch(endpoint, token, batch, field=field)
+            for key in ("received", "inserted", "replayed"):
+                totals[f"{field}_{key}"] += int(result.get(key, 0))
+            totals["batches"] += 1
     print(
         "Provider ingestion push complete: "
-        f"{totals['received']} events received, "
-        f"{totals['inserted']} inserted, {totals['replayed']} replayed "
-        f"across {totals['batches']} batches."
+        f"{totals['events_received']} events ({totals['events_inserted']} inserted, "
+        f"{totals['events_replayed']} replayed); "
+        f"{totals['quotes_received']} quotes ({totals['quotes_inserted']} inserted, "
+        f"{totals['quotes_replayed']} replayed) across {totals['batches']} batches."
     )
     return 0
 
