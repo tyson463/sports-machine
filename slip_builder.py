@@ -126,9 +126,9 @@ def build_slips(rows, today):
         item["flagged"], -item["ev"], -item["prob"]
     ))
 
-    uses = {}
+    odds_uses = {}
     odds_slips = _select(
-        odds_candidates, ODDS_TARGET_SLIPS, uses, MAX_USES
+        odds_candidates, ODDS_TARGET_SLIPS, odds_uses, MAX_USES
     )
 
     exact_candidates = []
@@ -143,8 +143,9 @@ def build_slips(rows, today):
         item["correlation"]["level"] != "none",
         item["flagged"], -item["ev"], -item["prob"]
     ))
+    exact_uses = {}
     exact_slips = _select(
-        exact_candidates, EXACT_TEN_SLIPS, uses, MAX_USES
+        exact_candidates, EXACT_TEN_SLIPS, exact_uses, MAX_USES
     )
 
     return odds_slips + exact_slips
