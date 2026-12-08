@@ -131,3 +131,39 @@ def test_duplicate_internal_model_estimates_for_same_selection_are_rejected():
         build_market_candidates(
             EVENT, [QUOTE], model_estimates=[estimate, estimate], now=NOW
         )
+
+
+def test_model_estimate_matches_equivalent_numeric_line_points(monkeypatch):
+    import market_selection_service
+
+    monkeypatch.setattr(
+        market_selection_service,
+        "get_validated_market_model",
+        lambda version, sport, competition, market: {
+            "model_version": version,
+            "sport": sport,
+            "competition_id": competition,
+            "market": market,
+            "status": "validated",
+            "validation_report_id": "totals-report",
+            "sample_size": 400,
+            "validated_at": NOW.isoformat(),
+        },
+    )
+    quote = {
+        **QUOTE,
+        "market": "totals",
+        "selection": "Over",
+        "point": 2.5,
+    }
+    estimate = {
+        "market": "totals",
+        "selection": "Over",
+        "point": "2.50",
+        "model_probability": 0.58,
+        "model_version": "football-totals-v1",
+    }
+    candidate = build_market_candidates(
+        EVENT, [quote], model_estimates=[estimate], now=NOW
+    )[0]
+    assert candidate["eligibility_status"] == "eligible"
