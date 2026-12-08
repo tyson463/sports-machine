@@ -229,7 +229,11 @@ registered competitions. Each competition mapping still needs an explicit
 audit before odds ingestion is enabled.
 
 If no key is configured, the API returns HTTP 503 with a configuration
-message. Provider outages or invalid provider responses return HTTP 502.
+message. The scheduled workflow refreshes fixture feeds four times daily.
+Temporary provider request failures are recorded per competition so other
+mapped leagues can still sync; inspect workflow artifacts for exact counts
+and errors. Credentials remain in GitHub Actions secrets and are never stored
+in the repository.
 
 
 ### Second provider: API-Sports football fixtures
