@@ -13,7 +13,7 @@ Development in progress. The repository contains a working Python prediction pip
 3. Produce home/draw/away probabilities.
 4. Apply WIN MODE, bookmaker comparison, draw-risk checks, hidden-risk checks, an independent challenger, and value checks.
 5. Save dated picks and score them against later results.
-6. Build candidate slips only when the day-level risk gate permits it.
+6. Build candidate slips only when the day-level risk gate permits it.\n7. Run the Prediction Autopsy against archived picks and settled outcomes.
 
 ## Core architecture: implementation status
 
@@ -32,7 +32,7 @@ Development in progress. The repository contains a working Python prediction pip
 | Slip Builder | Implemented: up to 10 odds-target slips (2.50–3.00) and up to 10 exact-ten slips, subject to qualification and risk gates |
 | Results Tracker | Partial: dated pick CSVs and result scoring |
 | Failure Intelligence | Partial: failure report utilities |
-| Prediction Autopsy | Not yet implemented as a dedicated layer |
+| Prediction Autopsy | Initial dedicated module: accuracy, log loss, Brier score, confidence calibration, and inspectable misses |
 | Self-Improvement Engine | Partial: tuning and validation scripts; no controlled promotion process |
 | Shadow Model | Not yet implemented |
 | Model Version Control | Initial implementation: version constant and history |
@@ -55,7 +55,7 @@ A BAD or UNKNOWN day blocks slip generation. MIXED days remain eligible only for
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -v
+python -m pytest -v\npython prediction_autopsy_run.py
 uvicorn main:app --reload
 ```
 
