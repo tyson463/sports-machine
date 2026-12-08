@@ -6,10 +6,6 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/provider-sync.yml"
-      - "provider_sync.py"
-      - "the_odds_api.py"
-      - "api_sports_sync.py"
-      - "api_sports_football.py"
   # Four refreshes per day keep fixture feeds current while respecting provider quotas.
   # GitHub Actions schedule uses UTC.
   schedule:
@@ -134,6 +130,7 @@ jobs:
               f"- Current leagues discovered: **{data.get('league_count', 0)}**",
               f"- League mappings configured: **{data.get('mappings_configured', 0)}**",
               f"- Upcoming fixtures inserted: **{data.get('events_inserted', 0)}**",
+              f"- Provider request errors: **{sum(row.get('status') == 'provider_error' for row in data.get('competition_results', []))}**",
               f"- Provider requests remaining: **{data.get('requests_remaining', 'not reported')}**",
           ]
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
@@ -167,6 +164,7 @@ jobs:
               f"- Events inserted: **{data.get('events_inserted', 0)}**",
               f"- Odds quotes inserted: **{data.get('quotes_inserted', 0)}**",
               f"- Competitions rejected: **{data.get('competitions_rejected', 0)}**",
+              f"- Provider request errors: **{data.get('provider_errors', 0)}**",
               "",
               "Discovery is not the same as league ingestion. Only explicitly mapped competitions are synced."
           ]
