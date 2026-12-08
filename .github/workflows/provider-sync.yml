@@ -80,10 +80,11 @@ jobs:
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
 
-      - name: Check API-Sports credential
+      - name: Check API-Sports credentials and dedicated egress
         id: api_sports_credentials
         env:
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
+          API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
         shell: bash
         run: |
           if [ -n "$API_SPORTS_KEY" ]; then
@@ -91,7 +92,14 @@ jobs:
             echo "API-Sports credential is configured."
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "API-Sports credential is absent; fixture requests will be skipped."
+            echo "API-Sports credential is absent."
+          fi
+          if [ -n "$API_SPORTS_HTTPS_PROXY" ]; then
+            echo "proxy_configured=true" >> "$GITHUB_OUTPUT"
+            echo "Dedicated API-Sports egress proxy is configured."
+          else
+            echo "proxy_configured=false" >> "$GITHUB_OUTPUT"
+            echo "Dedicated API-Sports egress proxy is absent."
           fi
 
       - name: Record API-Sports skipped run when credential is absent
@@ -109,8 +117,23 @@ jobs:
           }, indent=2, sort_keys=True))
           PY
 
+      - name: Record API-Sports skipped run when dedicated egress is absent
+        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured != 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("api_sports_sync.json").write_text(json.dumps({
+              "provider": "api_sports_football",
+              "status": "egress_not_configured",
+              "mappings_configured": 0,
+              "events_inserted": 0,
+              "message": "API_SPORTS_HTTPS_PROXY is not configured. API-Sports requests were blocked to avoid sending traffic through shared GitHub Actions egress."
+          }, indent=2, sort_keys=True))
+          PY
+
       - name: Record API-Sports historical sync skipped on scheduled refresh
-        if: steps.api_sports_credentials.outputs.configured == 'true' && github.event_name == 'schedule'
+        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && github.event_name == 'schedule'
         run: |
           python - <<'PY'
           import json
@@ -125,9 +148,10 @@ jobs:
           PY
 
       - name: Sync explicitly mapped API-Sports football leagues
-        if: steps.api_sports_credentials.outputs.configured == 'true' && github.event_name != 'schedule'
+        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && github.event_name != 'schedule'
         env:
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
+          HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
           API_SPORTS_REQUEST_DELAY_SECONDS: "7"
           API_SPORTS_FOOTBALL_MAPPINGS: ${{ vars.API_SPORTS_FOOTBALL_MAPPINGS || '[{"competition_id":"eng_premier_league","league_id":39,"season":2024,"window":"season"},{"competition_id":"eng_championship","league_id":40,"season":2024,"window":"season"},{"competition_id":"esp_la_liga","league_id":140,"season":2024,"window":"season"},{"competition_id":"ita_serie_a","league_id":135,"season":2024,"window":"season"},{"competition_id":"ger_bundesliga","league_id":78,"season":2024,"window":"season"},{"competition_id":"fra_ligue_1","league_id":61,"season":2024,"window":"season"},{"competition_id":"ned_eredivisie","league_id":88,"season":2024,"window":"season"},{"competition_id":"por_primeira_liga","league_id":94,"season":2024,"window":"season"},{"competition_id":"sco_premiership","league_id":179,"season":2024,"window":"season"},{"competition_id":"uefa_champions_league","league_id":2,"season":2024,"window":"season"},{"competition_id":"uefa_europa_league","league_id":3,"season":2024,"window":"season"},{"competition_id":"ken_premier_league","league_id":276,"season":2024,"window":"season"},{"competition_id":"bra_serie_a","league_id":71,"season":2024,"window":"season"},{"competition_id":"usa_mls","league_id":253,"season":2024,"window":"season"},{"competition_id":"sau_pro_league","league_id":307,"season":2024,"window":"season"},{"competition_id":"jpn_j1","league_id":98,"season":2024,"window":"season"}]' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
