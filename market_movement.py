@@ -28,7 +28,7 @@ def summarize_market_movement(quotes):
     for quote in quotes:
         if not isinstance(quote, dict):
             raise ValueError("each quote must be an object")
-        required = ("market", "selection", "odds", "captured_at")
+        required = ("event_id", "provider", "market", "selection", "odds", "captured_at")
         if any(key not in quote for key in required):
             raise ValueError("quote is missing movement fields")
         try:
@@ -41,6 +41,8 @@ def summarize_market_movement(quotes):
         bookmaker = quote.get("bookmaker") or ""
         point = quote.get("point")
         key = (
+            str(quote["event_id"]),
+            str(quote["provider"]),
             str(quote["market"]),
             str(quote["selection"]),
             str(bookmaker),
@@ -49,7 +51,7 @@ def summarize_market_movement(quotes):
         groups[key].append((captured, odds))
 
     summaries = []
-    for (market, selection, bookmaker, point), observations in sorted(groups.items()):
+    for (event_id, provider, market, selection, bookmaker, point), observations in sorted(groups.items()):
         observations.sort(key=lambda item: item[0])
         first_time, first_odds = observations[0]
         last_time, last_odds = observations[-1]
@@ -69,6 +71,8 @@ def summarize_market_movement(quotes):
                 (1 / last_odds) - (1 / first_odds)
             ) * 100
         summaries.append({
+            "event_id": event_id,
+            "provider": provider,
             "market": market,
             "selection": selection,
             "bookmaker": bookmaker or None,
