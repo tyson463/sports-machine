@@ -112,7 +112,7 @@ class ApiSportsFootball:
                 )
             else:
                 response = self._client.get(
-                    url, params={"league": league_id, "season": season, window: window_count},
+                    url, params=params,
                     headers={"x-apisports-key": self._api_key}, timeout=25.0,
                 )
             response.raise_for_status()
