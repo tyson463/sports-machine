@@ -9,6 +9,7 @@ import json
 import math
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
+from market_model_registry import get_validated_market_model
 
 
 def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
@@ -45,7 +46,9 @@ def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
 
         probability = raw.get("model_probability")
         version = raw.get("model_version")
-        model_status = raw.get("model_status")
+        trusted_model = get_validated_market_model(
+            version, quote["sport"], quote["competition_id"], quote["market"]
+        )
         valid_probability = (
             isinstance(probability, (int, float))
             and not isinstance(probability, bool)
@@ -56,7 +59,7 @@ def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
             reasons.append("validated_model_probability_missing")
         if not isinstance(version, str) or not version.strip():
             reasons.append("model_version_missing")
-        if model_status != "validated":
+        if trusted_model is None:
             reasons.append("market_model_not_validated")
 
         identity = {
@@ -86,14 +89,13 @@ def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
             "captured_at": quote["captured_at"],
             "quote_age_seconds": round(age, 3),
             "model_probability": p,
-            "model_version": version if isinstance(version, str) else None,
+            "model_version": trusted_model["model_version"] if trusted_model else None,
             "fair_odds": 1 / p if p is not None else None,
             "expected_value": p * quote["odds"] - 1 if p is not None else None,
             "eligibility_status": "eligible" if not reasons else "excluded",
             "exclusion_reasons": reasons,
             "probability_source_status": (
-                "validated_model" if p is not None and model_status == "validated"
-                and isinstance(version, str) and version.strip()
+                "validated_model" if p is not None and trusted_model is not None
                 else "unavailable_or_unvalidated"
             ),
         })
