@@ -1,0 +1,94 @@
+import pytest
+
+from sports_market_store import (
+    connect,
+    list_event_observations,
+    list_market_quotes,
+    record_event,
+    record_market_quote,
+)
+
+
+def _event(observed_at="2026-12-08T16:00:00Z"):
+    return {
+        "event_id": "nba-game-1",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "start_time": "2026-12-09T19:00:00Z",
+        "home_or_player_a": "Team A",
+        "away_or_player_b": "Team B",
+        "status": "scheduled",
+        "provider": "test-feed",
+        "source_observed_at": observed_at,
+    }
+
+
+def _quote(captured_at="2026-12-08T16:00:00Z", odds=1.91):
+    return {
+        "event_id": "nba-game-1",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "market": "spread",
+        "selection": "Team A -3.5",
+        "odds": odds,
+        "provider": "test-feed",
+        "captured_at": captured_at,
+    }
+
+
+def test_event_observations_are_append_only_and_exact_replays_are_ignored(tmp_path):
+    connection = connect(tmp_path / "sports.sqlite3")
+    try:
+        first = record_event(connection, _event())
+        replay = record_event(connection, _event())
+        later = record_event(connection, _event("2026-12-08T16:05:00Z"))
+        assert first["inserted"] is True
+        assert replay["inserted"] is False
+        assert later["inserted"] is True
+        rows = list_event_observations(connection, "nba-game-1")
+        assert len(rows) == 2
+        assert rows[0]["observed_at"] > rows[1]["observed_at"]
+    finally:
+        connection.close()
+
+
+def test_event_storage_requires_source_provenance(tmp_path):
+    connection = connect(tmp_path / "sports.sqlite3")
+    try:
+        event = _event()
+        event.pop("provider")
+        with pytest.raises(ValueError, match="provider"):
+            record_event(connection, event)
+    finally:
+        connection.close()
+
+
+def test_market_quotes_preserve_price_history_and_dedupe_replays(tmp_path):
+    connection = connect(tmp_path / "sports.sqlite3")
+    try:
+        first = record_market_quote(connection, _quote())
+        replay = record_market_quote(connection, _quote())
+        moved = record_market_quote(connection, _quote("2026-12-08T16:03:00Z", 1.85))
+        assert first["inserted"] is True
+        assert replay["inserted"] is False
+        assert moved["inserted"] is True
+        rows = list_market_quotes(connection, "nba-game-1", market="spread")
+        assert len(rows) == 2
+        assert rows[0]["odds"] == 1.85
+    finally:
+        connection.close()
+
+
+def test_market_store_rejects_invalid_quotes_and_limits(tmp_path):
+    connection = connect(tmp_path / "sports.sqlite3")
+    try:
+        quote = _quote()
+        quote["odds"] = 1
+        with pytest.raises(ValueError, match="greater than 1"):
+            record_market_quote(connection, quote)
+        with pytest.raises(ValueError, match="limit"):
+            list_market_quotes(connection, "nba-game-1", limit=0)
+        with pytest.raises(ValueError, match="limit"):
+            list_event_observations(connection, "nba-game-1", limit=True)
+    finally:
+        connection.close()
