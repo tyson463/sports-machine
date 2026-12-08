@@ -13,6 +13,7 @@ on:
       - "the_odds_api.py"
       - "sports_data_contracts.py"
       - "sports_market_store.py"
+      - "requirements.txt"
   # One scheduled odds snapshot per day keeps the default footprint conservative.
   # Run manually before important match windows when a fresher snapshot is needed.
   # GitHub Actions schedule uses UTC.
@@ -234,6 +235,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Wait for the deployed API to become ready
+        if: always() && steps.credentials.outputs.configured == 'true'
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+        run: |
+          curl --fail --silent --show-error --retry 18 --retry-all-errors --retry-delay 10 \\
+            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/health?ready=${GITHUB_RUN_ID}" -o /dev/null
+
       - name: Push provider events and odds quotes to deployed Sports Machine API
         if: always() && steps.credentials.outputs.configured == 'true'
         env:
@@ -255,6 +264,9 @@ jobs:
           from pathlib import Path
           health = json.loads(Path("deployed_storage_health.json").read_text())
           pushed = json.loads(Path("provider_push.json").read_text())
+          backend = health.get("storage_backend")
+          if backend != "postgresql":
+              raise SystemExit(f"Expected PostgreSQL storage, got {backend!r}.")
           events = int(health.get("event_observations", 0))
           quotes = int(health.get("market_quotes", 0))
           if events < int(pushed.get("events_inserted", 0)):
