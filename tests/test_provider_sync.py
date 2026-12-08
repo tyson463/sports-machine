@@ -1,0 +1,113 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from provider_sync import sync_mappings
+from sports_market_store import connect, list_event_observations, list_market_quotes
+
+
+class FakeAdapter:
+    provider_id = "the_odds_api"
+
+    def list_sports(self):
+        return [{"provider_sport_key": "basketball_nba", "active": True}]
+
+    def fetch_odds(self, *, sport_key, competition_id, sport, markets):
+        assert sport_key == "basketball_nba"
+        now = datetime.now(timezone.utc).isoformat()
+        event = {
+            "event_id": "sync-event-1",
+            "competition_id": competition_id,
+            "sport": sport,
+            "start_time": "2026-12-09T19:00:00Z",
+            "home_or_player_a": "Boston",
+            "away_or_player_b": "New York",
+            "status": "scheduled",
+            "provider": self.provider_id,
+            "source_observed_at": now,
+        }
+        quotes = [{
+            "event_id": "sync-event-1",
+            "competition_id": competition_id,
+            "sport": sport,
+            "market": "moneyline",
+            "selection": "Boston",
+            "odds": 1.8,
+            "provider": self.provider_id,
+            "captured_at": now,
+        }]
+        return {
+            "provider": self.provider_id,
+            "event_count": 1,
+            "quote_count": 1,
+            "events": [event],
+            "quotes": quotes,
+        }
+
+
+def _mapping():
+    return [{
+        "competition_id": "nba",
+        "sport": "basketball",
+        "provider_sport_key": "basketball_nba",
+        "markets": ["moneyline"],
+        "provider_markets": ["h2h"],
+    }]
+
+
+def test_sync_validates_mapping_and_persists_live_provider_snapshot(tmp_path):
+    connection = connect(tmp_path / "sync.sqlite3")
+    try:
+        result = sync_mappings(
+            FakeAdapter(), connection, _mapping(),
+            discovered_sports=FakeAdapter().list_sports(),
+        )
+        assert result[0]["status"] == "ingested"
+        assert result[0]["events_inserted"] == 1
+        assert result[0]["quotes_inserted"] == 1
+        assert len(list_event_observations(connection, "sync-event-1")) == 1
+        assert len(list_market_quotes(connection, "sync-event-1")) == 1
+    finally:
+        connection.close()
+
+
+def test_sync_refuses_unmapped_or_inactive_provider_sport(tmp_path):
+    connection = connect(tmp_path / "inactive.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="not active or discoverable"):
+            sync_mappings(
+                FakeAdapter(), connection, _mapping(),
+                discovered_sports=[{
+                    "provider_sport_key": "basketball_nba", "active": False
+                }],
+            )
+    finally:
+        connection.close()
+
+
+def test_sync_rejects_cross_sport_market_mapping(tmp_path):
+    connection = connect(tmp_path / "wrong-market.sqlite3")
+    try:
+        mapping = _mapping()
+        mapping[0]["markets"] = ["both_teams_to_score"]
+        with pytest.raises(ValueError, match="not supported for basketball"):
+            sync_mappings(
+                FakeAdapter(), connection, mapping,
+                discovered_sports=FakeAdapter().list_sports(),
+            )
+    finally:
+        connection.close()
+
+
+def test_sync_requires_explicit_provider_market_keys(tmp_path):
+    connection = connect(tmp_path / "no-provider-market.sqlite3")
+    try:
+        mapping = _mapping()
+        mapping[0]["provider_markets"] = []
+        with pytest.raises(ValueError, match="provider_markets"):
+            sync_mappings(
+                FakeAdapter(), connection, mapping,
+                discovered_sports=FakeAdapter().list_sports(),
+            )
+    finally:
+        connection.close()
