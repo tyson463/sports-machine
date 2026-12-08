@@ -144,8 +144,7 @@ jobs:
               f"- Status: **{data.get('status', 'unknown')}**",
               f"- Current leagues discovered: **{data.get('league_count', 0)}**",
               f"- League mappings configured: **{data.get('mappings_configured', 0)}**",
-              f"- Upcoming fixtures inserted: **{data.get('events_inserted', 0)}**",
-              f"- Provider request errors: **{sum(row.get('status') == 'provider_error' for row in data.get('competition_results', []))}**",
+              f"- Fixtures inserted: **{data.get('events_inserted', 0)}**",
               f"- Provider requests remaining: **{data.get('requests_remaining', 'not reported')}**",
               f"- League request errors: **{sum(row.get('status') == 'provider_error' for row in data.get('competition_results', []))}**",
           ]
