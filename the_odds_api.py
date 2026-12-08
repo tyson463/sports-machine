@@ -109,6 +109,56 @@ class TheOddsApi:
             )
         return sorted({market_map[value] for value in provider_markets})
 
+    def fetch_events(self, *, sport_key, competition_id, sport):
+        """Fetch fixture events without requiring odds to be available.
+
+        The provider sport key must come from account-aware list_sports()
+        discovery and the competition mapping must be reviewed explicitly.
+        """
+        sport = str(sport).strip().lower()
+        if sport not in _MARKET_MAP:
+            raise ValueError("sport is not supported by this adapter")
+        params = {"apiKey": self._api_key, "dateFormat": "iso"}
+        url = f"{self._base_url}/sports/{sport_key}/events/"
+        try:
+            if self._client is None:
+                response = httpx.get(url, params=params, timeout=20.0)
+            else:
+                response = self._client.get(url, params=params, timeout=20.0)
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderRequestError("The Odds API event request failed") from exc
+        if not isinstance(payload, list):
+            raise ProviderRequestError("The Odds API returned an unexpected events payload")
+
+        fetched_at = datetime.now(timezone.utc).isoformat()
+        events = []
+        for item in payload:
+            try:
+                event = validate_event_payload({
+                    "event_id": item["id"],
+                    "competition_id": competition_id,
+                    "sport": sport,
+                    "start_time": item["commence_time"],
+                    "home_or_player_a": item["home_team"],
+                    "away_or_player_b": item["away_team"],
+                    "status": "scheduled",
+                    "provider": self.provider_id,
+                    "source_observed_at": fetched_at,
+                })
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ProviderRequestError("Provider event failed platform validation") from exc
+            events.append(event)
+        return {
+            "provider": self.provider_id,
+            "fetched_at": fetched_at,
+            "events": events,
+            "event_count": len(events),
+            "source_status": "provider_response_received",
+            "validation_status": "structurally_valid",
+        }
+
     def fetch_odds(self, *, sport_key, competition_id, sport, regions="us", markets=None):
         """Fetch odds and return normalized event and quote observations.
 
