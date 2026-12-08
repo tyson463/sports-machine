@@ -13,6 +13,14 @@ class FakeAdapter:
     def list_sports(self):
         return [{"provider_sport_key": "basketball_nba", "active": True}]
 
+    def map_provider_markets(self, sport, provider_markets):
+        if not provider_markets:
+            raise ValueError("provider_markets must be a non-empty list of strings")
+        return sorted({
+            {"h2h": "moneyline", "spreads": "spread", "totals": "game_totals"}[key]
+            for key in provider_markets
+        })
+
     def fetch_odds(self, *, sport_key, competition_id, sport, markets):
         assert sport_key == "basketball_nba"
         now = datetime.now(timezone.utc).isoformat()
