@@ -156,3 +156,22 @@ Set `SPORTS_MARKET_DB` to a durable database path in deployment. The default loc
 
 
 Provider options are being evaluated separately from implementation. See [the multi-sport provider evaluation](docs/multi_sport_provider_evaluation.md) for documented coverage, limitations and approval gates. No provider has been connected or approved for production, and no paid subscription is assumed.
+
+
+### The Odds API adapter (opt-in)
+
+`the_odds_api.py` provides a read-only adapter for The Odds API v4. Set
+`THE_ODDS_API_KEY` in the deployment environment to enable construction of the
+client; never commit the key or expose it in logs. The adapter requires an
+explicit provider sport key and internal competition mapping, normalizes
+supported event and quote observations through the shared contracts, and
+returns them for a controlled ingestion job to persist.
+
+The adapter currently maps common h2h, spread and totals markets into the
+platform's sport-specific catalogue for the registered sports. It does not
+infer competition mappings, fetch historical archives, settle results, or run
+on a schedule. A successful API response means only that the provider returned
+data and the payload passed structural validation. Competition coverage,
+market availability, source rights, freshness and model readiness must still
+be audited separately. No API key, paid plan or live ingestion is configured
+by this commit.
