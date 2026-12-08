@@ -23,25 +23,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Validate secrets are configured
+      - name: Check provider credential
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
-          THE_ODDS_API_MAPPINGS: ${{ secrets.THE_ODDS_API_MAPPINGS }}
         run: |
           test -n "$THE_ODDS_API_KEY" || { echo "THE_ODDS_API_KEY secret is missing"; exit 1; }
-          test -n "$THE_ODDS_API_MAPPINGS" || { echo "THE_ODDS_API_MAPPINGS secret is missing"; exit 1; }
 
-      - name: Discover provider sports and ingest approved mappings
+      - name: Discover provider sports and sync approved mappings
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
-          THE_ODDS_API_MAPPINGS: ${{ secrets.THE_ODDS_API_MAPPINGS }}
+          THE_ODDS_API_MAPPINGS: ${{ vars.THE_ODDS_API_MAPPINGS }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
 
-      - name: Upload ingestion database
+      - name: Upload provider discovery report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sports-provider-discovery
+          path: provider_discovery.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload ingestion database when mappings are configured
         uses: actions/upload-artifact@v4
         with:
           name: sports-market-data
           path: sports_market_data.sqlite3
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
