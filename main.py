@@ -7,6 +7,8 @@ from football_service import analyze_match
 from football_data import create_fixture
 from fixture_service import save_fixture, get_fixtures
 from football_intelligence_service import analyze_football_fixture
+from sport_market_registry import get_sport, get_competition, list_competitions, coverage_report
+from sports_data_contracts import validate_competition_mapping, validate_event_payload, validate_market_quote
 
 
 app = FastAPI(
@@ -143,3 +145,65 @@ def validate_football_fixture(fixture: dict):
 def list_football_fixtures():
     return get_fixtures()
     
+
+
+@app.get("/sports")
+def list_sports():
+    from sport_market_registry import SPORTS
+    return [
+        {"id": sport_id, **definition}
+        for sport_id, definition in SPORTS.items()
+    ]
+
+
+@app.get("/sports/coverage")
+def sports_coverage():
+    return coverage_report()
+
+
+@app.get("/sports/competitions")
+def sports_competitions(sport: str = None, status: str = None):
+    try:
+        return list_competitions(sport=sport, status=status)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.get("/sports/competitions/{competition_id}")
+def sports_competition_detail(competition_id: str):
+    competition = get_competition(competition_id)
+    if competition is None:
+        raise HTTPException(status_code=404, detail="Unknown competition")
+    return competition
+
+
+@app.get("/sports/{sport_id}")
+def sports_detail(sport_id: str):
+    sport = get_sport(sport_id)
+    if sport is None:
+        raise HTTPException(status_code=404, detail="Unknown sport")
+    return {"id": sport_id.strip().lower(), **sport}
+
+
+@app.post("/sports/contracts/competition-mapping/validate")
+def validate_sports_competition_mapping(mapping: dict):
+    try:
+        return validate_competition_mapping(mapping)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/sports/contracts/event/validate")
+def validate_sports_event(event: dict):
+    try:
+        return validate_event_payload(event)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/sports/contracts/market-quote/validate")
+def validate_sports_market_quote(quote: dict):
+    try:
+        return validate_market_quote(quote)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
