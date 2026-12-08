@@ -342,3 +342,11 @@ a proposal supersedes the previous version and creates a fresh version that
 requires a new approval. The store has no bookmaker submission or staking
 functionality. It remains an internal service until authentication and a
 trusted candidate repository are connected.
+
+
+`market_proposal_pipeline.py` connects the trusted internal model-estimate path,
+market candidate eligibility, the bounded combine/distribute optimizer, and
+the append-only proposal store. It stores a proposal only when at least one
+qualifying slip exists; absent validated model outputs or impossible
+objectives produce no stored proposal. The pipeline is internal-only and
+requires server-side model estimates.
