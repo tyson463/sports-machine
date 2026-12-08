@@ -10,7 +10,7 @@ from sports_data_contracts import validate_competition_mapping, validate_event_p
 from sport_market_registry import COMPETITIONS
 from sports_data_quality import assess_snapshot_quality
 from sports_market_store import record_event, record_market_quote
-from the_odds_api import TheOddsApi
+from the_odds_api import TheOddsApi, ProviderRequestError
 
 
 def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
@@ -149,9 +149,20 @@ def sync_event_mappings(adapter, connection, mappings, *, discovered_sports=None
         if not provider_sport or provider_sport.get("active") is not True:
             raise ValueError(f"provider sport key is not active or discoverable: {sport_key}")
 
-        snapshot = adapter.fetch_events(
-            sport_key=sport_key, competition_id=competition_id, sport=sport
-        )
+        try:
+            snapshot = adapter.fetch_events(
+                sport_key=sport_key, competition_id=competition_id, sport=sport
+            )
+        except ProviderRequestError as exc:
+            results.append({
+                "competition_id": competition_id,
+                "provider_sport_key": sport_key,
+                "status": "provider_error",
+                "error": str(exc),
+                "events_received": 0,
+                "events_inserted": 0,
+            })
+            continue
         events = snapshot["events"]
         try:
             inserted = [
@@ -206,9 +217,11 @@ def main():
         results = sync_mappings(
             adapter, connection, mappings, discovered_sports=discovered
         ) if mappings else []
+        has_provider_errors = any(row.get("status") == "provider_error" for row in event_results)
+        has_rejections = any(row.get("status") == "rejected" for row in results)
         report = {
             "provider": adapter.provider_id,
-            "status": "completed",
+            "status": "completed_with_errors" if has_provider_errors or has_rejections else "completed",
             "sports_discovered": len(discovered),
             "discovered_sports": discovered,
             "mappings_configured": len(mappings),
@@ -219,6 +232,7 @@ def main():
             "events_inserted": sum(row.get("events_inserted", 0) for row in results),
             "quotes_inserted": sum(row.get("quotes_inserted", 0) for row in results),
             "competitions_rejected": sum(row.get("status") == "rejected" for row in results),
+            "provider_errors": sum(row.get("status") == "provider_error" for row in event_results),
         }
         with open("provider_discovery.json", "w", encoding="utf-8") as report_file:
             json.dump(report, report_file, indent=2, sort_keys=True)
@@ -232,6 +246,7 @@ def main():
             "events_inserted": report["events_inserted"] + report["event_only_events_inserted"],
             "quotes_inserted": report["quotes_inserted"],
             "competitions_rejected": report["competitions_rejected"],
+            "provider_errors": report["provider_errors"],
         }, sort_keys=True))
         return 2 if report["competitions_rejected"] else 0
     finally:
