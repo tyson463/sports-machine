@@ -20,6 +20,7 @@ from model_version import VERSION as MODEL_VERSION
 from draw_risk import draw_risk
 from bad_day_detector import assess_bad_day
 from trap_detector import assess_trap
+from evidence_vault import append_snapshot, connect as connect_evidence_vault
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -151,6 +152,9 @@ def main():
             picks.append({
                 "league": code,
                 "date": f["date"],
+                "kickoff": f["kickoff"],
+                "history_count": len(history),
+                "history_latest": newest.isoformat(),
                 "home": f["home"],
                 "away": f["away"],
                 "pick": prediction["pick"],
@@ -265,50 +269,97 @@ def main():
                 rows[key] = old
 
     stamp = now.strftime("%Y-%m-%d %H:%M UTC")
-    for p in picks:
-        odds = p["odds"] or ("", "", "")
-        key = (f"{p['date']:%Y-%m-%d}", p["home"], p["away"])
-        rows[key] = {
-            "match_date": key[0],
-            "league": p["league"],
-            "home": p["home"],
-            "away": p["away"],
-            "pick": p["pick"],
-            "home_prob": p["probs"]["home"],
-            "draw_prob": p["probs"]["draw"],
-            "away_prob": p["probs"]["away"],
-            "confidence": p["confidence"],
-            "market_pick": p["market"] or "",
-            "odds_home": odds[0],
-            "odds_draw": odds[1],
-            "odds_away": odds[2],
-            "blend_pick": p["blend_pick"],
-            "blend_prob": round(p["blend_top"], 3),
-            "win_approved": "yes" if p["win"]["approved"] else "no",
-            "win_reason": p["win"]["reason"],
-            "model_version": MODEL_VERSION,
-            "draw_risk": p["drawrisk"]["level"],
-            "risk_level": p["risk"]["level"],
-            "risk_flags": "; ".join(p["risk"]["flags"]),
-            "trap_score": p["trap"]["score"],
-            "trap_level": p["trap"]["level"],
-            "trap_flags": "; ".join(p["trap"]["flags"]),
-            "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
-            "value_gap": (
-                p["value"]["gap"] if p["value"]["gap"] is not None else ""
-            ),
-            "challenger_pick": p["challenger"]["pick"] or "",
-            "challenger_prob": (
-                p["challenger"]["prob"]
-                if p["challenger"]["prob"] is not None else ""
-            ),
-            "challenger_agrees": {True: "yes", False: "no", None: ""}[
-                p["challenger"]["agrees"]
-            ],
-            "picked_at": stamp,
-            "day_status": day_assessment["classification"],
-            "day_flags": "; ".join(day_assessment["flags"]),
-        }
+    evidence_db = connect_evidence_vault()
+    try:
+        for p in picks:
+            odds = p["odds"] or ("", "", "")
+            key = (f"{p['date']:%Y-%m-%d}", p["home"], p["away"])
+            rows[key] = {
+                "match_date": key[0],
+                "league": p["league"],
+                "home": p["home"],
+                "away": p["away"],
+                "pick": p["pick"],
+                "home_prob": p["probs"]["home"],
+                "draw_prob": p["probs"]["draw"],
+                "away_prob": p["probs"]["away"],
+                "confidence": p["confidence"],
+                "market_pick": p["market"] or "",
+                "odds_home": odds[0],
+                "odds_draw": odds[1],
+                "odds_away": odds[2],
+                "blend_pick": p["blend_pick"],
+                "blend_prob": round(p["blend_top"], 3),
+                "win_approved": "yes" if p["win"]["approved"] else "no",
+                "win_reason": p["win"]["reason"],
+                "model_version": MODEL_VERSION,
+                "draw_risk": p["drawrisk"]["level"],
+                "risk_level": p["risk"]["level"],
+                "risk_flags": "; ".join(p["risk"]["flags"]),
+                "trap_score": p["trap"]["score"],
+                "trap_level": p["trap"]["level"],
+                "trap_flags": "; ".join(p["trap"]["flags"]),
+                "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
+                "value_gap": (
+                    p["value"]["gap"] if p["value"]["gap"] is not None else ""
+                ),
+                "challenger_pick": p["challenger"]["pick"] or "",
+                "challenger_prob": (
+                    p["challenger"]["prob"]
+                    if p["challenger"]["prob"] is not None else ""
+                ),
+                "challenger_agrees": {True: "yes", False: "no", None: ""}[
+                    p["challenger"]["agrees"]
+                ],
+                "picked_at": stamp,
+                "day_status": day_assessment["classification"],
+                "day_flags": "; ".join(day_assessment["flags"]),
+            }
+
+            fixture_source = "extra_fixtures.csv" if p["league"] in EXTRA_LEAGUES else "fixtures.csv"
+            history_source = (
+                f"extra/{p['league']}.csv"
+                if p["league"] in EXTRA_LEAGUES
+                else f"leagues/{p['league']}/data/*.csv"
+            )
+            append_snapshot(evidence_db, {
+                "captured_at": now.isoformat(),
+                "fixture": {
+                    "date": key[0],
+                    "kickoff": p["kickoff"],
+                    "home": p["home"],
+                    "away": p["away"],
+                    "competition": LEAGUES.get(p["league"], p["league"]),
+                },
+                "model_version": MODEL_VERSION,
+                "decision": {
+                    "pick": p["pick"],
+                    "probabilities": p["probs"],
+                    "blend_pick": p["blend_pick"],
+                    "blend_probability": round(p["blend_top"], 6),
+                    "win_mode": p["win"],
+                    "risk": p["risk"],
+                    "draw_risk": p["drawrisk"],
+                    "trap": p["trap"],
+                    "value": p["value"],
+                    "challenger": p["challenger"],
+                    "day_status": day_assessment["classification"],
+                    "day_flags": day_assessment["flags"],
+                    "odds": p["odds"],
+                },
+                "source_evidence": [
+                    {"name": "fixture_data", "source_reference": fixture_source,
+                     "status": "unconfirmed"},
+                    {"name": "historical_results", "source_reference": history_source,
+                     "status": "unconfirmed"},
+                ],
+                "data_context": {
+                    "historical_matches_used": p["history_count"],
+                    "latest_historical_result_date": p["history_latest"],
+                },
+            })
+    finally:
+        evidence_db.close()
 
     def strength(row):
         try:
