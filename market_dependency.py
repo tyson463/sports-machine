@@ -1,22 +1,28 @@
 """Structural dependency and conflict checks for market selections.
 
 This module does not estimate correlation or joint probabilities. It identifies
-same-event exposure and obvious mutually exclusive outcomes so downstream
-optimizers can fail closed until a validated joint model is available.
+same-event exposure and obvious mutually exclusive outcomes. It never certifies
+that marginal probabilities from separate events are independent.
 """
+import math
 
 
 def _norm(value):
-    return str(value or "").strip().casefold().replace("-", "_").replace(" ", "_")
+    if not isinstance(value, str):
+        return ""
+    return value.strip().casefold().replace("-", "_").replace(" ", "_")
 
 
 def _point(value):
     if value is None:
         return None
     try:
-        return float(value)
+        numeric = float(value)
     except (TypeError, ValueError):
         return str(value).strip().casefold()
+    if not math.isfinite(numeric):
+        raise ValueError("line point must be finite")
+    return numeric
 
 
 def _outcome_family(market):
@@ -48,12 +54,13 @@ def analyze_market_dependencies(selections):
     for item in selections:
         if not isinstance(item, dict):
             raise ValueError("each selection must be an object")
-        if not str(item.get("event_id", "")).strip():
-            raise ValueError("each selection requires event_id")
-        if not str(item.get("market", "")).strip():
-            raise ValueError("each selection requires market")
-        if not str(item.get("selection", "")).strip():
-            raise ValueError("each selection requires selection")
+        if not _norm(item.get("event_id")):
+            raise ValueError("each selection requires a string event_id")
+        if not _norm(item.get("market")):
+            raise ValueError("each selection requires a string market")
+        if not _norm(item.get("selection")):
+            raise ValueError("each selection requires a string selection")
+        _point(item.get("point"))
 
     groups = {}
     for index, item in enumerate(selections):
@@ -86,7 +93,15 @@ def analyze_market_dependencies(selections):
                         "type": "duplicate_selection",
                         "reason": "The same event market, selection and line appear more than once.",
                     })
-                elif same_market and same_point and _is_opposite(left_outcome, right_outcome):
+                elif same_market and same_point and (
+                    _is_opposite(left_outcome, right_outcome)
+                    or (
+                        left_market == "three_way"
+                        and left_outcome != right_outcome
+                        and left_outcome in {"home", "draw", "away", "1", "x", "2"}
+                        and right_outcome in {"home", "draw", "away", "1", "x", "2"}
+                    )
+                ):
                     conflicts.append({
                         "event_id": event_id,
                         "selection_indexes": [left_index, right_index],
@@ -100,8 +115,14 @@ def analyze_market_dependencies(selections):
         "same_event_groups": dependent_groups,
         "conflicts": conflicts,
         "joint_probability_status": (
-            "not_estimated" if dependent_groups else "not_required_for_single_selection_per_event"
+            "not_estimated" if len(selections) > 1 else "not_required_for_single_selection"
         ),
-        "safe_to_multiply_marginals": not dependent_groups and not conflicts,
-        "warning": "Structural checks only; no correlation coefficient or joint probability is inferred.",
+        "cross_event_dependence_status": (
+            "not_assessed" if len(selections) > 1 else "not_applicable"
+        ),
+        "safe_to_multiply_marginals": len(selections) <= 1,
+        "warning": (
+            "Structural checks only. Cross-event dependence is not assessed, "
+            "so multiple marginal probabilities are never certified as independent."
+        ),
     }
