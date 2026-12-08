@@ -76,3 +76,28 @@ def test_duplicate_candidate_ids_are_deduplicated():
     )
     slip = result["proposals"]["combine"]["slips"][0]
     assert len(slip["candidate_ids"]) == len(set(slip["candidate_ids"]))
+
+
+def test_optimizer_rejects_oversized_candidate_pool():
+    candidates = [
+        candidate(f"c{i}", f"e{i}")
+        for i in range(501)
+    ]
+    with pytest.raises(ValueError, match="candidate pool exceeds"):
+        generate_slip_proposals(
+            candidates,
+            {"mode": "combine", "min_legs": 2, "max_legs": 2},
+        )
+
+
+def test_optimizer_rejects_unbounded_objective_limits():
+    with pytest.raises(ValueError, match="safety limit"):
+        generate_slip_proposals(
+            [candidate("a", "e1"), candidate("b", "e2")],
+            {"mode": "combine", "slip_count": 101},
+        )
+    with pytest.raises(ValueError, match="safety limit"):
+        generate_slip_proposals(
+            [candidate("a", "e1"), candidate("b", "e2")],
+            {"mode": "combine", "max_legs": 21},
+        )
