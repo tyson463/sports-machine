@@ -150,6 +150,19 @@ def validate_market_quote(quote):
     if isinstance(quote["odds"], bool) or not math.isfinite(odds) or odds <= 1:
         raise ValueError("odds must be a finite decimal number greater than 1")
     captured_at = _aware_datetime(quote["captured_at"], "captured_at")
+    bookmaker = quote.get("bookmaker")
+    if bookmaker is not None:
+        bookmaker = str(bookmaker).strip()
+        if not bookmaker:
+            raise ValueError("bookmaker cannot be empty when supplied")
+    point = quote.get("point")
+    if point is not None:
+        try:
+            point = float(point)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("point must be a finite number") from exc
+        if isinstance(quote["point"], bool) or not math.isfinite(point):
+            raise ValueError("point must be a finite number")
     return {
         "event_id": str(quote["event_id"]).strip(),
         "competition_id": competition_id,
@@ -158,6 +171,8 @@ def validate_market_quote(quote):
         "selection": selection,
         "odds": odds,
         "provider": provider,
+        "bookmaker": bookmaker,
+        "point": point,
         "captured_at": captured_at.isoformat(),
         "status": "structurally_valid",
     }
