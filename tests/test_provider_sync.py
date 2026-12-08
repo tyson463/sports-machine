@@ -21,7 +21,7 @@ class FakeAdapter:
             for key in provider_markets
         })
 
-    def fetch_odds(self, *, sport_key, competition_id, sport, markets):
+    def fetch_odds(self, *, sport_key, competition_id, sport, regions="uk", markets=None):
         assert sport_key == "basketball_nba"
         now = datetime.now(timezone.utc).isoformat()
         event = validate_event_payload({
