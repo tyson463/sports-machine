@@ -208,8 +208,8 @@ def main():
         f"Predicted: {len(picks)}",
         f"High confidence: {high}",
         f"Win mode approved: {approved}",
-        f"Bad Day Detector: {day_assessment[\"classification\"]}",
-        f"Day recommendation: {day_assessment[\"recommendation\"]}",
+        f"Bad Day Detector: {day_assessment['classification']}",
+        f"Day recommendation: {day_assessment['recommendation']}",
         "",
     ]
 
