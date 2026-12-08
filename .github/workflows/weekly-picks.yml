@@ -1,9 +1,7 @@
-name: Daily picks
+name: Manual picks from licensed data
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 8 * * *"
 
 permissions:
   contents: write
@@ -18,20 +16,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download results and fixtures
+      - name: Require locally supplied licensed data
         run: |
-          for league in E0 D1 SP1 I1 F1 N1 B1 P1 T1 G1 SC0 EC E2; do
-            mkdir -p leagues/$league/data
-            for season in 2122 2223 2324 2425 2526 2627; do
-              curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
-            done
-          done
-          curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
-          mkdir -p extra
-          for c in ARG AUT BRA CHN DNK FIN IRL JPN MEX NOR POL ROU RUS SWE SWZ USA; do
-            curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
-          done
-          curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/new_league_fixtures.csv -o extra_fixtures.csv || echo "extra fixtures failed"
+          test -s fixtures.csv || { echo "Missing fixtures.csv. Supply fixtures from a provider whose licence permits this use."; exit 1; }
+          find leagues -type f -name '*.csv' -print -quit | grep -q . || { echo "Missing historical league CSVs. Supply a licensed results dataset."; exit 1; }
 
       - name: Check extra files
         run: |
@@ -47,13 +35,17 @@ jobs:
       - name: Daily Three
         run: python daily_three.py || echo "Daily Three failed"
 
-      - name: Save picks to the repo
+      - name: Build approved slips
+        run: python slip_builder.py
+
+      - name: Save picks and slip proposals to the repo
         run: |
           if ls picks/*.csv >/dev/null 2>&1; then
             git config user.name "github-actions"
             git config user.email "github-actions@users.noreply.github.com"
             git add picks
             if [ -d daily_three ]; then git add daily_three; fi
+            if [ -d slips ]; then git add slips; fi
             git diff --cached --quiet || git commit -m "Save daily picks"
             git push
           else
