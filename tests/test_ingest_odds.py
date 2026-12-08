@@ -4,6 +4,7 @@ from ingest_odds import ingest
 class FakeAdapter:
     def fetch_odds(self, **kwargs):
         assert kwargs["sport_key"] == "basketball_nba"
+        observed_at = datetime.now(timezone.utc).isoformat()
         event = {
             "event_id": "ingest-1",
             "competition_id": "nba",
@@ -13,7 +14,7 @@ class FakeAdapter:
             "away_or_player_b": "New York",
             "status": "scheduled",
             "provider": "the_odds_api",
-            "source_observed_at": "2026-12-08T18:00:00Z",
+            "source_observed_at": observed_at,
         }
         quote = {
             "event_id": "ingest-1",
@@ -23,7 +24,7 @@ class FakeAdapter:
             "selection": "Boston",
             "odds": 1.8,
             "provider": "the_odds_api",
-            "captured_at": "2026-12-08T18:00:00Z",
+            "captured_at": observed_at,
         }
         return {
             "provider": "the_odds_api",
@@ -48,6 +49,7 @@ def test_ingestion_persists_and_replay_is_idempotent(tmp_path):
         }
         first = ingest(FakeAdapter(), connection, **kwargs)
         second = ingest(FakeAdapter(), connection, **kwargs)
+        assert first["status"] == "ingested"
         assert first["events_inserted"] == 1
         assert first["quotes_inserted"] == 1
         assert second["events_inserted"] == 0
