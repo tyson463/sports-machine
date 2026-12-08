@@ -11,6 +11,7 @@ from sport_market_registry import get_sport, get_competition, list_competitions,
 from sports_data_contracts import validate_competition_mapping, validate_event_payload, validate_market_quote
 from market_selection_service import build_market_candidates
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
+from market_movement import summarize_market_movement
 from sports_market_store import (
     connect as connect_sports_market_db,
     list_event_observations,
@@ -185,6 +186,34 @@ def sports_data_health():
     connection = connect_sports_market_db()
     try:
         return storage_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/sports/data/events/{event_id}/movement")
+def sports_event_market_movement(
+    event_id: str,
+    market: str = None,
+    selection: str = None,
+    bookmaker: str = None,
+    point: str = None,
+    limit: int = 5000,
+):
+    connection = connect_sports_market_db()
+    try:
+        try:
+            quotes = list_market_quotes(
+                connection, event_id, market=market, limit=limit
+            )
+            if selection is not None:
+                quotes = [row for row in quotes if row["selection"] == selection]
+            if bookmaker is not None:
+                quotes = [row for row in quotes if row["bookmaker"] == bookmaker]
+            if point is not None:
+                quotes = [row for row in quotes if row["point"] == point]
+            return summarize_market_movement(quotes)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
     finally:
         connection.close()
 
