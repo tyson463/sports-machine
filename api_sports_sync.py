@@ -80,10 +80,24 @@ def main():
     mappings_raw = os.getenv("API_SPORTS_FOOTBALL_MAPPINGS", "").strip()
     mappings = json.loads(mappings_raw) if mappings_raw else []
     adapter = ApiSportsFootball()
-    discovery = adapter.discover_current_leagues()
+    discovery_error = None
+    try:
+        discovery = adapter.discover_current_leagues()
+    except ApiSportsRequestError as exc:
+        # Discovery is useful metadata, but a transient failure must not prevent
+        # explicitly reviewed fixture mappings or the other provider's sync.
+        discovery = {
+            "league_count": 0,
+            "leagues": [],
+            "requests_remaining": None,
+        }
+        discovery_error = str(exc)
     report = {
         "provider": "api_sports_football",
-        "status": "discovery_only" if not mappings else "completed",
+        "status": "discovery_error" if discovery_error and not mappings else (
+            "discovery_only" if not mappings else "completed"
+        ),
+        "discovery_error": discovery_error,
         "mappings_configured": len(mappings),
         "league_count": discovery["league_count"],
         "available_current_leagues": discovery["leagues"],
@@ -101,10 +115,17 @@ def main():
             report["events_inserted"] = sum(
                 row["events_inserted"] for row in report["competition_results"]
             )
-            if any(row["status"] == "provider_error" for row in report["competition_results"]):
+            if discovery_error or any(
+                row["status"] == "provider_error" for row in report["competition_results"]
+            ):
                 report["status"] = "completed_with_errors"
         finally:
             connection.close()
+    elif discovery_error:
+        report["message"] = (
+            "League discovery failed and no mappings were configured; "
+            "no fixture requests were made."
+        )
     else:
         report["message"] = "Current provider leagues discovered. No reviewed league/season mappings configured; no fixture requests made."
     with open("api_sports_sync.json", "w", encoding="utf-8") as handle:
