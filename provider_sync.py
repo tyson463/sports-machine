@@ -141,12 +141,29 @@ def main():
         results = sync_mappings(
             adapter, connection, mappings, discovered_sports=discovered
         )
+        report = {
+            "provider": adapter.provider_id,
+            "status": "completed",
+            "sports_discovered": len(discovered),
+            "discovered_sports": discovered,
+            "mappings_configured": len(mappings),
+            "competition_results": results,
+            "events_inserted": sum(row.get("events_inserted", 0) for row in results),
+            "quotes_inserted": sum(row.get("quotes_inserted", 0) for row in results),
+            "competitions_rejected": sum(row.get("status") == "rejected" for row in results),
+        }
+        with open("provider_discovery.json", "w", encoding="utf-8") as report_file:
+            json.dump(report, report_file, indent=2, sort_keys=True)
         print(json.dumps({
             "provider": adapter.provider_id,
             "status": "completed",
-            "competition_results": results,
+            "sports_discovered": len(discovered),
+            "mappings_configured": len(mappings),
+            "events_inserted": report["events_inserted"],
+            "quotes_inserted": report["quotes_inserted"],
+            "competitions_rejected": report["competitions_rejected"],
         }, sort_keys=True))
-        return 2 if any(row["status"] == "rejected" for row in results) else 0
+        return 2 if report["competitions_rejected"] else 0
     finally:
         connection.close()
 
