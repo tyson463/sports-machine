@@ -1,37 +1,40 @@
-# Render storage repair runbook
+# Sports Machine persistent storage runbook
 
-## Confirmed symptom
+## Current production storage
 
-The provider ingestion API can accept an atomic batch containing events and quotes, but concurrent health probes return different SQLite quote counts. One response showed 200 event observations and 10,428 quotes, while other concurrent responses showed 200 events and only 4,000 or 4,200 quotes. This is consistent with requests being routed to multiple service instances that each have a separate local SQLite file.
+The primary deployment is `sports-machine-3` on Render. Its market/event observation store uses Neon PostgreSQL through the `SPORTS_MARKET_DATABASE_URL` environment variable. The application retains SQLite as the local-development and test fallback.
 
-A single successful health request is not sufficient proof of shared storage.
+The PostgreSQL schema is created idempotently by the storage layer when the application first opens a connection. The production health endpoint reports `storage_backend=postgresql`; provider-sync verification now fails closed if the deployed API reports SQLite.
 
-## Immediate lowest-cost topology
+Do not add a Render persistent disk or scale SQLite replicas as a substitute for the shared database. The current Render service is on the Free plan and has one instance. Neon is the shared store across restarts and future API replicas.
 
-For the current SQLite implementation, run exactly one Render web-service instance and attach a persistent disk to that service:
+## Deploy and secret handling
 
-1. In the Render dashboard, open the existing sports-machine-3 web service.
-2. Set the instance count to **1**. Do not scale this SQLite-backed service horizontally.
-3. Add a persistent disk, for example:
-   - Name: sports-machine-data
-   - Mount path: /var/data
-   - Size: 1 GB to start; expand when actual usage requires it.
-4. Set the service environment variable:
-   - SPORTS_MARKET_DB=/var/data/sports_market_data.sqlite3
-5. Redeploy/restart the service and verify the service is still using the expected start command.
-6. Run the storage diagnostics workflow. All concurrent health probes must return the same event and quote counts, and the counts must include the full ingestion.
+- Keep the Neon connection string only in Render environment variables.
+- The production key is `SPORTS_MARKET_DATABASE_URL`; do not commit it to GitHub, documentation, workflow files, or issue comments.
+- Preserve `SPORTS_MACHINE_INGEST_TOKEN` independently. It authenticates trusted ingestion requests and is not a database credential.
+- Keep `SPORTS_MARKET_DB` for local SQLite development only; it does not override the configured PostgreSQL URL.
+- The app's PostgreSQL connection uses the pooled Neon endpoint for ordinary API traffic. Use a direct endpoint only for migrations, dumps, or replication.
 
-The existing render.yaml names a service opportunityos, not the live sports-machine-3 service. Do not apply that Blueprint blindly: it could create or modify the wrong service. Change the existing live service in the dashboard or inspect it through the connected Render integration first.
+## Data rehydration
 
-## Scaling beyond one instance
+The previous SQLite file lived on Render's ephemeral filesystem. There is no reliable guarantee that its entire history survived a restart or that a single copy contains all observations. Do not claim that the old local file was fully migrated.
 
-A Render persistent disk is attached to a single service instance; it is not a shared filesystem for horizontally scaled replicas. If the API needs multiple instances, migrate the market/event store to a managed PostgreSQL database and ensure every API instance uses the same DATABASE_URL. That requires a deliberate store-layer migration and data migration; do not simply point multiple SQLite instances at separate files.
+Repopulate the shared store from the trusted provider pipeline:
+1. The provider-sync workflow obtains current provider data and sends bounded, idempotent batches to the deployed API.
+2. The API writes event observations and odds quotes in one transaction.
+3. The workflow checks `/sports/data/health`, requires `storage_backend=postgresql`, and checks that deployed counts are at least the counts inserted in that run.
+4. Replaying the same provider batch is safe because exact observations are deduplicated.
+
+Provider credentials and provider-side availability remain separate from database availability. A connected database does not mean a provider feed is healthy or that all competitions are mapped.
 
 ## Verification gate
 
-The storage diagnostics workflow sends 12 concurrent, cache-busted requests to /sports/data/health. Production readiness requires:
-- every response to return the same event_observations and market_quotes counts;
-- counts to be at least the number of records just ingested;
-- a subsequent deployment restart to retain the same stored data.
+Production storage is verified only when:
+- Render's latest deploy is live;
+- the API health response reports PostgreSQL, not SQLite;
+- the provider-sync workflow succeeds through its deployed-storage verification step;
+- the Neon tables contain the observations written by that workflow; and
+- a subsequent restart/deploy retains the same records.
 
-Until those checks pass, slip generation must not treat the deployed database as a complete, reliable source.
+A successful build alone is not proof of database connectivity or complete provider ingestion. Until the full gate passes, do not describe the data feed as fully live or the model as validated.
