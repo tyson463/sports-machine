@@ -1,0 +1,94 @@
+"""Read-only API-Sports football fixtures adapter."""
+from datetime import datetime, timezone
+import os
+
+import httpx
+
+from sports_data_contracts import validate_event_payload
+
+BASE_URL = "https://v3.football.api-sports.io"
+
+
+class ApiSportsConfigurationError(RuntimeError):
+    pass
+
+
+class ApiSportsRequestError(RuntimeError):
+    pass
+
+
+class ApiSportsFootball:
+    provider_id = "api_sports_football"
+
+    def __init__(self, api_key=None, client=None, base_url=BASE_URL):
+        self._api_key = api_key or os.getenv("API_SPORTS_KEY")
+        self._client = client
+        self._base_url = base_url.rstrip("/")
+        if not self._api_key:
+            raise ApiSportsConfigurationError("API_SPORTS_KEY is not configured")
+
+    def fetch_fixtures(self, *, competition_id, league_id, season, internal_sport="football"):
+        """Fetch a league-season fixture page and normalize its events."""
+        if internal_sport != "football":
+            raise ValueError("this API-Sports adapter currently supports football only")
+        try:
+            league_id = int(league_id)
+            season = int(season)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("league_id and season must be integers") from exc
+        if league_id <= 0 or season < 2000 or season > 2100:
+            raise ValueError("league_id or season is outside the accepted range")
+        url = f"{self._base_url}/fixtures"
+        try:
+            if self._client is None:
+                response = httpx.get(
+                    url, params={"league": league_id, "season": season},
+                    headers={"x-apisports-key": self._api_key}, timeout=25.0,
+                )
+            else:
+                response = self._client.get(
+                    url, params={"league": league_id, "season": season},
+                    headers={"x-apisports-key": self._api_key}, timeout=25.0,
+                )
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ApiSportsRequestError("API-Sports fixture request failed") from exc
+        if not isinstance(payload, dict) or not isinstance(payload.get("response"), list):
+            raise ApiSportsRequestError("API-Sports returned an unexpected fixtures payload")
+        if payload.get("errors"):
+            raise ApiSportsRequestError("API-Sports returned fixture errors")
+        observed_at = datetime.now(timezone.utc).isoformat()
+        events = []
+        for row in payload["response"]:
+            try:
+                fixture = row["fixture"]
+                teams = row["teams"]
+                status_short = fixture["status"]["short"]
+                status = "finished" if status_short in {"FT", "AET", "PEN"} else (
+                    "live" if status_short not in {"NS", "TBD", "PST", "CANC", "ABD"} else
+                    "postponed" if status_short == "PST" else
+                    "cancelled" if status_short in {"CANC", "ABD"} else "scheduled"
+                )
+                events.append(validate_event_payload({
+                    "event_id": str(fixture["id"]),
+                    "competition_id": competition_id,
+                    "sport": "football",
+                    "start_time": fixture["date"],
+                    "home_or_player_a": teams["home"]["name"],
+                    "away_or_player_b": teams["away"]["name"],
+                    "status": status,
+                    "provider": self.provider_id,
+                    "source_observed_at": observed_at,
+                }))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ApiSportsRequestError("API-Sports fixture failed platform validation") from exc
+        return {
+            "provider": self.provider_id,
+            "fetched_at": observed_at,
+            "events": events,
+            "event_count": len(events),
+            "source_status": "provider_response_received",
+            "validation_status": "structurally_valid",
+            "requests_remaining": response.headers.get("x-ratelimit-requests-remaining"),
+        }
