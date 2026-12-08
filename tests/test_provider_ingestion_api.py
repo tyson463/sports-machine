@@ -168,7 +168,7 @@ def test_authenticated_quote_ingestion_inserts_and_replays_idempotently(tmp_path
         json={"quotes": [_quote(), _quote("ingest-quote-2")]},
         headers=headers,
     )
-    assert first.status_code == 200
+    assert first.status_code == 200, first.json()
     assert first.json()["inserted"] == 2
     assert replay.status_code == 200
     assert replay.json()["replayed"] == 2
