@@ -106,11 +106,19 @@ def main():
     mappings = json.loads(mappings_raw) if mappings_raw else []
     discovered = adapter.list_sports()
     if not mappings:
-        print(json.dumps({
+        report = {
             "provider": adapter.provider_id,
             "status": "discovery_only",
             "discovered_sports": discovered,
             "message": "No explicit competition mappings configured; no odds were requested.",
+        }
+        with open("provider_discovery.json", "w", encoding="utf-8") as report_file:
+            json.dump(report, report_file, indent=2, sort_keys=True)
+        print(json.dumps({
+            "provider": adapter.provider_id,
+            "status": "discovery_only",
+            "sports_discovered": len(discovered),
+            "mapping_required": True,
         }, sort_keys=True))
         return 0
 
