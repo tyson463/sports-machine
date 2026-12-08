@@ -74,6 +74,52 @@ jobs:
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
 
+      - name: Check API-Sports credential
+        id: api_sports_credentials
+        env:
+          API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
+        shell: bash
+        run: |
+          if [ -n "$API_SPORTS_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "API-Sports credential is configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "API-Sports credential is absent; fixture requests will be skipped."
+          fi
+
+      - name: Record API-Sports skipped run when credential is absent
+        if: steps.api_sports_credentials.outputs.configured != 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("api_sports_sync.json").write_text(json.dumps({
+              "provider": "api_sports_football",
+              "status": "not_configured",
+              "mappings_configured": 0,
+              "events_inserted": 0,
+              "message": "API_SPORTS_KEY is not configured; no provider request was made."
+          }, indent=2, sort_keys=True))
+          PY
+
+      - name: Sync explicitly mapped API-Sports football leagues
+        if: steps.api_sports_credentials.outputs.configured == 'true'
+        env:
+          API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
+          API_SPORTS_FOOTBALL_MAPPINGS: ${{ vars.API_SPORTS_FOOTBALL_MAPPINGS }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+        run: python api_sports_sync.py
+
+      - name: Upload API-Sports fixture report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-sports-fixture-sync-report
+          path: api_sports_sync.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Add sync summary
         if: always()
         shell: bash
