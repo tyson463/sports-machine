@@ -52,7 +52,13 @@ def test_push_transfers_events_and_market_quotes_to_separate_protected_endpoints
     monkeypatch.setenv("SPORTS_MARKET_DB", str(database))
     monkeypatch.setattr(push_provider_data, "urlopen", fake_urlopen)
 
+    report_path = tmp_path / "push-report.json"
+    monkeypatch.setenv("SPORTS_MACHINE_PUSH_REPORT", str(report_path))
     assert push_provider_data.main() == 0
+    report = json.loads(report_path.read_text())
+    assert report["status"] == "completed"
+    assert report["events_inserted"] == 1
+    assert report["quotes_inserted"] == 1
     assert [url for url, _ in calls] == [
         "https://example.test/sports/data/ingest/events",
         "https://example.test/sports/data/ingest/quotes",
@@ -63,7 +69,12 @@ def test_push_transfers_events_and_market_quotes_to_separate_protected_endpoints
     assert calls[1][1]["quotes"][0]["bookmaker"] == "test-book"
 
 
-def test_push_skips_without_credentials(monkeypatch):
+def test_push_skips_without_credentials_and_writes_report(tmp_path, monkeypatch):
     monkeypatch.delenv("SPORTS_MACHINE_API_URL", raising=False)
     monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    report_path = tmp_path / "push-report.json"
+    monkeypatch.setenv("SPORTS_MACHINE_PUSH_REPORT", str(report_path))
     assert push_provider_data.main() == 0
+    report = json.loads(report_path.read_text())
+    assert report["status"] == "skipped"
+    assert "not configured" in report["message"]
