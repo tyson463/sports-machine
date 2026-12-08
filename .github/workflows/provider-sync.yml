@@ -249,7 +249,7 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
-            "${SPORTS_MACHINE_API_URL%/}/sports/data/health" -o deployed_storage_health.json
+            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/sports/data/health?probe=${GITHUB_RUN_ID}" -o deployed_storage_health.json
           python - <<'PY'
           import json
           from pathlib import Path
