@@ -146,3 +146,10 @@ The wing is not considered operational until each sport/competition/market has:
 6. Prospective shadow operation, monitoring and documented promotion/rollback criteria.
 
 Until those gates pass, registry entries remain `planned`; structurally valid payloads must not be described as verified data or validated predictions.
+
+
+### Multi-sport observation storage
+
+`sports_market_store.py` adds an append-only SQLite store for normalized event observations and market-price snapshots. Every stored observation must pass the provider-neutral contracts and include a provider plus a timezone-aware source observation/capture time. Exact replays are idempotently ignored; later observations remain separate so event changes and price movement are not overwritten.
+
+Set `SPORTS_MARKET_DB` to a durable database path in deployment. The default local file is `sports_market_data.sqlite3`. This storage layer is not a provider adapter or a scheduled ingestion service. It deliberately has no unauthenticated public write endpoint; ingestion should be added behind controlled provider credentials and operational access controls.
