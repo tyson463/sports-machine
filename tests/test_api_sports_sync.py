@@ -3,7 +3,7 @@ from sports_market_store import connect, list_event_observations
 
 
 class FakeAdapter:
-    def fetch_fixtures(self, *, competition_id, league_id, season):
+    def fetch_fixtures(self, *, competition_id, league_id, season, window="next", window_count=20):
         return {"events": [{
             "event_id": "apisports-1",
             "competition_id": competition_id,
