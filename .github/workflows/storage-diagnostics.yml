@@ -22,7 +22,8 @@ jobs:
           : > storage_samples.jsonl
           for attempt in $(seq 1 12); do
             curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 \
-              "${SPORTS_MACHINE_API_URL%/}/sports/data/health" >> storage_samples.jsonl
+              -H "Cache-Control: no-cache" \
+              "${SPORTS_MACHINE_API_URL%/}/sports/data/health?probe=${GITHUB_RUN_ID}-${attempt}" >> storage_samples.jsonl
             printf '\n' >> storage_samples.jsonl
           done
           python - <<'PY'
