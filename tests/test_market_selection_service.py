@@ -54,13 +54,15 @@ def test_validated_model_candidate_calculates_fair_odds_and_ev(monkeypatch):
             "validated_at": NOW.isoformat(),
         },
     )
-    quote = {
-        **QUOTE,
+    estimate = {
+        "market": "1x2",
+        "selection": "Arsenal",
         "model_probability": 0.60,
         "model_version": "football-1x2-v1",
-        "model_status": "validated",
     }
-    candidate = build_market_candidates(EVENT, [quote], now=NOW)[0]
+    candidate = build_market_candidates(
+        EVENT, [QUOTE], model_estimates=[estimate], now=NOW
+    )[0]
     assert candidate["eligibility_status"] == "eligible"
     assert candidate["fair_odds"] == pytest.approx(1 / 0.60)
     assert candidate["expected_value"] == pytest.approx(0.60 * 1.9 - 1)
@@ -92,10 +94,40 @@ def test_future_quote_timestamp_is_excluded():
 
 
 def test_invalid_probability_is_never_accepted():
-    quote = {
-        **QUOTE, "model_probability": 1.2,
-        "model_version": "bad-v1", "model_status": "validated",
+    estimate = {
+        "market": "1x2",
+        "selection": "Arsenal",
+        "model_probability": 1.2,
+        "model_version": "bad-v1",
     }
-    candidate = build_market_candidates(EVENT, [quote], now=NOW)[0]
+    candidate = build_market_candidates(
+        EVENT, [QUOTE], model_estimates=[estimate], now=NOW
+    )[0]
     assert candidate["eligibility_status"] == "excluded"
     assert candidate["model_probability"] is None
+
+
+def test_client_quote_cannot_promote_itself_with_forged_model_fields():
+    forged_quote = {
+        **QUOTE,
+        "model_probability": 0.99,
+        "model_version": "fake-validated-v1",
+        "model_status": "validated",
+    }
+    candidate = build_market_candidates(EVENT, [forged_quote], now=NOW)[0]
+    assert candidate["eligibility_status"] == "excluded"
+    assert candidate["model_probability"] is None
+    assert "market_model_not_validated" in candidate["exclusion_reasons"]
+
+
+def test_duplicate_internal_model_estimates_for_same_selection_are_rejected():
+    estimate = {
+        "market": "1x2",
+        "selection": "Arsenal",
+        "model_probability": 0.6,
+        "model_version": "football-1x2-v1",
+    }
+    with pytest.raises(ValueError, match="duplicate model estimate"):
+        build_market_candidates(
+            EVENT, [QUOTE], model_estimates=[estimate, estimate], now=NOW
+        )
