@@ -4,9 +4,12 @@ from ingest_odds import ingest
 
 
 class FakeAdapter:
+    def __init__(self):
+        self.observed_at = datetime.now(timezone.utc).isoformat()
+
     def fetch_odds(self, **kwargs):
         assert kwargs["sport_key"] == "basketball_nba"
-        observed_at = datetime.now(timezone.utc).isoformat()
+        observed_at = self.observed_at
         event = {
             "event_id": "ingest-1",
             "competition_id": "nba",
