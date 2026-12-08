@@ -131,3 +131,70 @@ def test_normalized_event_can_be_validated_again_without_losing_metadata():
     normalized = validate_event_payload(event)
     normalized_again = validate_event_payload(normalized)
     assert normalized_again == normalized
+
+
+@pytest.mark.parametrize("field", ["event_id", "competition_id", "sport", "status"])
+def test_event_contract_rejects_null_required_identifiers(field):
+    event = {
+        "event_id": "evt-null",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "start_time": "2026-12-09T19:00:00Z",
+        "home_or_player_a": "Team A",
+        "away_or_player_b": "Team B",
+        "status": "scheduled",
+    }
+    event[field] = None
+    with pytest.raises(ValueError, match="must be strings"):
+        validate_event_payload(event)
+
+
+def test_event_contract_rejects_non_string_participants():
+    event = {
+        "event_id": "evt-null-side",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "start_time": "2026-12-09T19:00:00Z",
+        "home_or_player_a": None,
+        "away_or_player_b": "Team B",
+        "status": "scheduled",
+    }
+    with pytest.raises(ValueError, match="participants must be strings"):
+        validate_event_payload(event)
+
+
+def test_quote_contract_rejects_null_required_identifiers():
+    quote = {
+        "event_id": "evt-null",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "market": "moneyline",
+        "selection": "Team A",
+        "odds": 1.8,
+        "provider": "feed",
+        "captured_at": "2026-12-08T16:00:00Z",
+    }
+    quote["selection"] = None
+    with pytest.raises(ValueError, match="must be strings"):
+        validate_market_quote(quote)
+
+
+def test_quote_contract_validates_optional_line_point():
+    quote = {
+        "event_id": "evt-point",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "market": "spread",
+        "selection": "Team A",
+        "odds": 1.8,
+        "provider": "feed",
+        "bookmaker": "book-a",
+        "point": -3.5,
+        "captured_at": "2026-12-08T16:00:00Z",
+    }
+    normalized = validate_market_quote(quote)
+    assert normalized["bookmaker"] == "book-a"
+    assert normalized["point"] == -3.5
+    quote["point"] = float("inf")
+    with pytest.raises(ValueError, match="finite"):
+        validate_market_quote(quote)
