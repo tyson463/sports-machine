@@ -23,6 +23,7 @@ from sports_market_store import (
     storage_report,
     provider_coverage_report,
     record_event,
+    record_market_quote,
 )
 
 
@@ -235,6 +236,60 @@ def ingest_sports_events(
     return {
         "status": "ingested",
         "received": len(events),
+        "inserted": inserted,
+        "replayed": replayed,
+    }
+
+
+@app.post("/sports/data/ingest/quotes")
+def ingest_sports_market_quotes(
+    payload: dict,
+    authorization: str = Header(default=""),
+):
+    """Authenticated, bounded, idempotent batch ingestion for market quotes."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Provider ingestion is not configured on this deployment.",
+        )
+    scheme, _, supplied_token = authorization.partition(" ")
+    if (
+        scheme.lower() != "bearer"
+        or not supplied_token
+        or not hmac.compare_digest(supplied_token, expected_token)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+
+    quotes = payload.get("quotes") if isinstance(payload, dict) else None
+    if not isinstance(quotes, list) or not quotes:
+        raise HTTPException(status_code=422, detail="'quotes' must be a non-empty list.")
+    if len(quotes) > 250:
+        raise HTTPException(status_code=413, detail="A batch may contain at most 250 quotes.")
+
+    connection = connect_sports_market_db()
+    inserted = 0
+    replayed = 0
+    try:
+        for quote in quotes:
+            result = record_market_quote(connection, quote, commit=False)
+            if result["inserted"]:
+                inserted += 1
+            else:
+                replayed += 1
+        connection.commit()
+    except (KeyError, TypeError, ValueError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error))
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    return {
+        "status": "ingested",
+        "received": len(quotes),
         "inserted": inserted,
         "replayed": replayed,
     }
