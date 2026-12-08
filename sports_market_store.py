@@ -32,21 +32,61 @@ def initialize(connection):
         CREATE INDEX IF NOT EXISTS idx_sport_events_competition_time
         ON sport_event_observations(competition_id, observed_at)
     """)
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS sport_market_quotes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_id TEXT NOT NULL,
-            competition_id TEXT NOT NULL,
-            sport TEXT NOT NULL,
-            market TEXT NOT NULL,
-            selection TEXT NOT NULL,
-            odds REAL NOT NULL,
-            provider TEXT NOT NULL,
-            captured_at TEXT NOT NULL,
-            payload_json TEXT NOT NULL,
-            UNIQUE(event_id, market, selection, provider, captured_at)
+
+    quote_columns = {
+        row["name"] for row in connection.execute(
+            "PRAGMA table_info(sport_market_quotes)"
+        ).fetchall()
+    }
+    if quote_columns and not {"bookmaker", "point"}.issubset(quote_columns):
+        connection.execute("DROP INDEX IF EXISTS idx_sport_quotes_event_market_time")
+        connection.execute(
+            "ALTER TABLE sport_market_quotes RENAME TO sport_market_quotes_legacy"
         )
-    """)
+        connection.execute("""
+            CREATE TABLE sport_market_quotes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT NOT NULL,
+                competition_id TEXT NOT NULL,
+                sport TEXT NOT NULL,
+                market TEXT NOT NULL,
+                selection TEXT NOT NULL,
+                odds REAL NOT NULL,
+                provider TEXT NOT NULL,
+                bookmaker TEXT NOT NULL DEFAULT '',
+                point TEXT NOT NULL DEFAULT '',
+                captured_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                UNIQUE(event_id, market, selection, provider, bookmaker, point, captured_at)
+            )
+        """)
+        connection.execute("""
+            INSERT INTO sport_market_quotes
+            (id, event_id, competition_id, sport, market, selection, odds,
+             provider, bookmaker, point, captured_at, payload_json)
+            SELECT id, event_id, competition_id, sport, market, selection, odds,
+                   provider, '', '', captured_at, payload_json
+            FROM sport_market_quotes_legacy
+        """)
+        connection.execute("DROP TABLE sport_market_quotes_legacy")
+    else:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS sport_market_quotes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT NOT NULL,
+                competition_id TEXT NOT NULL,
+                sport TEXT NOT NULL,
+                market TEXT NOT NULL,
+                selection TEXT NOT NULL,
+                odds REAL NOT NULL,
+                provider TEXT NOT NULL,
+                bookmaker TEXT NOT NULL DEFAULT '',
+                point TEXT NOT NULL DEFAULT '',
+                captured_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                UNIQUE(event_id, market, selection, provider, bookmaker, point, captured_at)
+            )
+        """)
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_sport_quotes_event_market_time
         ON sport_market_quotes(event_id, market, captured_at)
@@ -82,14 +122,17 @@ def record_event(connection, event, *, commit=True):
 def record_market_quote(connection, quote, *, commit=True):
     """Append a validated market quote; exact replay is idempotent."""
     normalized = validate_market_quote(quote)
+    bookmaker = normalized.get("bookmaker") or ""
+    point = "" if normalized.get("point") is None else format(normalized["point"], ".12g")
     cursor = connection.execute("""
         INSERT OR IGNORE INTO sport_market_quotes
-        (event_id, competition_id, sport, market, selection, odds, provider, captured_at, payload_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (event_id, competition_id, sport, market, selection, odds, provider,
+         bookmaker, point, captured_at, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         normalized["event_id"], normalized["competition_id"], normalized["sport"],
         normalized["market"], normalized["selection"], normalized["odds"],
-        normalized["provider"], normalized["captured_at"],
+        normalized["provider"], bookmaker, point, normalized["captured_at"],
         json.dumps(normalized, sort_keys=True, separators=(",", ":")),
     ))
     if commit:
@@ -97,10 +140,11 @@ def record_market_quote(connection, quote, *, commit=True):
     inserted = cursor.rowcount == 1
     row = connection.execute(
         """SELECT id FROM sport_market_quotes
-        WHERE event_id = ? AND market = ? AND selection = ? AND provider = ? AND captured_at = ?""",
+        WHERE event_id = ? AND market = ? AND selection = ? AND provider = ?
+        AND bookmaker = ? AND point = ? AND captured_at = ?""",
         (
             normalized["event_id"], normalized["market"], normalized["selection"],
-            normalized["provider"], normalized["captured_at"],
+            normalized["provider"], bookmaker, point, normalized["captured_at"],
         ),
     ).fetchone()
     return {"inserted": inserted, "quote_id": row["id"]}
