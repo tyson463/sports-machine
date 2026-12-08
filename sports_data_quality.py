@@ -37,10 +37,25 @@ def assess_snapshot_quality(snapshot, *, now=None, max_quote_age_hours=6):
         return {"status": "REJECT", "flags": ["MALFORMED_EVENT"], "event_count": len(events), "quote_count": len(quotes)}
     if len(set(event_ids)) != len(event_ids):
         flags.append("DUPLICATE_EVENT_IDS")
-    known_ids = set(event_ids)
+    event_by_id = {
+        item["event_id"]: item for item in events
+        if isinstance(item, dict) and item.get("event_id")
+    }
+    known_ids = set(event_by_id)
     for quote in quotes:
         if not isinstance(quote, dict) or str(quote.get("event_id", "")) not in known_ids:
             return {"status": "REJECT", "flags": ["ORPHAN_QUOTE"], "event_count": len(events), "quote_count": len(quotes)}
+        event = event_by_id[str(quote["event_id"])]
+        if (
+            quote.get("competition_id") != event.get("competition_id")
+            or quote.get("sport") != event.get("sport")
+        ):
+            return {
+                "status": "REJECT",
+                "flags": ["QUOTE_EVENT_MISMATCH"],
+                "event_count": len(events),
+                "quote_count": len(quotes),
+            }
 
     if not quotes:
         flags.append("NO_QUOTES")
