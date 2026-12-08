@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from provider_sync import sync_mappings
+from sports_data_contracts import validate_event_payload
 from sports_market_store import connect, list_event_observations, list_market_quotes
 
 
@@ -15,7 +16,7 @@ class FakeAdapter:
     def fetch_odds(self, *, sport_key, competition_id, sport, markets):
         assert sport_key == "basketball_nba"
         now = datetime.now(timezone.utc).isoformat()
-        event = {
+        event = validate_event_payload({
             "event_id": "sync-event-1",
             "competition_id": competition_id,
             "sport": sport,
@@ -25,7 +26,7 @@ class FakeAdapter:
             "status": "scheduled",
             "provider": self.provider_id,
             "source_observed_at": now,
-        }
+        })
         quotes = [{
             "event_id": "sync-event-1",
             "competition_id": competition_id,
