@@ -70,7 +70,12 @@ def record_event(connection, event):
         provider, observed_at, json.dumps(normalized, sort_keys=True, separators=(",", ":")),
     ))
     connection.commit()
-    return {"inserted": cursor.rowcount == 1, "observation_id": cursor.lastrowid}
+    inserted = cursor.rowcount == 1
+    row = connection.execute(
+        "SELECT id FROM sport_event_observations WHERE event_id = ? AND provider = ? AND observed_at = ?",
+        (normalized["event_id"], provider, observed_at),
+    ).fetchone()
+    return {"inserted": inserted, "observation_id": row["id"]}
 
 
 def record_market_quote(connection, quote):
@@ -87,7 +92,16 @@ def record_market_quote(connection, quote):
         json.dumps(normalized, sort_keys=True, separators=(",", ":")),
     ))
     connection.commit()
-    return {"inserted": cursor.rowcount == 1, "quote_id": cursor.lastrowid}
+    inserted = cursor.rowcount == 1
+    row = connection.execute(
+        """SELECT id FROM sport_market_quotes
+        WHERE event_id = ? AND market = ? AND selection = ? AND provider = ? AND captured_at = ?""",
+        (
+            normalized["event_id"], normalized["market"], normalized["selection"],
+            normalized["provider"], normalized["captured_at"],
+        ),
+    ).fetchone()
+    return {"inserted": inserted, "quote_id": row["id"]}
 
 
 def list_event_observations(connection, event_id, limit=100):
