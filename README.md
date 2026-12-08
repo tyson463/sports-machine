@@ -37,7 +37,7 @@ Development in progress. The repository contains a working Python prediction pip
 | Shadow Model | Not yet implemented |
 | Model Version Control | Initial implementation: version constant and history |
 | Evidence Vault | Initial hash-chained SQLite snapshots; daily picks pipeline archives decisions and source references, with source evidence explicitly unconfirmed |
-| Live Intelligence Monitor | Not yet implemented |
+| Live Intelligence Monitor | Initial event-ingestion and alert-assessment contract implemented; provider connection and scheduled monitoring remain pending |
 
 ## Information Reliability Score
 
@@ -83,3 +83,10 @@ The current local CSV feeds are explicitly recorded as **unconfirmed** because t
 ## Results Tracker
 
 The `results_tracker.py` module stores timestamped result observations with their source. It distinguishes `SINGLE_SOURCE`, `MULTI_SOURCE_AGREEMENT`, `DISPUTED`, and `PENDING`; conflicting outcomes are never silently overwritten. It can share the Evidence Vault SQLite connection, but external result-feed ingestion and automated reconciliation are still pending.
+
+
+## Live Intelligence Monitor
+
+The initial `live_intelligence_monitor.py` module validates externally supplied fixture updates, requires timezone-aware observation timestamps, applies category-specific freshness windows, deduplicates events, and emits explicit REVIEW, UNCONFIRMED, STALE, INFO, or NO_DATA alerts. Critical categories include lineups, injuries, suspensions, kickoff changes, and venue changes.
+
+This is an assessment contract, not a connected live feed: `provider_connected` and `monitoring_active` remain false until a real provider adapter and scheduled ingestion are configured. A fresh event marked verified is only structurally traceable; source authority still requires independent provider validation. Alerts require human review and do not automatically alter predictions.
