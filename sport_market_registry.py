@@ -43,6 +43,38 @@ SPORTS = {
         "engine": "american_football_engine",
         "markets": ["moneyline", "point_spread", "game_totals", "team_totals"],
     },
+    "cricket": {
+        "name": "Cricket", "engine": "cricket_engine",
+        "markets": ["match_winner", "match_totals"],
+    },
+    "rugby_league": {
+        "name": "Rugby league", "engine": "rugby_league_engine",
+        "markets": ["match_winner", "handicap", "match_totals"],
+    },
+    "rugby_union": {
+        "name": "Rugby union", "engine": "rugby_union_engine",
+        "markets": ["match_winner", "handicap", "match_totals"],
+    },
+    "handball": {
+        "name": "Handball", "engine": "handball_engine",
+        "markets": ["match_winner", "handicap", "match_totals"],
+    },
+    "aussie_rules": {
+        "name": "Aussie rules", "engine": "aussie_rules_engine",
+        "markets": ["match_winner", "handicap", "match_totals"],
+    },
+    "lacrosse": {
+        "name": "Lacrosse", "engine": "lacrosse_engine",
+        "markets": ["match_winner", "handicap", "match_totals"],
+    },
+    "mma": {
+        "name": "Mixed martial arts", "engine": "mma_engine",
+        "markets": ["fight_winner"],
+    },
+    "boxing": {
+        "name": "Boxing", "engine": "boxing_engine",
+        "markets": ["fight_winner"],
+    },
 }
 
 # Competition identifiers are stable internal keys. All entries begin as
@@ -79,6 +111,22 @@ _COMPETITIONS = [
     ("baseball", "mlb", "Major League Baseball", "United States"),
     ("ice_hockey", "nhl", "National Hockey League", "North America"),
     ("american_football", "nfl", "National Football League", "United States"),
+    ("cricket", "cricket_ipl", "Indian Premier League", "India"),
+    ("cricket", "cricket_big_bash", "Big Bash League", "Australia"),
+    ("cricket", "cricket_test_match", "Test Matches", "International"),
+    ("cricket", "cricket_international_t20", "International T20", "International"),
+    ("cricket", "cricket_odi", "One Day Internationals", "International"),
+    ("cricket", "cricket_psl", "Pakistan Super League", "Pakistan"),
+    ("rugby_league", "rugby_league_nrl", "National Rugby League", "Australia"),
+    ("rugby_league", "rugby_league_nrlw", "NRL Women", "Australia"),
+    ("rugby_union", "rugby_union_six_nations", "Six Nations", "Europe"),
+    ("handball", "handball_germany_bundesliga", "Handball Bundesliga", "Germany"),
+    ("aussie_rules", "aussierules_afl", "Australian Football League", "Australia"),
+    ("aussie_rules", "aussierules_aflw", "AFL Women", "Australia"),
+    ("lacrosse", "lacrosse_pll", "Premier Lacrosse League", "United States"),
+    ("lacrosse", "lacrosse_ncaa", "NCAA Lacrosse", "United States"),
+    ("mma", "mma_mixed_martial_arts", "Mixed Martial Arts", "International"),
+    ("boxing", "boxing_boxing", "Boxing", "International"),
 ]
 
 COMPETITIONS = {
