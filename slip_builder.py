@@ -82,13 +82,27 @@ def _candidate(combo, slip_type):
 
 
 def _select(candidates, limit, uses, per_leg_cap):
+    remaining = list(candidates)
     chosen = []
-    for candidate in candidates:
-        if len(chosen) >= limit:
+    while remaining and len(chosen) < limit:
+        eligible = [
+            candidate for candidate in remaining
+            if all(uses.get(leg["key"], 0) < per_leg_cap
+                   for leg in candidate["legs"])
+        ]
+        if not eligible:
             break
-        if any(uses.get(leg["key"], 0) >= per_leg_cap
-               for leg in candidate["legs"]):
-            continue
+        candidate = min(
+            eligible,
+            key=lambda item: (
+                max(uses.get(leg["key"], 0) for leg in item["legs"]),
+                sum(uses.get(leg["key"], 0) for leg in item["legs"]),
+                item["flagged"],
+                -item["ev"],
+                -item["prob"],
+            ),
+        )
+        remaining.remove(candidate)
         for leg in candidate["legs"]:
             uses[leg["key"]] = uses.get(leg["key"], 0) + 1
         chosen.append(candidate)
