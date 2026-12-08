@@ -116,3 +116,21 @@ def test_fetches_recent_historical_fixtures_with_last_window():
         assert result["event_count"] == 0
     finally:
         client.close()
+
+
+def test_fetches_full_historical_season_without_restricted_last_parameter():
+    def handler(request):
+        assert request.url.params["league"] == "39"
+        assert request.url.params["season"] == "2024"
+        assert "last" not in request.url.params
+        assert "next" not in request.url.params
+        return httpx.Response(200, json={"errors": [], "response": []})
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    try:
+        result = ApiSportsFootball(api_key="test-key", client=client).fetch_fixtures(
+            competition_id="eng_premier_league", league_id=39, season=2024,
+            window="season",
+        )
+        assert result["event_count"] == 0
+    finally:
+        client.close()
