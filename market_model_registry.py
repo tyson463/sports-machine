@@ -23,7 +23,8 @@ def get_validated_market_model(model_version, sport, competition_id, market):
     if not isinstance(record, dict):
         return None
     if (
-        record.get("status") != "validated"
+        record.get("model_version") != model_version.strip()
+        or record.get("status") != "validated"
         or record.get("sport") != sport.strip().lower()
         or record.get("competition_id") != competition_id.strip().lower()
         or record.get("market") != market.strip().lower()
