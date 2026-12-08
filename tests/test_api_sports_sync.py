@@ -90,7 +90,7 @@ def test_discovery_failure_does_not_block_explicit_fixture_mappings(tmp_path, mo
     }]))
     monkeypatch.setattr(api_sports_sync, "ApiSportsFootball", lambda: adapter)
 
-    assert api_sports_sync.main() == 0
+    assert api_sports_sync.main() == 1
     report = json.loads((tmp_path / "api_sports_sync.json").read_text())
     assert report["status"] == "completed_with_errors"
     assert report["discovery_error"] == "API-Sports returned league errors"
