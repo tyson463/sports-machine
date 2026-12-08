@@ -12,9 +12,9 @@ from sport_market_registry import (
 
 def test_registry_contains_multiple_sports_and_competitions():
     report = coverage_report()
-    assert report["sports_registered"] == 6
+    assert report["sports_registered"] >= 14
     assert report["competitions_registered"] >= 25
-    assert {"football", "basketball", "tennis", "baseball", "ice_hockey", "american_football"} <= set(report["by_sport"])
+    assert {"football", "basketball", "tennis", "baseball", "ice_hockey", "american_football", "cricket", "rugby_league", "rugby_union", "handball", "aussie_rules", "lacrosse", "mma", "boxing"} <= set(report["by_sport"])
 
 
 def test_competitions_are_not_misrepresented_as_live_or_validated():
@@ -56,5 +56,5 @@ def test_invalid_status_is_rejected():
 
 
 def test_unknown_ids_return_none():
-    assert get_sport("cricket") is None
+    assert get_sport("not_a_real_sport") is None
     assert get_competition("unknown_league") is None
