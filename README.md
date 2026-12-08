@@ -438,4 +438,4 @@ The workflow skips the push safely when the GitHub secret is absent. After confi
 
 ### Protected provider transfer
 
-The scheduled provider workflow pushes normalized event observations and bookmaker market quotes separately to the deployed API using bounded, authenticated, idempotent batches. Configure `SPORTS_MACHINE_INGEST_TOKEN` as a GitHub Actions secret and the same value on the deployment; no credential is stored in the repository. API-Sports league-discovery errors are recorded in the run report and no longer prevent explicitly mapped fixture sync or transfer from the other provider.
+The scheduled provider workflow pushes normalized event observations and bookmaker market quotes separately to the deployed API using bounded, authenticated, idempotent batches. Configure `SPORTS_MACHINE_INGEST_TOKEN` as a GitHub Actions secret and the same value on the deployment; no credential is stored in the repository. API-Sports league-discovery errors are recorded in the run report and cause that provider's fixture requests to be skipped to protect quota; they do not prevent transfer from the other provider.
