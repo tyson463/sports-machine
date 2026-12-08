@@ -64,17 +64,22 @@ def test_api_sports_fixture_sync_continues_after_one_league_fails(tmp_path):
 
 
 
-def test_discovery_failure_does_not_block_explicit_mapped_fixture_sync(tmp_path, monkeypatch):
+def test_discovery_failure_skips_fixture_calls_and_allows_other_workflows(tmp_path, monkeypatch):
     import json
     import api_sports_sync
     from api_sports_football import ApiSportsRequestError
-    from sports_market_store import connect
 
     class AdapterWithDiscoveryFailure(FakeAdapter):
+        fixture_requests = 0
+
         def discover_current_leagues(self):
             raise ApiSportsRequestError("API-Sports returned league errors")
 
-    database = tmp_path / "discovery-failure.sqlite3"
+        def fetch_fixtures(self, **kwargs):
+            self.fixture_requests += 1
+            raise AssertionError("fixture requests must be skipped after discovery failure")
+
+    adapter = AdapterWithDiscoveryFailure()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("API_SPORTS_KEY", "test-key")
     monkeypatch.setenv("API_SPORTS_FOOTBALL_MAPPINGS", json.dumps([{
@@ -83,11 +88,11 @@ def test_discovery_failure_does_not_block_explicit_mapped_fixture_sync(tmp_path,
         "season": 2024,
         "window": "season",
     }]))
-    monkeypatch.setattr(api_sports_sync, "ApiSportsFootball", AdapterWithDiscoveryFailure)
-    monkeypatch.setattr(api_sports_sync, "connect", lambda: connect(database))
+    monkeypatch.setattr(api_sports_sync, "ApiSportsFootball", lambda: adapter)
 
     assert api_sports_sync.main() == 0
     report = json.loads((tmp_path / "api_sports_sync.json").read_text())
-    assert report["status"] == "completed_with_errors"
+    assert report["status"] == "discovery_error"
     assert report["discovery_error"] == "API-Sports returned league errors"
-    assert report["events_inserted"] == 1
+    assert report["events_inserted"] == 0
+    assert adapter.fixture_requests == 0
