@@ -21,7 +21,7 @@ Development in progress. The repository contains a working Python prediction pip
 |---|---|
 | Football Intelligence | Partially implemented: match analysis and daily fixture pipeline |
 | Bad Day Detector | Initial implementation: GOOD / MIXED / BAD / UNKNOWN |
-| Information Reliability Score | Not yet implemented as a dedicated score |
+| Information Reliability Score | Initial scoring module implemented with provenance, freshness, and verified / unconfirmed / missing states; integration with live source metadata remains pending |
 | Trap Detector | Partial: challenger and hidden-risk signals; no unified trap score |
 | Hidden Risk Detector | Partial: form and fixture-congestion flags |
 | Independent Challenger | Initial implementation: separate goal-based model |
@@ -38,6 +38,12 @@ Development in progress. The repository contains a working Python prediction pip
 | Model Version Control | Initial implementation: version constant and history |
 | Evidence Vault | Not yet implemented |
 | Live Intelligence Monitor | Not yet implemented |
+
+## Information Reliability Score
+
+The initial `information_reliability.py` module scores evidence records using explicit status, named source, timezone-aware observation time, freshness limit, and configurable weight. Claims marked verified are downgraded when provenance is missing, the timestamp is invalid, or the evidence is stale. Empty evidence returns UNKNOWN rather than a fabricated confidence score.
+
+The module is tested independently. The daily picks pipeline is not yet wired to authoritative source-level metadata, so this score must not be presented as a live fixture reliability rating until those integrations exist.
 
 ## Bad Day Detector
 
