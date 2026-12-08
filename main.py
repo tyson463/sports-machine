@@ -11,6 +11,7 @@ from sport_market_registry import get_sport, get_competition, list_competitions,
 from sports_data_contracts import validate_competition_mapping, validate_event_payload, validate_market_quote
 from market_selection_service import build_market_candidates
 from market_dependency import analyze_market_dependencies
+from multi_market_optimizer import generate_slip_proposals
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
 from market_movement import summarize_market_movement
 from sports_market_store import (
@@ -327,6 +328,18 @@ def analyze_slip_market_dependencies(request: dict):
     """Detect same-event exposure and obvious logical conflicts."""
     try:
         return analyze_market_dependencies(request.get("selections"))
+    except (TypeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/slips/generate")
+def generate_slips(request: dict):
+    """Generate unapproved proposals; same-event multi-market is fail-closed."""
+    try:
+        return generate_slip_proposals(
+            request.get("candidates"),
+            request.get("objective", {}),
+        )
     except (TypeError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error))
 
