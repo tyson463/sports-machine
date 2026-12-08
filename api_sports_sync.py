@@ -148,7 +148,7 @@ def main():
         "events_inserted": report["events_inserted"],
         "provider_errors": sum(row.get("status") == "provider_error" for row in report["competition_results"]),
     }, sort_keys=True))
-    return 0
+    return 1 if report["status"] == "completed_with_errors" else 0
 
 
 if __name__ == "__main__":
