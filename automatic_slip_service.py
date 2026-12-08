@@ -24,6 +24,17 @@ MAX_LEGS = 4
 MAX_SLIPS = 10
 MAX_COMBINATIONS = 20000
 
+# Explicit exclusions for Ukrainian clubs. The Odds API event payload does not
+# expose reliable participant-country metadata, so this is a conservative
+# named-team guard in addition to excluding any mapped Ukrainian competition.
+EXCLUDED_TEAM_NAMES = {
+    "shakhtar donetsk", "dynamo kyiv", "dynamo kiev",
+    "polissya zhytomyr", "kryvbas kryvyi rih", "krivbas kryvyi rih",
+    "zorya luhansk", "oleksandriya", "rukh lviv", "kolos kovalivka",
+    "veres rivne", "karpaty lviv", "vorskla poltava",
+    "chornomorets odesa", "chernomorets odessa",
+}
+
 
 def _parse_time(value):
     parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
@@ -105,6 +116,8 @@ def _candidate_for_event(event, bookmaker_quotes, now):
     home = event.get("participant_a")
     away = event.get("participant_b")
     if not home or not away:
+        return None
+    if {_normalise_name(home), _normalise_name(away)} & EXCLUDED_TEAM_NAMES:
         return None
     names = {
         "home": _normalise_name(home),
@@ -239,7 +252,19 @@ def build_automatic_football_slips(
         -item["combined_odds"],
         [leg["event_id"] for leg in item["legs"]],
     ))
-    slips = slips[:MAX_SLIPS]
+    # Keep the published shortlist fixture-disjoint: one match cannot appear
+    # in multiple proposed slips, avoiding repeated exposure across the set.
+    distinct_slips = []
+    used_event_ids = set()
+    for slip in slips:
+        event_ids = {leg["event_id"] for leg in slip["legs"]}
+        if event_ids & used_event_ids:
+            continue
+        distinct_slips.append(slip)
+        used_event_ids.update(event_ids)
+        if len(distinct_slips) >= MAX_SLIPS:
+            break
+    slips = distinct_slips
     for index, slip in enumerate(slips, 1):
         slip["slip_number"] = index
 
@@ -256,6 +281,8 @@ def build_automatic_football_slips(
             "event_horizon_hours": horizon_hours,
             "minimum_market_consensus_win_probability": MIN_WIN_PROBABILITY,
             "single_selection_per_event": True,
+            "unique_fixtures_across_slips": True,
+            "excluded_team_names": sorted(EXCLUDED_TEAM_NAMES),
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
         },
