@@ -31,4 +31,4 @@ The daily-picks workflow now invokes the slip builder after picks are generated,
 
 ## Honest status
 
-Fixture/event ingestion has been exercised. Odds-provider synchronization now has explicit 1X2 mappings, but transfer to the deployed API most recently failed with HTTP 422 and is under diagnosis. Until that transfer is verified, the deployed quote count must be treated as unconfirmed. The platform is not yet production-validated and no profit or betting outcome is guaranteed.
+Fixture/event ingestion has been exercised. Odds-provider synchronization now has explicit 1X2 mappings, but transfer to the deployed API most recently failed with a Cloudflare HTTP 520 origin-response error after an earlier 422 response. The push client now uses smaller batches, retries transient gateway errors, and reports safe server details. Until that transfer is verified, the deployed quote count must be treated as unconfirmed. The platform is not yet production-validated and no profit or betting outcome is guaranteed.
