@@ -13,7 +13,7 @@ from sports_market_store import record_event, record_market_quote
 from the_odds_api import TheOddsApi, ProviderRequestError
 
 
-def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
+def sync_mappings(adapter, connection, mappings, *, discovered_sports=None, regions="uk"):
     """Validate explicit mappings, fetch one snapshot per mapping, and persist it."""
     if not isinstance(mappings, list):
         raise ValueError("provider mappings must be a list")
@@ -64,12 +64,26 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
                 "provider_markets must map exactly to the configured internal markets"
             )
 
-        snapshot = adapter.fetch_odds(
-            sport_key=sport_key,
-            competition_id=mapping["competition_id"],
-            sport=mapping["sport"],
-            markets=provider_markets,
-        )
+        try:
+            snapshot = adapter.fetch_odds(
+                sport_key=sport_key,
+                competition_id=mapping["competition_id"],
+                sport=mapping["sport"],
+                regions=regions,
+                markets=provider_markets,
+            )
+        except ProviderRequestError as exc:
+            results.append({
+                "competition_id": competition_id,
+                "provider_sport_key": sport_key,
+                "status": "provider_error",
+                "error": str(exc),
+                "events_received": 0,
+                "events_inserted": 0,
+                "quotes_received": 0,
+                "quotes_inserted": 0,
+            })
+            continue
         allowed_markets = set(mapping["markets"])
         snapshot["quotes"] = [
             quote for quote in snapshot["quotes"]
@@ -191,6 +205,7 @@ def main():
     mappings = json.loads(mappings_raw) if mappings_raw else []
     event_mappings_raw = os.getenv("THE_ODDS_API_EVENT_MAPPINGS", "").strip()
     event_mappings = json.loads(event_mappings_raw) if event_mappings_raw else []
+    regions = os.getenv("THE_ODDS_API_REGIONS", "uk").strip() or "uk"
     discovered = adapter.list_sports()
     if not mappings and not event_mappings:
         report = {
@@ -215,9 +230,13 @@ def main():
             adapter, connection, event_mappings, discovered_sports=discovered
         ) if event_mappings else []
         results = sync_mappings(
-            adapter, connection, mappings, discovered_sports=discovered
+            adapter, connection, mappings, discovered_sports=discovered,
+            regions=regions,
         ) if mappings else []
-        has_provider_errors = any(row.get("status") == "provider_error" for row in event_results)
+        has_provider_errors = any(
+            row.get("status") == "provider_error"
+            for row in event_results + results
+        )
         has_rejections = any(row.get("status") == "rejected" for row in results)
         run_status = (
             "completed_with_errors" if has_provider_errors or has_rejections else
@@ -231,13 +250,17 @@ def main():
             "discovered_sports": discovered,
             "mappings_configured": len(mappings),
             "event_mappings_configured": len(event_mappings),
+            "odds_regions": regions,
             "event_competition_results": event_results,
             "event_only_events_inserted": sum(row.get("events_inserted", 0) for row in event_results),
             "competition_results": results,
             "events_inserted": sum(row.get("events_inserted", 0) for row in results),
             "quotes_inserted": sum(row.get("quotes_inserted", 0) for row in results),
             "competitions_rejected": sum(row.get("status") == "rejected" for row in results),
-            "provider_errors": sum(row.get("status") == "provider_error" for row in event_results),
+            "provider_errors": sum(
+                row.get("status") == "provider_error"
+                for row in event_results + results
+            ),
         }
         with open("provider_discovery.json", "w", encoding="utf-8") as report_file:
             json.dump(report, report_file, indent=2, sort_keys=True)
