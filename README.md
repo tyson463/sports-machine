@@ -75,6 +75,10 @@ uvicorn main:app --reload
 - `POST /sports/contracts/event/validate` — validate a normalized event payload
 - `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
 
+## Data licensing and production readiness
+
+See [data licensing and readiness](docs/data-licensing-and-readiness.md) for provider rights, current integration status, and the remaining production gates. The daily picks workflow is manual-only and requires locally supplied licensed fixtures and historical results; it now builds approved slip proposals after picks are generated. No automated bet placement is enabled.
+
 ## Validation
 
 GitHub Actions runs the automated pytest suite on pushes and pull requests. Historical backtest results are not a promise of future performance; all model changes must be evaluated on time-ordered, unseen data before being trusted.
