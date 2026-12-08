@@ -80,8 +80,8 @@ class ApiSportsFootball:
             "source_status": "provider_response_received",
         }
 
-    def fetch_fixtures(self, *, competition_id, league_id, season, internal_sport="football"):
-        """Fetch a league-season fixture page and normalize its events."""
+    def fetch_fixtures(self, *, competition_id, league_id, season, internal_sport="football", next_fixtures=20):
+        """Fetch a bounded set of upcoming league fixtures and normalize events."""
         if internal_sport != "football":
             raise ValueError("this API-Sports adapter currently supports football only")
         try:
@@ -91,11 +91,17 @@ class ApiSportsFootball:
             raise ValueError("league_id and season must be integers") from exc
         if league_id <= 0 or season < 2000 or season > 2100:
             raise ValueError("league_id or season is outside the accepted range")
+        try:
+            next_fixtures = int(next_fixtures)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("next_fixtures must be an integer") from exc
+        if next_fixtures < 1 or next_fixtures > 20:
+            raise ValueError("next_fixtures must be between 1 and 20")
         url = f"{self._base_url}/fixtures"
         try:
             if self._client is None:
                 response = httpx.get(
-                    url, params={"league": league_id, "season": season},
+                    url, params={"league": league_id, "season": season, "next": next_fixtures},
                     headers={"x-apisports-key": self._api_key}, timeout=25.0,
                 )
             else:
