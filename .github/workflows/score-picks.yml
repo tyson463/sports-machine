@@ -17,14 +17,20 @@ jobs:
 
       - name: Download latest results
         run: |
-          for league in E0 D1 SP1 I1 F1 N1 P1 T1 G1 SC0 EC E2; do
+          for league in E0 D1 SP1 I1 F1 N1 B1 P1 T1 G1 SC0 EC E2; do
             mkdir -p leagues/$league/data
             curl -fsSL https://www.football-data.co.uk/mmz4281/2627/$league.csv -o leagues/$league/data/2627.csv || echo "$league failed"
           done
           mkdir -p extra
-          for c in ROU AUT DNK NOR SWE FIN; do
+          for c in ARG AUT BRA CHN DNK FIN IRL JPN MEX NOR POL ROU RUS SWE SWZ USA; do
             curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
           done
 
       - name: Score picks
         run: python score_picks.py
+
+      - name: Daily Three scorecard
+        run: python score_daily_three.py || echo "Daily Three scorecard failed"
+
+      - name: Failure analysis
+        run: python failure_report.py || echo "Failure analysis failed"

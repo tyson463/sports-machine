@@ -20,7 +20,7 @@ jobs:
 
       - name: Download results and fixtures
         run: |
-          for league in E0 D1 SP1 I1 F1 N1 P1 T1 G1 SC0 EC E2; do
+          for league in E0 D1 SP1 I1 F1 N1 B1 P1 T1 G1 SC0 EC E2; do
             mkdir -p leagues/$league/data
             for season in 2122 2223 2324 2425 2526 2627; do
               curl -fsSL https://www.football-data.co.uk/mmz4281/$season/$league.csv -o leagues/$league/data/$season.csv || echo "$league $season failed"
@@ -28,7 +28,7 @@ jobs:
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/fixtures.csv -o fixtures.csv || echo "fixtures failed"
           mkdir -p extra
-          for c in ROU AUT DNK NOR SWE FIN; do
+          for c in ARG AUT BRA CHN DNK FIN IRL JPN MEX NOR POL ROU RUS SWE SWZ USA; do
             curl -fsSL --retry 2 https://www.football-data.co.uk/new/$c.csv -o extra/$c.csv || echo "$c failed"
           done
           curl -fsSL --retry 3 --retry-delay 5 https://www.football-data.co.uk/new_league_fixtures.csv -o extra_fixtures.csv || echo "extra fixtures failed"
@@ -44,12 +44,16 @@ jobs:
       - name: Make picks
         run: python picks_run.py
 
+      - name: Daily Three
+        run: python daily_three.py || echo "Daily Three failed"
+
       - name: Save picks to the repo
         run: |
           if ls picks/*.csv >/dev/null 2>&1; then
             git config user.name "github-actions"
             git config user.email "github-actions@users.noreply.github.com"
             git add picks
+            if [ -d daily_three ]; then git add daily_three; fi
             git diff --cached --quiet || git commit -m "Save daily picks"
             git push
           else

@@ -12,6 +12,11 @@ from picks_extra import (
 )
 from picks_helpers import LEAGUES, describe, load_fixtures
 from predictor import predict_match
+from win_mode import evaluate_win_mode
+from challenger import challenge
+from risk_detector import assess_risk
+from value_check import value_check
+from model_version import VERSION as MODEL_VERSION
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -27,6 +32,11 @@ FIELDS = [
     "confidence", "market_pick",
     "odds_home", "odds_draw", "odds_away",
     "blend_pick", "blend_prob",
+    "win_approved", "win_reason",
+    "challenger_pick", "challenger_prob", "challenger_agrees",
+    "risk_level", "risk_flags",
+    "ev", "value_gap",
+    "model_version",
     "picked_at",
 ]
 
@@ -148,11 +158,29 @@ def main():
                 "blend_pick": blend_pick,
                 "blend_top": blend_top,
                 "reasons": prediction["reasons"],
+                "value": value_check(
+                    probs[prediction["pick"]], prediction["pick"],
+                    f["odds"],
+                ),
+                "risk": assess_risk(
+                    history, f["home"], f["away"],
+                    f["kickoff"], prediction["pick"],
+                ),
+                "challenger": challenge(
+                    history, f["home"], f["away"],
+                    prediction["pick"], probs[prediction["pick"]],
+                ),
+                "win": evaluate_win_mode(
+                    prediction["pick"], prediction["confidence"],
+                    market=market, blend_pick=blend_pick,
+                    blend_prob=blend_top, strict=True,
+                ),
             })
 
     picks.sort(key=lambda p: p["top"], reverse=True)
 
     high = sum(1 for p in picks if p["confidence"] == "high")
+    approved = sum(1 for p in picks if p["win"]["approved"])
     lines = [
         "# Sports Machine daily picks",
         "",
@@ -161,6 +189,7 @@ def main():
         f"Fixtures found: {len(fixtures)}",
         f"Predicted: {len(picks)}",
         f"High confidence: {high}",
+        f"Win mode approved: {approved}",
         "",
         "In testing the engine was right about 51% of the time overall",
         "and about 60% on high confidence picks.",
@@ -225,6 +254,23 @@ def main():
             "odds_away": odds[2],
             "blend_pick": p["blend_pick"],
             "blend_prob": round(p["blend_top"], 3),
+            "win_approved": "yes" if p["win"]["approved"] else "no",
+            "win_reason": p["win"]["reason"],
+            "model_version": MODEL_VERSION,
+            "risk_level": p["risk"]["level"],
+            "risk_flags": "; ".join(p["risk"]["flags"]),
+            "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
+            "value_gap": (
+                p["value"]["gap"] if p["value"]["gap"] is not None else ""
+            ),
+            "challenger_pick": p["challenger"]["pick"] or "",
+            "challenger_prob": (
+                p["challenger"]["prob"]
+                if p["challenger"]["prob"] is not None else ""
+            ),
+            "challenger_agrees": {True: "yes", False: "no", None: ""}[
+                p["challenger"]["agrees"]
+            ],
             "picked_at": stamp,
         }
 
