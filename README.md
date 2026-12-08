@@ -75,6 +75,7 @@ uvicorn main:app --reload
 - `POST /sports/contracts/event/validate` — validate a normalized event payload
 - `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
 - `GET /slips/football/automatic` — generate current unapproved football slip proposals from fresh persisted 1X2 bookmaker quotes (default 72-hour horizon)
+- `GET /dashboard` — mobile-friendly live football proposal dashboard with refresh, shortlist, candidate pool, and filter provenance
 - `GET /sports/data/health` — inspect persisted event and odds storage health
 - `GET /sports/data/coverage` — inspect observed provider coverage by competition
 
