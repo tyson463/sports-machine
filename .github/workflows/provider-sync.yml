@@ -243,7 +243,7 @@ jobs:
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
-          curl --fail --silent --show-error --retry 18 --retry-all-errors --retry-delay 10 \\
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 18 --retry-all-errors --retry-delay 10 \\
             -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/health?ready=${GITHUB_RUN_ID}" -o /dev/null
 
       - name: Push provider events and odds quotes to deployed Sports Machine API
