@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 import main
 from main import app
-from sports_market_store import connect, list_event_observations, list_market_quotes
+from sports_market_store import connect, list_event_observations, list_market_quotes, record_event
 
 client = TestClient(app)
 
@@ -130,6 +130,32 @@ def test_authenticated_quote_ingestion_inserts_and_replays_idempotently(tmp_path
     path = tmp_path / "quote-ingest.sqlite3"
     monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "server-secret")
     monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    seed = connect(path)
+    try:
+        record_event(seed, {
+            "event_id": "ingest-quote-1",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "start_time": "2026-12-09T19:00:00Z",
+            "home_or_player_a": "Arsenal",
+            "away_or_player_b": "Chelsea",
+            "status": "scheduled",
+            "provider": "the_odds_api",
+            "source_observed_at": "2026-12-08T18:00:00Z",
+        })
+        record_event(seed, {
+            "event_id": "ingest-quote-2",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "start_time": "2026-12-09T19:00:00Z",
+            "home_or_player_a": "Liverpool",
+            "away_or_player_b": "Everton",
+            "status": "scheduled",
+            "provider": "the_odds_api",
+            "source_observed_at": "2026-12-08T18:00:00Z",
+        })
+    finally:
+        seed.close()
     headers = {"Authorization": "Bearer server-secret"}
 
     first = client.post(
@@ -190,3 +216,33 @@ def test_quote_ingestion_requires_bounded_nonempty_batch(monkeypatch):
         json={"quotes": [_quote()] * 251},
         headers=headers,
     ).status_code == 413
+
+
+
+def test_quote_ingestion_rejects_orphan_or_cross_provider_quote(tmp_path, monkeypatch):
+    path = tmp_path / "orphan-quote.sqlite3"
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "server-secret")
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    connection = connect(path)
+    try:
+        record_event(connection, {
+            "event_id": "known-event",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "start_time": "2026-12-09T19:00:00Z",
+            "home_or_player_a": "Arsenal",
+            "away_or_player_b": "Chelsea",
+            "status": "scheduled",
+            "provider": "api_sports_football",
+            "source_observed_at": "2026-12-08T18:00:00Z",
+        })
+    finally:
+        connection.close()
+
+    response = client.post(
+        "/sports/data/ingest/quotes",
+        json={"quotes": [_quote("unknown-event")]},
+        headers={"Authorization": "Bearer server-secret"},
+    )
+    assert response.status_code == 422
+    assert "same provider" in response.json()["detail"]
