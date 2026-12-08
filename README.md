@@ -330,3 +330,15 @@ cross-event independence assumptions. Its public API route intentionally
 returns HTTP 503 until trusted candidate persistence and API authentication
 are available; callers cannot submit fabricated eligible candidates and
 receive proposal outputs.
+
+
+### Versioned slip proposal review store
+
+`slip_proposal_store.py` provides an append-only SQLite record for optimizer
+proposals and user decisions. Each proposal version stores its objective,
+optimizer version, full output snapshot, and SHA-256 integrity hash. Approvals
+and rejections are separate immutable decision records. Editing or regenerating
+a proposal supersedes the previous version and creates a fresh version that
+requires a new approval. The store has no bookmaker submission or staking
+functionality. It remains an internal service until authentication and a
+trusted candidate repository are connected.
