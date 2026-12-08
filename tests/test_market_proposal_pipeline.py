@@ -128,3 +128,27 @@ def test_pipeline_does_not_store_when_objective_cannot_be_met(tmp_path, monkeypa
         assert result["stored"] is False
     finally:
         connection.close()
+
+
+def test_stored_proposal_contains_quote_and_model_provenance(tmp_path, monkeypatch):
+    _register_model(monkeypatch)
+    connection = connect(tmp_path / "provenance.sqlite3")
+    try:
+        result = run_market_proposal_pipeline(
+            connection,
+            _inputs(),
+            {"mode": "combine", "min_legs": 2, "max_legs": 2},
+            optimizer_version="mmse-v1",
+            now=NOW,
+            proposal_id="provenance-proposal",
+        )
+        stored = get_proposal(connection, "provenance-proposal")
+        snapshots = stored["payload"]["candidate_snapshots"]
+        assert len(snapshots) == 2
+        assert snapshots[0]["provider"] == "test-provider"
+        assert snapshots[0]["bookmaker"] == "test-book"
+        assert snapshots[0]["captured_at"]
+        assert snapshots[0]["model_version"] == "football-1x2-v1"
+        assert stored["payload"]["eligible_candidate_count"] == 2
+    finally:
+        connection.close()
