@@ -246,3 +246,55 @@ def test_quote_ingestion_rejects_orphan_or_cross_provider_quote(tmp_path, monkey
     )
     assert response.status_code == 422
     assert "same provider" in response.json()["detail"]
+
+
+
+def test_provider_batch_atomically_ingests_matching_events_and_quotes(tmp_path, monkeypatch):
+    path = tmp_path / "atomic-provider-batch.sqlite3"
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "server-secret")
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    event = {
+        "event_id": "atomic-event-1",
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+        "start_time": "2026-12-10T19:00:00Z",
+        "home_or_player_a": "Arsenal",
+        "away_or_player_b": "Chelsea",
+        "status": "scheduled",
+        "provider": "the_odds_api",
+        "source_observed_at": "2026-12-09T10:00:00Z",
+    }
+    quote = _quote("atomic-event-1", "2026-12-09T10:00:00Z")
+    headers = {"Authorization": "Bearer server-secret"}
+    first = client.post(
+        "/sports/data/ingest/provider-batch",
+        json={"events": [event], "quotes": [quote]},
+        headers=headers,
+    )
+    replay = client.post(
+        "/sports/data/ingest/provider-batch",
+        json={"events": [event], "quotes": [quote]},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.json()
+    assert first.json()["events_inserted"] == 1
+    assert first.json()["quotes_inserted"] == 1
+    assert replay.status_code == 200
+    assert replay.json()["events_replayed"] == 1
+    assert replay.json()["quotes_replayed"] == 1
+
+    invalid_event = dict(event, event_id="atomic-rollback-event")
+    invalid_quote = _quote("atomic-rollback-event", "2026-12-09T10:00:00Z")
+    invalid_quote["odds"] = 1
+    rejected = client.post(
+        "/sports/data/ingest/provider-batch",
+        json={"events": [invalid_event], "quotes": [invalid_quote]},
+        headers=headers,
+    )
+    assert rejected.status_code == 422
+    connection = connect(path)
+    try:
+        assert not list_event_observations(connection, "atomic-rollback-event")
+        assert not list_market_quotes(connection, "atomic-rollback-event")
+    finally:
+        connection.close()
