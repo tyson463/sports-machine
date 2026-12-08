@@ -72,3 +72,16 @@ def test_empty_vault_verifies():
     assert verify_chain(db()) == {
         "valid": True, "verified_records": 0, "failed_id": None
     }
+
+
+def test_tampered_index_metadata_is_detected():
+    connection = db()
+    record = append_snapshot(connection, snapshot())
+    connection.execute(
+        "UPDATE evidence_snapshots SET model_version = ? WHERE id = ?",
+        ("tampered-version", record["id"]),
+    )
+    connection.commit()
+    result = verify_chain(connection)
+    assert not result["valid"]
+    assert result["failed_id"] == record["id"]
