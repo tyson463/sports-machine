@@ -5,6 +5,7 @@ can receive VERIFIED status. This module does not infer that a claim is true.
 """
 
 from datetime import datetime, timezone
+from math import isfinite
 
 
 VALID_STATUSES = {"verified", "unconfirmed", "missing"}
@@ -52,17 +53,24 @@ def score_information(evidence, *, now=None):
 
     for index, item in enumerate(evidence):
         if not isinstance(item, dict):
-            flags.append(f"Evidence item {index} is malformed")
+            total_weight += 1.0
+            missing.append(f"item_{index}")
+            flags.append(f"Evidence item {index} is malformed and counted as missing")
             continue
         name = str(item.get("name") or f"item_{index}")
         try:
             weight = float(item.get("weight", 1.0))
             max_age = float(item.get("max_age_hours", 24.0))
         except (TypeError, ValueError):
-            flags.append(f"{name}: invalid scoring configuration")
+            weight, max_age = 1.0, 24.0
+            total_weight += weight
+            missing.append(name)
+            flags.append(f"{name}: invalid scoring configuration; counted as missing")
             continue
-        if weight <= 0 or max_age < 0:
-            flags.append(f"{name}: invalid scoring configuration")
+        if not isfinite(weight) or not isfinite(max_age) or weight <= 0 or max_age < 0:
+            total_weight += 1.0
+            missing.append(name)
+            flags.append(f"{name}: invalid scoring configuration; counted as missing")
             continue
 
         total_weight += weight
