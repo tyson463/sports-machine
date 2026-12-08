@@ -115,6 +115,15 @@ def main():
             report["events_inserted"] = sum(
                 row["events_inserted"] for row in report["competition_results"]
             )
+            # Discovery may fail while explicitly mapped fixture calls still work.
+            # Preserve the most recent quota value returned by those calls so the
+            # report reflects actual fixture traffic, not only discovery metadata.
+            fixture_remaining = [
+                row["requests_remaining"] for row in report["competition_results"]
+                if row.get("requests_remaining") is not None
+            ]
+            if fixture_remaining:
+                report["requests_remaining"] = fixture_remaining[-1]
             if discovery_error or any(
                 row["status"] == "provider_error" for row in report["competition_results"]
             ):
