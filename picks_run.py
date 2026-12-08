@@ -207,9 +207,6 @@ def main():
         f"Bad Day Detector: {day_assessment[\"classification\"]}",
         f"Day recommendation: {day_assessment[\"recommendation\"]}",
         "",
-        "In testing the engine was right about 51% of the time overall",
-        "and about 60% on high confidence picks.",
-        "",
     ]
 
     for flag in day_assessment["flags"]:
