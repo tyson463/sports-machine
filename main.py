@@ -16,6 +16,7 @@ from market_dependency import analyze_market_dependencies
 from multi_market_optimizer import generate_slip_proposals
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
 from market_movement import summarize_market_movement
+from slip_builder import build_slips as build_football_slips
 from sports_market_store import (
     connect as connect_sports_market_db,
     list_event_observations,
@@ -425,6 +426,56 @@ def validate_sports_event(event: dict):
         return validate_event_payload(event)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/slips/football/build")
+def build_football_slip_proposals(request: dict):
+    """Build explainable football WIN proposals from approved daily picks.
+
+    The builder never forces selections: BAD/UNKNOWN days and unqualified
+    pools return no slips. This endpoint proposes only; it never places bets.
+    """
+    from datetime import date
+    rows = request.get("picks")
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=422, detail="'picks' must be a list of approved daily pick rows.")
+    today = request.get("today") or date.today().isoformat()
+    if not isinstance(today, str):
+        raise HTTPException(status_code=422, detail="'today' must be an ISO date string.")
+    try:
+        slips = build_football_slips(rows, today)
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    odds_target = [item for item in slips if item["type"] == "odds_target"]
+    exact_ten = [item for item in slips if item["type"] == "exact_ten"]
+    return {
+        "status": "proposed" if slips else "no_qualifying_slips",
+        "date": today,
+        "input_pick_count": len(rows),
+        "eligible_slip_count": len(slips),
+        "counts": {
+            "odds_target": {"generated": len(odds_target), "target": 10, "combined_odds_range": [2.50, 3.00]},
+            "exact_ten": {"generated": len(exact_ten), "target": 10, "legs_per_slip": 10},
+        },
+        "slips": [
+            {
+                "slip_number": index,
+                "type": item["type"],
+                "leg_count": len(item["legs"]),
+                "combined_odds": round(item["odds"], 4),
+                "estimated_win_probability": round(item["prob"], 6),
+                "estimated_expected_value": round(item["ev"], 4),
+                "risk": item["risk"],
+                "correlation": item["correlation"],
+                "weakest_leg": item["weak"],
+                "legs": item["legs"],
+                "approval_required": True,
+                "automated_bet_placement": False,
+            }
+            for index, item in enumerate(slips, 1)
+        ],
+        "warning": "Probability products assume independence across fixtures and are estimates, not guarantees. No slip is forced when evidence or qualification is insufficient.",
+    }
 
 
 @app.post("/slips/markets/candidates")
