@@ -130,12 +130,12 @@ A competition must progress through explicit evidence-backed states:
 
 A status must never be advanced merely because a competition appears in the catalogue. Market types are sport-specific; football markets must not be reused as basketball or tennis models. Each sport requires its own features, probability model, calibration, risk checks and evaluation methodology. Markets without suitable data or validation remain unavailable.
 
-The registry is a foundation, not a live data integration. Provider selection, ingestion adapters, historical backfills, sport-specific engines, market-level evaluation and scheduled monitoring remain future work.
+The registry remains a catalogue, not proof of model readiness. The first read-only live fixture feeds are now connected for selected football competitions through The Odds API and API-Sports. Historical backfills, full multi-sport ingestion, sport-specific engines, market-level evaluation and production-grade monitoring remain separate work.
 
 
 ### API-Sports football league discovery
 
-The API-Sports football adapter can now call the account-scoped current-leagues endpoint and record league IDs, names, countries, and current season years in `api_sports_sync.json`. Discovery is metadata only: it does not automatically map leagues into the internal competition registry or request fixtures. Reviewed mappings must still be supplied through `API_SPORTS_FOOTBALL_MAPPINGS`. The report also records the provider's remaining-request header when supplied. This capability is covered by mocked adapter tests; live account coverage and quota still require a credential-backed scheduled run.
+The API-Sports football adapter calls the account-scoped current-leagues endpoint and records league IDs, names, countries, and current season years in `api_sports_sync.json`. A reviewed set of 16 league-season mappings is configured from the live discovery response, including the Kenyan FKF Premier League. Fixture requests are bounded to the next 20 matches per mapped league to control request volume. Provider errors are isolated per league and retained in the report so one unavailable competition does not stop the rest. Live fixture ingestion is still being verified; a successful authentication/discovery response alone is not counted as fixture coverage.
 
 ### Provider-neutral data contracts and API
 
@@ -178,14 +178,15 @@ explicit provider sport key and internal competition mapping, normalizes
 supported event and quote observations through the shared contracts, and
 returns them for a controlled ingestion job to persist.
 
-The adapter currently maps common h2h, spread and totals markets into the
-platform's sport-specific catalogue for the registered sports. It does not
-infer competition mappings, fetch historical archives, settle results, or run
-on a schedule. A successful API response means only that the provider returned
-data and the payload passed structural validation. Competition coverage,
-market availability, source rights, freshness and model readiness must still
-be audited separately. No API key, paid plan or live ingestion is configured
-by this commit.
+The adapter maps common h2h, spread and totals markets into the
+platform's sport-specific catalogue. The scheduled workflow currently uses
+16 provider-verified active football keys for fixture-only ingestion; it does
+not request odds yet. The first credential-backed run received and persisted
+201 fixture events across those 16 competitions. Repeated event snapshots are
+idempotent. Odds ingestion remains disabled until market availability, quota
+costs, bookmaker coverage and quote quality are reviewed. A successful API
+response proves only that the provider returned data and the payload passed
+structural validation; it does not validate predictions.
 
 
 A one-shot runner is available as `ingest_odds.py`. It requires an explicit
