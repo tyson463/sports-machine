@@ -61,3 +61,33 @@ def test_api_sports_fixture_sync_continues_after_one_league_fails(tmp_path):
         assert len(list_event_observations(connection, "apisports-la-liga-1")) == 1
     finally:
         connection.close()
+
+
+
+def test_discovery_failure_does_not_block_explicit_mapped_fixture_sync(tmp_path, monkeypatch):
+    import json
+    import api_sports_sync
+    from api_sports_football import ApiSportsRequestError
+    from sports_market_store import connect
+
+    class AdapterWithDiscoveryFailure(FakeAdapter):
+        def discover_current_leagues(self):
+            raise ApiSportsRequestError("API-Sports returned league errors")
+
+    database = tmp_path / "discovery-failure.sqlite3"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("API_SPORTS_KEY", "test-key")
+    monkeypatch.setenv("API_SPORTS_FOOTBALL_MAPPINGS", json.dumps([{
+        "competition_id": "eng_premier_league",
+        "league_id": 39,
+        "season": 2024,
+        "window": "season",
+    }]))
+    monkeypatch.setattr(api_sports_sync, "ApiSportsFootball", AdapterWithDiscoveryFailure)
+    monkeypatch.setattr(api_sports_sync, "connect", lambda: connect(database))
+
+    assert api_sports_sync.main() == 0
+    report = json.loads((tmp_path / "api_sports_sync.json").read_text())
+    assert report["status"] == "completed_with_errors"
+    assert report["discovery_error"] == "API-Sports returned league errors"
+    assert report["events_inserted"] == 1
