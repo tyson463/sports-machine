@@ -26,6 +26,9 @@ GROUPS = [
     ("Risk flagged", lambda r: r.get("risk_level") in ("caution", "high")),
     ("Positive value", lambda r: _ev(r) is not None and _ev(r) > 0),
     ("No value", lambda r: _ev(r) is not None and _ev(r) <= 0),
+    ("Draw risk low", lambda r: r.get("draw_risk") == "low"),
+    ("Draw risk elevated or high",
+     lambda r: r.get("draw_risk") in ("elevated", "high")),
     ("Pick probability 70%+",
      lambda r: pick_prob(r) is not None and pick_prob(r) >= 0.70),
     ("Pick probability under 70%",
@@ -37,6 +40,8 @@ def reasons(row, outcome):
     found = []
     if outcome == "draw":
         found.append("Ended in a draw")
+        if row.get("draw_risk") in ("elevated", "high"):
+            found.append("Draw risk had been flagged")
     if row.get("challenger_agrees") == "no":
         found.append("Challenger had disagreed")
     if row.get("risk_level") in ("caution", "high"):

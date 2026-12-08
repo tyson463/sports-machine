@@ -17,6 +17,7 @@ from challenger import challenge
 from risk_detector import assess_risk
 from value_check import value_check
 from model_version import VERSION as MODEL_VERSION
+from draw_risk import draw_risk
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -37,6 +38,7 @@ FIELDS = [
     "risk_level", "risk_flags",
     "ev", "value_gap",
     "model_version",
+    "draw_risk",
     "picked_at",
 ]
 
@@ -158,6 +160,7 @@ def main():
                 "blend_pick": blend_pick,
                 "blend_top": blend_top,
                 "reasons": prediction["reasons"],
+                "drawrisk": draw_risk(probs, f["odds"]),
                 "value": value_check(
                     probs[prediction["pick"]], prediction["pick"],
                     f["odds"],
@@ -257,6 +260,7 @@ def main():
             "win_approved": "yes" if p["win"]["approved"] else "no",
             "win_reason": p["win"]["reason"],
             "model_version": MODEL_VERSION,
+            "draw_risk": p["drawrisk"]["level"],
             "risk_level": p["risk"]["level"],
             "risk_flags": "; ".join(p["risk"]["flags"]),
             "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
