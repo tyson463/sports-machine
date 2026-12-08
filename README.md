@@ -29,7 +29,7 @@ Development in progress. The repository contains a working Python prediction pip
 | Probability Engine | Implemented; calibration and validation remain ongoing |
 | Bookmaker Challenger | Partial: odds blend, market comparison, and value checks |
 | Correlation Detector | Initial implementation: shared-risk and league-concentration checks in slip construction |
-| Slip Builder | Initial implementation; does not yet meet the full 10 + 10 output specification |
+| Slip Builder | Implemented: up to 10 odds-target slips (2.50–3.00) and up to 10 exact-ten slips, subject to qualification and risk gates |
 | Results Tracker | Partial: dated pick CSVs and result scoring |
 | Failure Intelligence | Partial: failure report utilities |
 | Prediction Autopsy | Not yet implemented as a dedicated layer |
