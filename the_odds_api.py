@@ -46,6 +46,42 @@ class TheOddsApi:
     def configured(self):
         return bool(self._api_key)
 
+    def list_sports(self, *, all_sports=False):
+        """Discover provider sport keys available to this API account.
+
+        Returned identifiers are provider keys, not approved internal
+        competition mappings. The caller must audit and map them explicitly.
+        """
+        params = {"apiKey": self._api_key}
+        if all_sports:
+            params["all"] = "true"
+        url = f"{self._base_url}/sports/"
+        try:
+            if self._client is None:
+                response = httpx.get(url, params=params, timeout=20.0)
+            else:
+                response = self._client.get(url, params=params, timeout=20.0)
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderRequestError("The Odds API sport discovery failed") from exc
+        if not isinstance(payload, list):
+            raise ProviderRequestError("The Odds API returned an unexpected sports payload")
+        required = {"key", "title", "group", "active"}
+        if any(not isinstance(item, dict) or not required.issubset(item) for item in payload):
+            raise ProviderRequestError("The Odds API returned malformed sport metadata")
+        return [
+            {
+                "provider_sport_key": item["key"],
+                "title": item["title"],
+                "group": item["group"],
+                "active": bool(item["active"]),
+                "has_outrights": bool(item.get("has_outrights", False)),
+                "mapping_status": "unmapped",
+            }
+            for item in payload
+        ]
+
     def fetch_odds(self, *, sport_key, competition_id, sport, regions="us", markets=None):
         """Fetch odds and return normalized event and quote observations.
 
