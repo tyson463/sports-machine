@@ -1,6 +1,15 @@
 name: Sports Machine Provider Sync
 
 on:
+  # Verify both configured provider credentials immediately when this workflow changes.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/provider-sync.yml"
+      - "provider_sync.py"
+      - "the_odds_api.py"
+      - "api_sports_sync.py"
+      - "api_sports_football.py"
   # Run hourly so the feed stays refreshed without relying on manual clicks.
   # GitHub Actions schedule uses UTC; 17 minutes past each hour avoids the
   # busiest top-of-hour scheduling window.
