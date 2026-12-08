@@ -114,3 +114,20 @@ def test_unknown_competitions_are_rejected():
             "sport": "football",
             "markets": ["1x2"],
         })
+
+
+def test_normalized_event_can_be_validated_again_without_losing_metadata():
+    event = {
+        "event_id": "evt-normalized",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "start_time": "2026-12-09T19:00:00Z",
+        "home_or_player_a": "Team A",
+        "away_or_player_b": "Team B",
+        "status": "scheduled",
+        "provider": "feed",
+        "source_observed_at": "2026-12-08T15:00:00Z",
+    }
+    normalized = validate_event_payload(event)
+    normalized_again = validate_event_payload(normalized)
+    assert normalized_again == normalized
