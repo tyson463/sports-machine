@@ -62,3 +62,18 @@ def test_empty_evidence_is_unknown_not_high_confidence():
     result = score_information([], now=NOW)
     assert result["classification"] == "UNKNOWN"
     assert result["score"] == 0
+
+
+def test_malformed_evidence_cannot_be_ignored_to_inflate_score():
+    result = score_information([item(), None], now=NOW)
+    assert result["score"] == 50
+    assert result["classification"] == "LOW"
+    assert "item_1" in result["missing"]
+
+
+def test_non_finite_weight_or_freshness_is_counted_as_missing():
+    result = score_information(
+        [item(), item(name="bad_weight", weight=float("nan"))], now=NOW
+    )
+    assert result["score"] == 50
+    assert "bad_weight" in result["missing"]
