@@ -63,3 +63,32 @@ def test_ingestion_persists_and_replay_is_idempotent(tmp_path):
         assert second["events_received"] == 1
     finally:
         connection.close()
+
+
+
+def test_ingestion_rolls_back_events_when_quote_persistence_fails(tmp_path):
+    import pytest
+    from sports_market_store import connect, list_event_observations, list_market_quotes
+
+    class InvalidQuoteAdapter(FakeAdapter):
+        def fetch_odds(self, **kwargs):
+            snapshot = super().fetch_odds(**kwargs)
+            snapshot["quotes"][0]["odds"] = 1.0
+            return snapshot
+
+    connection = connect(tmp_path / "ingest-atomic.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="greater than 1"):
+            ingest(
+                InvalidQuoteAdapter(),
+                connection,
+                sport_key="basketball_nba",
+                competition_id="nba",
+                sport="basketball",
+                regions="us",
+                markets=["h2h"],
+            )
+        assert list_event_observations(connection, "ingest-1") == []
+        assert list_market_quotes(connection, "ingest-1") == []
+    finally:
+        connection.close()
