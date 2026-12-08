@@ -1,6 +1,11 @@
-"""Append-only SQLite storage for normalized multi-sport data observations."""
+"""Append-only storage for normalized multi-sport provider observations.
+
+Uses PostgreSQL when SPORTS_MARKET_DATABASE_URL or DATABASE_URL is configured;
+otherwise retains the local SQLite backend for development and existing tests.
+"""
 import json
 import os
+import re
 import sqlite3
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
@@ -9,7 +14,53 @@ from sport_market_registry import COMPETITIONS
 DEFAULT_DB_PATH = os.getenv("SPORTS_MARKET_DB", "sports_market_data.sqlite3")
 
 
+class PostgresConnection:
+    """Small DB-API compatibility adapter for the existing SQLite-style callers."""
+
+    dialect = "postgres"
+
+    def __init__(self, raw_connection):
+        self.raw = raw_connection
+
+    def execute(self, sql, params=()):
+        statement = sql.strip()
+        ignore_insert = bool(re.match(r"INSERT\\s+OR\\s+IGNORE\\s+INTO", statement, re.I))
+        statement = re.sub(
+            r"^INSERT\\s+OR\\s+IGNORE\\s+INTO",
+            "INSERT INTO",
+            statement,
+            flags=re.I,
+        )
+        statement = statement.replace("?", "%s")
+        if ignore_insert:
+            statement = statement.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        return self.raw.execute(statement, params)
+
+    def commit(self):
+        self.raw.commit()
+
+    def rollback(self):
+        self.raw.rollback()
+
+    def close(self):
+        self.raw.close()
+
+
 def connect(path=None):
+    database_url = os.getenv("SPORTS_MARKET_DATABASE_URL") or os.getenv("DATABASE_URL")
+    if database_url and path is None:
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as error:
+            raise RuntimeError(
+                "PostgreSQL is configured but psycopg is missing; install requirements.txt."
+            ) from error
+        raw = psycopg.connect(database_url, row_factory=dict_row, connect_timeout=10)
+        connection = PostgresConnection(raw)
+        initialize(connection)
+        return connection
+
     connection = sqlite3.connect(path or DEFAULT_DB_PATH)
     connection.row_factory = sqlite3.Row
     initialize(connection)
@@ -17,6 +68,49 @@ def connect(path=None):
 
 
 def initialize(connection):
+    if getattr(connection, "dialect", "sqlite") == "postgres":
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS sport_event_observations (
+                id BIGSERIAL PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                competition_id TEXT NOT NULL,
+                sport TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                CONSTRAINT uq_sport_event_observation
+                    UNIQUE(event_id, provider, observed_at)
+            )
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_events_competition_time
+            ON sport_event_observations(competition_id, observed_at)
+        """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS sport_market_quotes (
+                id BIGSERIAL PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                competition_id TEXT NOT NULL,
+                sport TEXT NOT NULL,
+                market TEXT NOT NULL,
+                selection TEXT NOT NULL,
+                odds DOUBLE PRECISION NOT NULL,
+                provider TEXT NOT NULL,
+                bookmaker TEXT NOT NULL DEFAULT '',
+                point TEXT NOT NULL DEFAULT '',
+                captured_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                CONSTRAINT uq_sport_market_quote
+                    UNIQUE(event_id, market, selection, provider, bookmaker, point, captured_at)
+            )
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_quotes_event_market_time
+            ON sport_market_quotes(event_id, market, captured_at)
+        """)
+        connection.commit()
+        return
+
     connection.execute("""
         CREATE TABLE IF NOT EXISTS sport_event_observations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
