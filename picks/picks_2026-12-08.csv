@@ -1,1 +1,1 @@
-match_date,league,home,away,pick,home_prob,draw_prob,away_prob,confidence,market_pick,odds_home,odds_draw,odds_away,blend_pick,blend_prob,picked_at
+match_date,league,home,away,pick,home_prob,draw_prob,away_prob,confidence,market_pick,odds_home,odds_draw,odds_away,blend_pick,blend_prob,win_approved,win_reason,challenger_pick,challenger_prob,challenger_agrees,risk_level,risk_flags,ev,value_gap,model_version,picked_at
