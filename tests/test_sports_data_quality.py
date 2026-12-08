@@ -38,7 +38,7 @@ def test_rejects_missing_events_duplicate_ids_and_orphan_quotes():
     assert assess_snapshot_quality(empty)["status"] == "REJECT"
     duplicate = _snapshot()
     duplicate["events"].append({"event_id": "event-1"})
-    assert "DUPLICATE_EVENT_IDS" in assess_snapshot_quality(duplicate)["flags"]
+    assert "DUPLICATE_EVENT_IDS" in assess_snapshot_quality(\n        duplicate, now=__import__("datetime").datetime.fromisoformat("2026-12-08T19:00:00+00:00")\n    )["flags"]
     orphan = _snapshot()
     orphan["quotes"][0]["event_id"] = "unknown"
     assert assess_snapshot_quality(orphan)["status"] == "REJECT"
