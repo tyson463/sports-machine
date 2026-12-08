@@ -24,14 +24,14 @@ class PostgresConnection:
 
     def execute(self, sql, params=()):
         statement = sql.strip()
-        ignore_insert = bool(re.match(r"INSERT\\s+OR\\s+IGNORE\\s+INTO", statement, re.I))
+        ignore_insert = bool(re.match(r"INSERT\s+OR\s+IGNORE\s+INTO", statement, re.I))
         statement = re.sub(
-            r"^INSERT\\s+OR\\s+IGNORE\\s+INTO",
+            r"^INSERT\s+OR\s+IGNORE\s+INTO",
             "INSERT INTO",
             statement,
             flags=re.I,
         )
-        statement = statement.replace("?", "%s")
+        statement = statement.replaceAll("?", "%s")
         if ignore_insert:
             statement = statement.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
         return self.raw.execute(statement, params)
