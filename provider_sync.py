@@ -1,0 +1,133 @@
+"""Controlled multi-competition sync for The Odds API.
+
+Configure THE_ODDS_API_KEY and THE_ODDS_API_MAPPINGS as environment secrets.
+The mapping secret is a JSON list. This command never prints credentials.
+"""
+import json
+import os
+
+from sports_data_contracts import validate_competition_mapping
+from sports_data_quality import assess_snapshot_quality
+from sports_market_store import record_event, record_market_quote
+from the_odds_api import TheOddsApi
+
+
+def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
+    """Validate explicit mappings, fetch one snapshot per mapping, and persist it."""
+    if not isinstance(mappings, list):
+        raise ValueError("provider mappings must be a list")
+    discovered = {
+        item["provider_sport_key"]: item
+        for item in (discovered_sports if discovered_sports is not None
+                     else adapter.list_sports())
+    }
+    results = []
+    seen_competitions = set()
+    for item in mappings:
+        if not isinstance(item, dict):
+            raise ValueError("each provider mapping must be an object")
+        required = {
+            "competition_id", "sport", "provider_sport_key",
+            "markets", "provider_markets",
+        }
+        missing = sorted(required - set(item))
+        if missing:
+            raise ValueError(f"mapping missing fields: {', '.join(missing)}")
+        competition_id = str(item["competition_id"]).strip().lower()
+        if competition_id in seen_competitions:
+            raise ValueError("duplicate competition mapping")
+        seen_competitions.add(competition_id)
+
+        sport_key = str(item["provider_sport_key"]).strip()
+        provider_sport = discovered.get(sport_key)
+        if not provider_sport or not provider_sport.get("active"):
+            raise ValueError(f"provider sport key is not active or discoverable: {sport_key}")
+
+        mapping = validate_competition_mapping({
+            "competition_id": competition_id,
+            "provider": adapter.provider_id,
+            "external_competition_id": sport_key,
+            "sport": item["sport"],
+            "markets": item["markets"],
+        })
+        provider_markets = item["provider_markets"]
+        if (not isinstance(provider_markets, list) or not provider_markets
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in provider_markets)):
+            raise ValueError("provider_markets must be a non-empty list of strings")
+
+        snapshot = adapter.fetch_odds(
+            sport_key=sport_key,
+            competition_id=mapping["competition_id"],
+            sport=mapping["sport"],
+            markets=provider_markets,
+        )
+        allowed_markets = set(mapping["markets"])
+        snapshot["quotes"] = [
+            quote for quote in snapshot["quotes"]
+            if quote["market"] in allowed_markets
+        ]
+        snapshot["quote_count"] = len(snapshot["quotes"])
+        quality = assess_snapshot_quality(snapshot)
+        if quality["status"] == "REJECT":
+            results.append({
+                "competition_id": competition_id,
+                "status": "rejected",
+                "quality": quality,
+                "events_inserted": 0,
+                "quotes_inserted": 0,
+            })
+            continue
+
+        event_results = [
+            record_event(connection, event) for event in snapshot["events"]
+        ]
+        quote_results = [
+            record_market_quote(connection, quote) for quote in snapshot["quotes"]
+        ]
+        results.append({
+            "competition_id": competition_id,
+            "provider_sport_key": sport_key,
+            "status": "ingested" if quality["status"] == "ACCEPT" else "ingested_with_review",
+            "quality": quality,
+            "events_received": len(snapshot["events"]),
+            "quotes_received": len(snapshot["quotes"]),
+            "events_inserted": sum(row["inserted"] for row in event_results),
+            "quotes_inserted": sum(row["inserted"] for row in quote_results),
+        })
+    return results
+
+
+def main():
+    from sports_market_store import connect
+
+    adapter = TheOddsApi()
+    mappings_raw = os.getenv("THE_ODDS_API_MAPPINGS", "").strip()
+    mappings = json.loads(mappings_raw) if mappings_raw else []
+    discovered = adapter.list_sports()
+    if not mappings:
+        print(json.dumps({
+            "provider": adapter.provider_id,
+            "status": "discovery_only",
+            "discovered_sports": discovered,
+            "message": "No explicit competition mappings configured; no odds were requested.",
+        }, sort_keys=True))
+        return 0
+
+    connection = connect()
+    try:
+        results = sync_mappings(
+            adapter, connection, mappings, discovered_sports=discovered
+        )
+        print(json.dumps({
+            "provider": adapter.provider_id,
+            "status": "completed",
+            "competition_results": results,
+        }, sort_keys=True))
+        return 2 if any(row["status"] == "rejected" for row in results) else 0
+    finally:
+        connection.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
