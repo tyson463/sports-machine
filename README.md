@@ -1,9 +1,67 @@
-# OpportunityOS
+# Sports Machine
 
-An AI-powered opportunity discovery and intelligence platform.
+A football-first intelligence platform for investigating fixtures, evaluating match risk, producing predictions, and learning from verified outcomes.
 
-## Mission
-Help people discover, evaluate and act on valuable opportunities.
+## Current status
 
-## Status
-Development in progress.
+Development in progress. The repository contains a working Python prediction pipeline and automated tests. It is not yet a complete or production-validated football intelligence platform.
+
+## Current pipeline
+
+1. Load historical results and upcoming fixtures.
+2. Build Elo ratings and match reports from form, venue performance, opponent strength, fixture congestion, and optional squad information.
+3. Produce home/draw/away probabilities.
+4. Apply WIN MODE, bookmaker comparison, draw-risk checks, hidden-risk checks, an independent challenger, and value checks.
+5. Save dated picks and score them against later results.
+6. Build candidate slips only when the day-level risk gate permits it.
+
+## Core architecture: implementation status
+
+| Core layer | Current repository status |
+|---|---|
+| Football Intelligence | Partially implemented: match analysis and daily fixture pipeline |
+| Bad Day Detector | Initial implementation: GOOD / MIXED / BAD / UNKNOWN |
+| Information Reliability Score | Not yet implemented as a dedicated score |
+| Trap Detector | Partial: challenger and hidden-risk signals; no unified trap score |
+| Hidden Risk Detector | Partial: form and fixture-congestion flags |
+| Independent Challenger | Initial implementation: separate goal-based model |
+| WIN MODE | Implemented in the prediction pipeline |
+| Probability Engine | Implemented; calibration and validation remain ongoing |
+| Bookmaker Challenger | Partial: odds blend, market comparison, and value checks |
+| Correlation Detector | Not yet implemented as a dedicated layer |
+| Slip Builder | Initial implementation; does not yet meet the full 10 + 10 output specification |
+| Results Tracker | Partial: dated pick CSVs and result scoring |
+| Failure Intelligence | Partial: failure report utilities |
+| Prediction Autopsy | Not yet implemented as a dedicated layer |
+| Self-Improvement Engine | Partial: tuning and validation scripts; no controlled promotion process |
+| Shadow Model | Not yet implemented |
+| Model Version Control | Initial implementation: version constant and history |
+| Evidence Vault | Not yet implemented |
+| Live Intelligence Monitor | Not yet implemented |
+
+## Bad Day Detector
+
+The current detector uses signals already available to the pipeline: hidden-risk levels, draw-risk levels, challenger disagreements, missing odds, skipped fixtures, and data warnings. It deliberately does not claim to detect derbies, European travel fatigue, late lineups, or other unavailable evidence. Those signals require reliable data integrations before they can be assessed.
+
+A BAD or UNKNOWN day blocks slip generation. MIXED days remain eligible only for cautious review; this is not a guarantee of safety or success.
+
+## Run locally
+
+```bash
+pip install -r requirements.txt
+python -m pytest -v
+uvicorn main:app --reload
+```
+
+## API
+
+- `GET /` — service status
+- `GET /health` — health check
+- `POST /football/analyze` — match analysis
+- `POST /football/intelligence/analyze` — integrated football intelligence
+- `POST /football/fixtures/validate` — validate and save a fixture
+- `GET /football/fixtures` — list saved fixtures
+
+## Validation
+
+GitHub Actions runs the automated pytest suite on pushes and pull requests. Historical backtest results are not a promise of future performance; all model changes must be evaluated on time-ordered, unseen data before being trusted.
