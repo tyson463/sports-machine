@@ -1,14 +1,24 @@
 name: Sports Machine Provider Sync
 
 on:
+  # Run hourly so the feed stays refreshed without relying on manual clicks.
+  # GitHub Actions schedule uses UTC; 17 minutes past each hour avoids the
+  # busiest top-of-hour scheduling window.
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: sports-machine-provider-sync
+  cancel-in-progress: false
+
 jobs:
   provider-sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -27,24 +37,54 @@ jobs:
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
         run: |
-          test -n "$THE_ODDS_API_KEY" || { echo "THE_ODDS_API_KEY secret is missing"; exit 1; }
+          test -n "$THE_ODDS_API_KEY" || { echo "::error::THE_ODDS_API_KEY secret is missing. Provider sync cannot collect data."; exit 1; }
 
-      - name: Discover provider sports and sync approved mappings
+      - name: Discover all provider sports and sync explicitly mapped competitions
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_MAPPINGS: ${{ vars.THE_ODDS_API_MAPPINGS }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
 
-      - name: Upload provider discovery report
+      - name: Add sync summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f provider_discovery.json ]; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("provider_discovery.json").read_text())
+          lines = [
+              "## Sports Machine provider sync",
+              f"- Status: **{data.get('status', 'unknown')}**",
+              f"- Provider sports discovered: **{data.get('sports_discovered', len(data.get('discovered_sports', [])))}**",
+              f"- Competition mappings configured: **{data.get('mappings_configured', 0)}**",
+              f"- Events inserted: **{data.get('events_inserted', 0)}**",
+              f"- Odds quotes inserted: **{data.get('quotes_inserted', 0)}**",
+              f"- Competitions rejected: **{data.get('competitions_rejected', 0)}**",
+              "",
+              "Discovery is not the same as league ingestion. Only explicitly mapped competitions are synced."
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\\n".join(lines) + "\\n")
+          PY
+          else
+            echo "## Sports Machine provider sync" >> "$GITHUB_STEP_SUMMARY"
+            echo "No discovery report was produced; inspect the failed step logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload provider discovery and sync report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sports-provider-discovery
+          name: sports-provider-sync-report
           path: provider_discovery.json
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload ingestion database when mappings are configured
+      - name: Upload ingested market database
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sports-market-data
