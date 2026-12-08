@@ -350,3 +350,10 @@ the append-only proposal store. It stores a proposal only when at least one
 qualifying slip exists; absent validated model outputs or impossible
 objectives produce no stored proposal. The pipeline is internal-only and
 requires server-side model estimates.
+
+
+Each stored proposal also includes the evaluated candidate snapshots: event
+identity, market/selection, line point, provider/bookmaker, odds, quote capture
+time, model version, model probability, freshness, eligibility, and exclusion
+reasons. This preserves the inputs needed to review and reproduce why a leg
+was or was not considered.
