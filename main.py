@@ -273,14 +273,20 @@ def validate_sports_event(event: dict):
 def generate_market_candidates(request: dict):
     """Build explainable candidates; unvalidated market models remain excluded."""
     try:
+        event = request.get("event")
+        candidates = build_market_candidates(
+            event,
+            request.get("quotes"),
+            max_age_seconds=request.get("max_age_seconds", 300),
+        )
         return {
             "status": "analyzed",
-            "event_id": request.get("event", {}).get("event_id"),
-            "candidates": build_market_candidates(
-                request.get("event"),
-                request.get("quotes"),
-                max_age_seconds=request.get("max_age_seconds", 300),
+            "event_id": event["event_id"],
+            "candidate_count": len(candidates),
+            "eligible_count": sum(
+                item["eligibility_status"] == "eligible" for item in candidates
             ),
+            "candidates": candidates,
         }
     except (KeyError, TypeError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error))
