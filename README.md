@@ -274,3 +274,11 @@ inspection endpoints:
 
 These endpoints expose stored provider observations; they do not imply that
 the provider is currently reachable or that a prediction model is validated.
+
+
+Odds quote records retain bookmaker identity and the market line point (for
+example, a spread or total). This is essential for comparing prices from
+different bookmakers and distinguishing lines such as -3.5 from -4.5.
+Existing SQLite quote tables are migrated to the expanded schema on
+initialization; old rows are retained with blank bookmaker/point metadata
+because those details were not present in the legacy records.
