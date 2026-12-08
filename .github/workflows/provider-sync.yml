@@ -201,6 +201,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Push provider events to deployed Sports Machine API
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+        run: python push_provider_data.py
+
       - name: Upload ingested market database
         if: always()
         uses: actions/upload-artifact@v4
