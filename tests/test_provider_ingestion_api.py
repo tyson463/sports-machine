@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 import main
 from main import app
-from sports_market_store import connect, list_event_observations
+from sports_market_store import connect, list_event_observations, list_market_quotes
 
 client = TestClient(app)
 
@@ -107,5 +107,86 @@ def test_ingestion_requires_bounded_nonempty_event_batch(monkeypatch):
     assert client.post(
         "/sports/data/ingest/events",
         json={"events": [_event()] * 251},
+        headers=headers,
+    ).status_code == 413
+
+
+
+def _quote(event_id="ingest-quote-1", captured_at="2026-12-08T18:00:00Z"):
+    return {
+        "event_id": event_id,
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+        "market": "1x2",
+        "selection": "Arsenal",
+        "odds": 1.85,
+        "provider": "the_odds_api",
+        "bookmaker": "test-book",
+        "captured_at": captured_at,
+    }
+
+
+def test_authenticated_quote_ingestion_inserts_and_replays_idempotently(tmp_path, monkeypatch):
+    path = tmp_path / "quote-ingest.sqlite3"
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "server-secret")
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    headers = {"Authorization": "Bearer server-secret"}
+
+    first = client.post(
+        "/sports/data/ingest/quotes",
+        json={"quotes": [_quote(), _quote("ingest-quote-2")]},
+        headers=headers,
+    )
+    replay = client.post(
+        "/sports/data/ingest/quotes",
+        json={"quotes": [_quote(), _quote("ingest-quote-2")]},
+        headers=headers,
+    )
+    assert first.status_code == 200
+    assert first.json()["inserted"] == 2
+    assert replay.status_code == 200
+    assert replay.json()["replayed"] == 2
+
+    connection = connect(path)
+    try:
+        assert len(list_market_quotes(connection, "ingest-quote-1")) == 1
+    finally:
+        connection.close()
+
+
+def test_quote_ingestion_rejects_missing_auth_and_rolls_back_invalid_batch(tmp_path, monkeypatch):
+    path = tmp_path / "quote-rollback.sqlite3"
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "server-secret")
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    assert client.post(
+        "/sports/data/ingest/quotes", json={"quotes": [_quote()]}
+    ).status_code == 401
+
+    invalid = _quote("bad-quote")
+    invalid["odds"] = 1
+    response = client.post(
+        "/sports/data/ingest/quotes",
+        json={"quotes": [_quote(), invalid]},
+        headers={"Authorization": "Bearer server-secret"},
+    )
+    assert response.status_code == 422
+    connection = connect(path)
+    try:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM sport_market_quotes"
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_quote_ingestion_requires_bounded_nonempty_batch(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "server-secret")
+    headers = {"Authorization": "Bearer server-secret"}
+    assert client.post(
+        "/sports/data/ingest/quotes", json={"quotes": []}, headers=headers
+    ).status_code == 422
+    assert client.post(
+        "/sports/data/ingest/quotes",
+        json={"quotes": [_quote()] * 251},
         headers=headers,
     ).status_code == 413
