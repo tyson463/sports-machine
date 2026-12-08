@@ -175,3 +175,19 @@ data and the payload passed structural validation. Competition coverage,
 market availability, source rights, freshness and model readiness must still
 be audited separately. No API key, paid plan or live ingestion is configured
 by this commit.
+
+
+A one-shot runner is available as `ingest_odds.py`. It requires an explicit
+provider sport key and internal competition ID, then appends normalized event
+and quote observations to the configured SQLite store. Re-running the same
+snapshot is idempotent. Example (with the key already exported as an
+environment secret):
+
+```bash
+python ingest_odds.py --sport-key basketball_nba --competition-id nba --sport basketball --markets h2h,spreads
+```
+
+This is a manual ingestion command, not a scheduler or always-on monitor.
+Before using it operationally, verify that the provider sport key maps to the
+selected competition and that the account's plan includes the requested
+markets and region.
