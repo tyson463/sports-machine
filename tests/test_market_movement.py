@@ -5,6 +5,8 @@ from market_movement import summarize_market_movement
 
 def _quote(odds, captured_at, bookmaker="book-a", point="-3.5"):
     return {
+        "event_id": "event-1",
+        "provider": "the_odds_api",
         "market": "spread",
         "selection": "Team A",
         "odds": odds,
@@ -50,3 +52,15 @@ def test_rejects_invalid_odds_and_naive_timestamps():
         summarize_market_movement([_quote(1, "2026-12-08T15:00:00Z")])
     with pytest.raises(ValueError, match="timezone"):
         summarize_market_movement([_quote(1.9, "2026-12-08T15:00:00")])
+
+
+def test_never_combines_quotes_from_different_providers_or_events():
+    quotes = [
+        _quote(1.95, "2026-12-08T15:00:00Z"),
+        _quote(1.85, "2026-12-08T16:00:00Z"),
+        dict(_quote(1.75, "2026-12-08T17:00:00Z"), provider="other-feed"),
+        dict(_quote(1.70, "2026-12-08T18:00:00Z"), event_id="event-2"),
+    ]
+    result = summarize_market_movement(quotes)
+    assert len(result) == 3
+    assert sum(item["observation_count"] for item in result) == 4
