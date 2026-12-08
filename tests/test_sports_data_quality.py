@@ -55,3 +55,20 @@ def test_rejects_future_quotes_and_invalid_clock():
     assert future["status"] == "REJECT"
     with pytest.raises(ValueError, match="timezone-aware"):
         assess_snapshot_quality(_snapshot(), now=datetime(2026, 12, 8))
+
+
+def test_rejects_quote_with_competition_or_sport_mismatched_to_event():
+    snapshot = _snapshot()
+    snapshot["events"][0].update({
+        "competition_id": "nba",
+        "sport": "basketball",
+    })
+    snapshot["quotes"][0].update({
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+    })
+    result = assess_snapshot_quality(
+        snapshot, now=datetime.fromisoformat("2026-12-08T19:00:00+00:00")
+    )
+    assert result["status"] == "REJECT"
+    assert result["flags"] == ["QUOTE_EVENT_MISMATCH"]
