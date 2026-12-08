@@ -8,6 +8,11 @@ validated joint-probability model is integrated.
 from itertools import combinations
 import math
 
+MAX_CANDIDATES = 500
+MAX_COMBINATION_EVALUATIONS = 100000
+MAX_SLIP_COUNT = 100
+MAX_LEGS = 20
+
 
 def _validate_objective(objective):
     if not isinstance(objective, dict):
@@ -27,6 +32,12 @@ def _validate_objective(objective):
     ):
         if not isinstance(value, int) or isinstance(value, bool) or value < 1:
             raise ValueError(name + " must be a positive integer")
+    if slip_count > MAX_SLIP_COUNT:
+        raise ValueError("slip_count exceeds the safety limit")
+    if max_legs > MAX_LEGS:
+        raise ValueError("max_legs exceeds the safety limit")
+    if max_uses > MAX_SLIP_COUNT:
+        raise ValueError("max_candidate_uses exceeds the safety limit")
     if min_legs > max_legs:
         raise ValueError("min_legs cannot exceed max_legs")
     if max_per_event != 1:
@@ -78,6 +89,8 @@ def _prepare(candidates):
             continue
         seen.add(candidate_id)
         eligible.append({**item, "odds": float(odds), "model_probability": float(probability)})
+    if len(eligible) > MAX_CANDIDATES:
+        raise ValueError("candidate pool exceeds the safety limit")
     return sorted(
         eligible,
         key=lambda item: (
@@ -119,21 +132,25 @@ def _within_odds(slip, objective):
 
 def _combine(pool, objective):
     ranked = []
+    evaluated = 0
+    search_truncated = False
     upper = min(objective["max_legs"], len(pool))
     for size in range(objective["min_legs"], upper + 1):
         for legs in combinations(pool, size):
+            if evaluated >= MAX_COMBINATION_EVALUATIONS:
+                search_truncated = True
+                break
+            evaluated += 1
             events = [item["event_id"] for item in legs]
             if len(events) != len(set(events)):
                 continue
             slip = _make_slip(legs, 0, "combine")
             if _within_odds(slip, objective):
                 ranked.append((slip["estimated_expected_value"], slip["estimated_probability"], slip))
-            if len(ranked) >= 10000:
-                break
-        if len(ranked) >= 10000:
+        if search_truncated:
             break
     ranked.sort(key=lambda item: (-item[0], -item[1], item[2]["candidate_ids"]))
-    return [item[2] for item in ranked[:objective["slip_count"]]]
+    return [item[2] for item in ranked[:objective["slip_count"]]], search_truncated
 
 
 def _distribute(pool, objective):
@@ -170,8 +187,13 @@ def generate_slip_proposals(candidates, objective):
     pool = _prepare(candidates)
     modes = ("combine", "distribute") if config["mode"] == "both" else (config["mode"],)
     proposals = {}
+    search_truncated = False
     for mode in modes:
-        slips = _combine(pool, config) if mode == "combine" else _distribute(pool, config)
+        if mode == "combine":
+            slips, truncated = _combine(pool, config)
+            search_truncated = search_truncated or truncated
+        else:
+            slips = _distribute(pool, config)
         for index, slip in enumerate(slips, 1):
             slip["slip_number"] = index
         proposals[mode] = {
@@ -186,5 +208,12 @@ def generate_slip_proposals(candidates, objective):
         "proposals": proposals,
         "approval_required": True,
         "automated_bet_placement": False,
+        "search_truncated": search_truncated,
+        "safety_limits": {
+            "max_candidates": MAX_CANDIDATES,
+            "max_combination_evaluations": MAX_COMBINATION_EVALUATIONS,
+            "max_slip_count": MAX_SLIP_COUNT,
+            "max_legs": MAX_LEGS,
+        },
         "warning": "Cross-event probability products assume independence; this is an estimate, not a guarantee. Same-event combinations are disabled.",
     }
