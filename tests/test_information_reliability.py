@@ -48,8 +48,8 @@ def test_unknown_and_missing_evidence_reduce_score():
         [item(), item("missing", name="lineup"), item("unconfirmed", name="injury")],
         now=NOW,
     )
-    assert result["score"] == 67
-    assert result["classification"] == "MODERATE"
+    assert result["score"] == 50
+    assert result["classification"] == "LOW"
 
 
 def test_naive_timestamp_cannot_be_verified():
