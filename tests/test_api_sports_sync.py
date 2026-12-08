@@ -29,3 +29,35 @@ def test_api_sports_fixture_sync_persists_observations(tmp_path):
         assert len(list_event_observations(connection, "apisports-1")) == 1
     finally:
         connection.close()
+
+
+def test_api_sports_fixture_sync_continues_after_one_league_fails(tmp_path):
+    from api_sports_football import ApiSportsRequestError
+
+    class PartiallyFailingAdapter:
+        def fetch_fixtures(self, *, competition_id, league_id, season):
+            if competition_id == "eng_premier_league":
+                raise ApiSportsRequestError("API-Sports returned fixture errors: quota")
+            return {"events": [{
+                "event_id": "apisports-la-liga-1",
+                "competition_id": competition_id,
+                "sport": "football",
+                "start_time": "2026-12-10T19:00:00+00:00",
+                "home_or_player_a": "Barcelona",
+                "away_or_player_b": "Real Madrid",
+                "status": "scheduled",
+                "provider": "api_sports_football",
+                "source_observed_at": "2026-12-08T19:00:00+00:00",
+            }]}
+
+    connection = connect(tmp_path / "api-sports-partial.sqlite3")
+    try:
+        result = sync_mappings(PartiallyFailingAdapter(), connection, [
+            {"competition_id": "eng_premier_league", "league_id": 39, "season": 2026},
+            {"competition_id": "esp_la_liga", "league_id": 140, "season": 2026},
+        ])
+        assert [row["status"] for row in result] == ["provider_error", "events_ingested"]
+        assert result[1]["events_inserted"] == 1
+        assert len(list_event_observations(connection, "apisports-la-liga-1")) == 1
+    finally:
+        connection.close()
