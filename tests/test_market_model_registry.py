@@ -46,3 +46,20 @@ def test_registry_rejects_missing_or_naive_validation_evidence(monkeypatch):
     assert get_validated_market_model(
         "nba-moneyline-v1", "basketball", "nba", "moneyline"
     ) is None
+
+
+def test_registry_rejects_record_with_mismatched_version_key(monkeypatch):
+    record = {
+        "model_version": "different-version",
+        "sport": "basketball",
+        "competition_id": "nba",
+        "market": "moneyline",
+        "status": "validated",
+        "validation_report_id": "report-123",
+        "sample_size": 250,
+        "validated_at": "2026-12-08T12:00:00Z",
+    }
+    monkeypatch.setitem(VALIDATED_MARKET_MODELS, "nba-moneyline-v1", record)
+    assert get_validated_market_model(
+        "nba-moneyline-v1", "basketball", "nba", "moneyline"
+    ) is None
