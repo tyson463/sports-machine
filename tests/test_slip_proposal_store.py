@@ -159,3 +159,66 @@ def test_unknown_proposal_returns_none_and_unknown_hash_is_false(tmp_path):
         }
     finally:
         connection.close()
+
+
+def test_decision_history_is_append_only(tmp_path):
+    connection = connect(tmp_path / "slips.sqlite3")
+    try:
+        _create(connection)
+        record_decision(
+            connection, "proposal-1", 1, "rejected",
+            acted_at="2026-12-08T18:01:00Z", reason="Insufficient evidence",
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "UPDATE slip_proposal_decisions SET action = 'approved' WHERE proposal_id = 'proposal-1'"
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "DELETE FROM slip_proposal_decisions WHERE proposal_id = 'proposal-1'"
+            )
+    finally:
+        connection.close()
+
+
+def test_revision_must_use_latest_version_and_nonempty_reason(tmp_path):
+    connection = connect(tmp_path / "slips.sqlite3")
+    try:
+        _create(connection)
+        revise_proposal(
+            connection, "proposal-1", 1, _payload("candidate-2"), _objective(),
+            optimizer_version="optimizer-v2",
+            revised_at="2026-12-08T18:02:00Z",
+            reason="First revision",
+        )
+        with pytest.raises(ValueError, match="latest proposal version"):
+            revise_proposal(
+                connection, "proposal-1", 1, _payload("candidate-3"), _objective(),
+                optimizer_version="optimizer-v3",
+                revised_at="2026-12-08T18:03:00Z",
+                reason="Stale revision",
+            )
+        with pytest.raises(ValueError, match="revision reason"):
+            revise_proposal(
+                connection, "proposal-1", 2, _payload("candidate-3"), _objective(),
+                optimizer_version="optimizer-v3",
+                revised_at="2026-12-08T18:03:00Z",
+                reason="",
+            )
+    finally:
+        connection.close()
+
+
+def test_store_rejects_empty_optimizer_output(tmp_path):
+    connection = connect(tmp_path / "slips.sqlite3")
+    try:
+        empty = _payload()
+        empty["proposals"]["combine"]["slips"] = []
+        with pytest.raises(ValueError, match="no qualifying slips"):
+            create_proposal(
+                connection, empty, _objective(),
+                optimizer_version="optimizer-v1",
+                created_at="2026-12-08T18:00:00Z",
+            )
+    finally:
+        connection.close()
