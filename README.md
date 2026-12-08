@@ -233,9 +233,9 @@ The GitHub Actions workflow `.github/workflows/provider-sync.yml` is
 **manual-dispatch only** so provider quota is not consumed on an automatic
 schedule. It requires one GitHub Actions secret, `THE_ODDS_API_KEY`. An
 optional repository variable, `THE_ODDS_API_MAPPINGS`, can hold a JSON array
-of reviewed mappings. If that variable is absent, the workflow performs
-discovery only and uploads a sanitized provider catalogue report; it does not
-request odds. The mappings variable is configuration, not a credential.
+of reviewed mappings. If that variable is absent, the scheduled workflow performs discovery only
+and uploads a provider catalogue report; it does not request odds. A successful
+discovery-only run is not evidence that fixtures or odds were ingested. The mappings variable is configuration, not a credential.
 
 Each mapping contains `competition_id`, `sport`, `provider_sport_key`,
 `markets` (internal market IDs), and `provider_markets` (provider market
@@ -256,8 +256,9 @@ keys). Example for a reviewed NBA mapping:
 The example is a configuration shape, not a claim that every market is
 available on every account or in every region. Provider discovery and
 competition-level verification must happen before adding production mappings.
-The workflow stores the SQLite database as a downloadable run artifact; it is
-not yet a continuously mounted production database.
+The workflow stores the SQLite database and per-run discovery/ingestion report
+as downloadable run artifacts; this is scheduled batch collection, not a
+continuously mounted production database or a real-time live-score feed.
 
 
 ### Multi-sport data read API
