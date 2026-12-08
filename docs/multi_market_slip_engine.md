@@ -132,6 +132,7 @@ The objective is configurable (for example, maximize estimated expected value su
 
 - `POST /slips/markets/candidates` — implemented initial candidate eligibility analysis using verified event and quote contracts. Model-backed eligibility requires explicit validated probability metadata.
 - `POST /slips/markets/dependencies` — implemented structural same-event exposure and obvious conflict checks. It does not estimate correlation or joint probabilities.
+- `POST /slips/generate` — implemented conservative combine/distribute proposal generation. Same-event combinations are disabled; cross-event probability products are labelled as an independence assumption. All proposals require user approval.
 - `POST /football/markets/analyze` — future provider-backed market discovery and analysis workflow.
 - `POST /slips/generate` — future SlipObjective-driven combination/distribution optimizer.
 - `GET /slips/proposals/{proposal_id}` — retrieve proposal and evidence summary.
@@ -150,7 +151,7 @@ Use typed request/response schemas, validation errors, bounded candidate counts,
 - `slip_schemas.py`: request/response/domain validation.
 - tests: market selection, quote identity/migration, dependency logic, optimizer, hybrid actions, and API behavior.
 
-`market_selection_service.py` and `market_dependency.py` are now implemented as initial foundations. They do not yet provide a validated joint-probability model or a slip optimizer. The remaining module boundaries are proposed, not claims that those services already exist.
+`market_selection_service.py`, `market_dependency.py`, and `multi_market_optimizer.py` are implemented as initial foundations. The optimizer produces unapproved proposals and currently restricts each slip to one selection per event; it does not provide a validated same-event joint-probability model. The remaining module boundaries are proposed, not claims that those services already exist.
 
 ## 10. Delivery sequence and acceptance gates
 
@@ -171,6 +172,7 @@ Use typed request/response schemas, validation errors, bounded candidate counts,
 
 ### Phase 2 — dependency-aware combination
 - [x] Initial same-event grouping and structural conflict checks.
+- [x] Conservative optimizer blocks multiple selections from the same event in a slip.
 - [ ] Add validated same-event joint probability estimation and calibration.
 - Initially reject same-event multi-market combinations when no validated joint estimate exists.
 - Add calibrated joint-probability tests before enabling any same-match combinations.
