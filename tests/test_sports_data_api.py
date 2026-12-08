@@ -82,3 +82,38 @@ def test_provider_coverage_distinguishes_observed_odds_from_unconnected_leagues(
     assert coverage["nba"]["bookmakers_observed"] == 0
     assert coverage["eng_premier_league"]["provider_data_status"] == "NOT_CONNECTED"
     assert coverage["nba"]["model_validation"] == "not_tested"
+
+
+def test_market_movement_api_compares_same_bookmaker_and_line(tmp_path, monkeypatch):
+    path = tmp_path / "movement.sqlite3"
+    connection = connect(path)
+    for odds, captured_at in [
+        (1.95, "2026-12-08T15:00:00Z"),
+        (1.85, "2026-12-08T16:00:00Z"),
+    ]:
+        record_market_quote(connection, {
+            "event_id": "movement-event",
+            "competition_id": "nba",
+            "sport": "basketball",
+            "market": "spread",
+            "selection": "Boston",
+            "odds": odds,
+            "provider": "test-feed",
+            "bookmaker": "book-a",
+            "point": -3.5,
+            "captured_at": captured_at,
+        })
+    connection.close()
+    monkeypatch.setattr(
+        main, "connect_sports_market_db", lambda: connect(path)
+    )
+
+    response = client.get(
+        "/sports/data/events/movement-event/movement?market=spread&bookmaker=book-a&point=-3.5"
+    )
+    assert response.status_code == 200
+    movement = response.json()[0]
+    assert movement["direction"] == "SHORTENING"
+    assert movement["observation_count"] == 2
+    assert movement["bookmaker"] == "book-a"
+    assert movement["point"] == "-3.5"
