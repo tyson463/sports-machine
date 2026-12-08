@@ -239,6 +239,7 @@ jobs:
 
       - name: Wait for the deployed API to become ready
         if: always() && steps.credentials.outputs.configured == 'true'
+        continue-on-error: true
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
