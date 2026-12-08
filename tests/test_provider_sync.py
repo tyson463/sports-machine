@@ -155,3 +155,36 @@ def test_sync_rolls_back_entire_snapshot_if_quote_persistence_fails(tmp_path):
         assert list_market_quotes(connection, "sync-event-1") == []
     finally:
         connection.close()
+
+
+def test_sync_rejects_reusing_provider_sport_key_for_two_competitions(tmp_path):
+    connection = connect(tmp_path / "duplicate-provider-key.sqlite3")
+    try:
+        mappings = _mapping() + [{
+            "competition_id": "wnba",
+            "sport": "basketball",
+            "provider_sport_key": "basketball_nba",
+            "markets": ["moneyline"],
+            "provider_markets": ["h2h"],
+        }]
+        with pytest.raises(ValueError, match="duplicate provider sport key"):
+            sync_mappings(
+                FakeAdapter(), connection, mappings,
+                discovered_sports=FakeAdapter().list_sports(),
+            )
+    finally:
+        connection.close()
+
+
+def test_sync_requires_boolean_active_flag_for_provider_sport(tmp_path):
+    connection = connect(tmp_path / "invalid-active-flag.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="not active or discoverable"):
+            sync_mappings(
+                FakeAdapter(), connection, _mapping(),
+                discovered_sports=[{
+                    "provider_sport_key": "basketball_nba", "active": "false"
+                }],
+            )
+    finally:
+        connection.close()
