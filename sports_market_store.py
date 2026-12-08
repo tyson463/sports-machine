@@ -1,0 +1,117 @@
+"""Append-only SQLite storage for normalized multi-sport data observations."""
+import json
+import os
+import sqlite3
+
+from sports_data_contracts import validate_event_payload, validate_market_quote
+
+DEFAULT_DB_PATH = os.getenv("SPORTS_MARKET_DB", "sports_market_data.sqlite3")
+
+
+def connect(path=None):
+    connection = sqlite3.connect(path or DEFAULT_DB_PATH)
+    connection.row_factory = sqlite3.Row
+    initialize(connection)
+    return connection
+
+
+def initialize(connection):
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS sport_event_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT NOT NULL,
+            competition_id TEXT NOT NULL,
+            sport TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            observed_at TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            UNIQUE(event_id, provider, observed_at)
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_events_competition_time
+        ON sport_event_observations(competition_id, observed_at)
+    """)
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS sport_market_quotes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT NOT NULL,
+            competition_id TEXT NOT NULL,
+            sport TEXT NOT NULL,
+            market TEXT NOT NULL,
+            selection TEXT NOT NULL,
+            odds REAL NOT NULL,
+            provider TEXT NOT NULL,
+            captured_at TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            UNIQUE(event_id, market, selection, provider, captured_at)
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_quotes_event_market_time
+        ON sport_market_quotes(event_id, market, captured_at)
+    """)
+    connection.commit()
+
+
+def record_event(connection, event):
+    """Append a validated event observation; exact replay is idempotent."""
+    normalized = validate_event_payload(event)
+    provider = normalized.get("provider")
+    observed_at = normalized.get("source_observed_at")
+    if not provider or not observed_at:
+        raise ValueError("event observations require provider and source_observed_at")
+    cursor = connection.execute("""
+        INSERT OR IGNORE INTO sport_event_observations
+        (event_id, competition_id, sport, provider, observed_at, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (
+        normalized["event_id"], normalized["competition_id"], normalized["sport"],
+        provider, observed_at, json.dumps(normalized, sort_keys=True, separators=(",", ":")),
+    ))
+    connection.commit()
+    return {"inserted": cursor.rowcount == 1, "observation_id": cursor.lastrowid}
+
+
+def record_market_quote(connection, quote):
+    """Append a validated market quote; exact replay is idempotent."""
+    normalized = validate_market_quote(quote)
+    cursor = connection.execute("""
+        INSERT OR IGNORE INTO sport_market_quotes
+        (event_id, competition_id, sport, market, selection, odds, provider, captured_at, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        normalized["event_id"], normalized["competition_id"], normalized["sport"],
+        normalized["market"], normalized["selection"], normalized["odds"],
+        normalized["provider"], normalized["captured_at"],
+        json.dumps(normalized, sort_keys=True, separators=(",", ":")),
+    ))
+    connection.commit()
+    return {"inserted": cursor.rowcount == 1, "quote_id": cursor.lastrowid}
+
+
+def list_event_observations(connection, event_id, limit=100):
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
+        raise ValueError("limit must be an integer between 1 and 1000")
+    rows = connection.execute("""
+        SELECT * FROM sport_event_observations
+        WHERE event_id = ? ORDER BY observed_at DESC, id DESC LIMIT ?
+    """, (str(event_id), limit)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_market_quotes(connection, event_id, market=None, limit=500):
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
+        raise ValueError("limit must be an integer between 1 and 5000")
+    if market is None:
+        rows = connection.execute("""
+            SELECT * FROM sport_market_quotes
+            WHERE event_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?
+        """, (str(event_id), limit)).fetchall()
+    else:
+        rows = connection.execute("""
+            SELECT * FROM sport_market_quotes
+            WHERE event_id = ? AND market = ?
+            ORDER BY captured_at DESC, id DESC LIMIT ?
+        """, (str(event_id), str(market).strip().lower(), limit)).fetchall()
+    return [dict(row) for row in rows]
