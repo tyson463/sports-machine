@@ -107,11 +107,26 @@ jobs:
           }, indent=2, sort_keys=True))
           PY
 
+      - name: Record API-Sports historical sync skipped on scheduled refresh
+        if: steps.api_sports_credentials.outputs.configured == 'true' && github.event_name == 'schedule'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("api_sports_sync.json").write_text(json.dumps({
+              "provider": "api_sports_football",
+              "status": "scheduled_skip_historical_only",
+              "mappings_configured": 0,
+              "events_inserted": 0,
+              "message": "API-Sports free-plan historical backfill runs on explicit integration changes or manual dispatch, not on every scheduled refresh."
+          }, indent=2, sort_keys=True))
+          PY
+
       - name: Sync explicitly mapped API-Sports football leagues
-        if: steps.api_sports_credentials.outputs.configured == 'true'
+        if: steps.api_sports_credentials.outputs.configured == 'true' && github.event_name != 'schedule'
         env:
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
-          API_SPORTS_FOOTBALL_MAPPINGS: ${{ vars.API_SPORTS_FOOTBALL_MAPPINGS || '[{"competition_id":"eng_premier_league","league_id":39,"season":2026},{"competition_id":"eng_championship","league_id":40,"season":2026},{"competition_id":"esp_la_liga","league_id":140,"season":2026},{"competition_id":"ita_serie_a","league_id":135,"season":2026},{"competition_id":"ger_bundesliga","league_id":78,"season":2026},{"competition_id":"fra_ligue_1","league_id":61,"season":2026},{"competition_id":"ned_eredivisie","league_id":88,"season":2026},{"competition_id":"por_primeira_liga","league_id":94,"season":2026},{"competition_id":"sco_premiership","league_id":179,"season":2026},{"competition_id":"uefa_champions_league","league_id":2,"season":2026},{"competition_id":"uefa_europa_league","league_id":3,"season":2026},{"competition_id":"ken_premier_league","league_id":276,"season":2026},{"competition_id":"bra_serie_a","league_id":71,"season":2026},{"competition_id":"usa_mls","league_id":253,"season":2026},{"competition_id":"sau_pro_league","league_id":307,"season":2026},{"competition_id":"jpn_j1","league_id":98,"season":2027}]' }}
+          API_SPORTS_FOOTBALL_MAPPINGS: ${{ vars.API_SPORTS_FOOTBALL_MAPPINGS || '[{"competition_id":"eng_premier_league","league_id":39,"season":2024,"window":"last","window_count":20},{"competition_id":"eng_championship","league_id":40,"season":2024,"window":"last","window_count":20},{"competition_id":"esp_la_liga","league_id":140,"season":2024,"window":"last","window_count":20},{"competition_id":"ita_serie_a","league_id":135,"season":2024,"window":"last","window_count":20},{"competition_id":"ger_bundesliga","league_id":78,"season":2024,"window":"last","window_count":20},{"competition_id":"fra_ligue_1","league_id":61,"season":2024,"window":"last","window_count":20},{"competition_id":"ned_eredivisie","league_id":88,"season":2024,"window":"last","window_count":20},{"competition_id":"por_primeira_liga","league_id":94,"season":2024,"window":"last","window_count":20},{"competition_id":"sco_premiership","league_id":179,"season":2024,"window":"last","window_count":20},{"competition_id":"uefa_champions_league","league_id":2,"season":2024,"window":"last","window_count":20},{"competition_id":"uefa_europa_league","league_id":3,"season":2024,"window":"last","window_count":20},{"competition_id":"ken_premier_league","league_id":276,"season":2024,"window":"last","window_count":20},{"competition_id":"bra_serie_a","league_id":71,"season":2024,"window":"last","window_count":20},{"competition_id":"usa_mls","league_id":253,"season":2024,"window":"last","window_count":20},{"competition_id":"sau_pro_league","league_id":307,"season":2024,"window":"last","window_count":20},{"competition_id":"jpn_j1","league_id":98,"season":2024,"window":"last","window_count":20}]' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python api_sports_sync.py
 
@@ -132,6 +147,7 @@ jobs:
               f"- Upcoming fixtures inserted: **{data.get('events_inserted', 0)}**",
               f"- Provider request errors: **{sum(row.get('status') == 'provider_error' for row in data.get('competition_results', []))}**",
               f"- Provider requests remaining: **{data.get('requests_remaining', 'not reported')}**",
+              f"- League request errors: **{sum(row.get('status') == 'provider_error' for row in data.get('competition_results', []))}**",
           ]
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write("\\n".join(lines) + "\\n")
