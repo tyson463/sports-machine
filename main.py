@@ -9,6 +9,7 @@ from fixture_service import save_fixture, get_fixtures
 from football_intelligence_service import analyze_football_fixture
 from sport_market_registry import get_sport, get_competition, list_competitions, coverage_report
 from sports_data_contracts import validate_competition_mapping, validate_event_payload, validate_market_quote
+from market_selection_service import build_market_candidates
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
 from sports_market_store import (
     connect as connect_sports_market_db,
@@ -265,6 +266,23 @@ def validate_sports_event(event: dict):
     try:
         return validate_event_payload(event)
     except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/slips/markets/candidates")
+def generate_market_candidates(request: dict):
+    """Build explainable candidates; unvalidated market models remain excluded."""
+    try:
+        return {
+            "status": "analyzed",
+            "event_id": request.get("event", {}).get("event_id"),
+            "candidates": build_market_candidates(
+                request.get("event"),
+                request.get("quotes"),
+                max_age_seconds=request.get("max_age_seconds", 300),
+            ),
+        }
+    except (KeyError, TypeError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error))
 
 
