@@ -31,7 +31,7 @@ class PostgresConnection:
             statement,
             flags=re.I,
         )
-        statement = statement.replaceAll("?", "%s")
+        statement = statement.replace("?", "%s")
         if ignore_insert:
             statement = statement.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
         return self.raw.execute(statement, params)
