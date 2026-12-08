@@ -188,3 +188,42 @@ def test_sync_requires_boolean_active_flag_for_provider_sport(tmp_path):
             )
     finally:
         connection.close()
+
+
+def test_event_sync_continues_after_one_provider_request_fails(tmp_path):
+    from provider_sync import sync_event_mappings
+    from the_odds_api import ProviderRequestError
+
+    class PartiallyFailingAdapter:
+        provider_id = "the_odds_api"
+
+        def fetch_events(self, *, sport_key, competition_id, sport):
+            if competition_id == "eng_premier_league":
+                raise ProviderRequestError("The Odds API event request failed (HTTP 429)")
+            now = datetime.now(timezone.utc).isoformat()
+            event = validate_event_payload({
+                "event_id": "event-la-liga-1",
+                "competition_id": competition_id,
+                "sport": sport,
+                "start_time": "2026-12-10T19:00:00Z",
+                "home_or_player_a": "Barcelona",
+                "away_or_player_b": "Real Madrid",
+                "status": "scheduled",
+                "provider": self.provider_id,
+                "source_observed_at": now,
+            })
+            return {"events": [event]}
+
+    mappings = [
+        {"competition_id": "eng_premier_league", "sport": "football", "provider_sport_key": "soccer_epl"},
+        {"competition_id": "esp_la_liga", "sport": "football", "provider_sport_key": "soccer_spain_la_liga"},
+    ]
+    discovered = [{"provider_sport_key": item["provider_sport_key"], "active": True} for item in mappings]
+    connection = connect(tmp_path / "partial-events.sqlite3")
+    try:
+        results = sync_event_mappings(PartiallyFailingAdapter(), connection, mappings, discovered_sports=discovered)
+        assert [row["status"] for row in results] == ["provider_error", "events_ingested"]
+        assert results[1]["events_inserted"] == 1
+        assert len(list_event_observations(connection, "event-la-liga-1")) == 1
+    finally:
+        connection.close()
