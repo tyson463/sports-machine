@@ -272,7 +272,22 @@ def ingest_sports_market_quotes(
     replayed = 0
     try:
         for quote in quotes:
-            result = record_market_quote(connection, quote, commit=False)
+            normalized = validate_market_quote(quote)
+            matching_event = connection.execute(
+                """SELECT 1 FROM sport_event_observations
+                WHERE event_id = ? AND competition_id = ? AND sport = ? AND provider = ?
+                LIMIT 1""",
+                (
+                    normalized["event_id"], normalized["competition_id"],
+                    normalized["sport"], normalized["provider"],
+                ),
+            ).fetchone()
+            if matching_event is None:
+                raise ValueError(
+                    "quote must reference an ingested event from the same provider, "
+                    "competition, and sport"
+                )
+            result = record_market_quote(connection, normalized, commit=False)
             if result["inserted"]:
                 inserted += 1
             else:
