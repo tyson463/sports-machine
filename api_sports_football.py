@@ -116,7 +116,8 @@ class ApiSportsFootball:
         if not isinstance(payload, dict) or not isinstance(payload.get("response"), list):
             raise ApiSportsRequestError("API-Sports returned an unexpected fixtures payload")
         if payload.get("errors"):
-            raise ApiSportsRequestError("API-Sports returned fixture errors")
+            details = str(payload.get("errors"))[:400]
+            raise ApiSportsRequestError(f"API-Sports returned fixture errors: {details}")
         observed_at = datetime.now(timezone.utc).isoformat()
         events = []
         for row in payload["response"]:
