@@ -64,7 +64,7 @@ def test_api_sports_fixture_sync_continues_after_one_league_fails(tmp_path):
 
 
 
-def test_discovery_failure_skips_fixture_calls_and_allows_other_workflows(tmp_path, monkeypatch):
+def test_discovery_failure_does_not_block_explicit_fixture_mappings(tmp_path, monkeypatch):
     import json
     import api_sports_sync
     from api_sports_football import ApiSportsRequestError
@@ -77,7 +77,7 @@ def test_discovery_failure_skips_fixture_calls_and_allows_other_workflows(tmp_pa
 
         def fetch_fixtures(self, **kwargs):
             self.fixture_requests += 1
-            raise AssertionError("fixture requests must be skipped after discovery failure")
+            return super().fetch_fixtures(**kwargs)
 
     adapter = AdapterWithDiscoveryFailure()
     monkeypatch.chdir(tmp_path)
@@ -92,7 +92,7 @@ def test_discovery_failure_skips_fixture_calls_and_allows_other_workflows(tmp_pa
 
     assert api_sports_sync.main() == 0
     report = json.loads((tmp_path / "api_sports_sync.json").read_text())
-    assert report["status"] == "discovery_error"
+    assert report["status"] == "completed_with_errors"
     assert report["discovery_error"] == "API-Sports returned league errors"
-    assert report["events_inserted"] == 0
-    assert adapter.fixture_requests == 0
+    assert report["events_inserted"] == 1
+    assert adapter.fixture_requests == 1
