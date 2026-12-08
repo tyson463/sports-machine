@@ -28,7 +28,7 @@ Development in progress. The repository contains a working Python prediction pip
 | WIN MODE | Implemented in the prediction pipeline |
 | Probability Engine | Implemented; calibration and validation remain ongoing |
 | Bookmaker Challenger | Partial: odds blend, market comparison, and value checks |
-| Correlation Detector | Not yet implemented as a dedicated layer |
+| Correlation Detector | Initial implementation: shared-risk and league-concentration checks in slip construction |
 | Slip Builder | Initial implementation; does not yet meet the full 10 + 10 output specification |
 | Results Tracker | Partial: dated pick CSVs and result scoring |
 | Failure Intelligence | Partial: failure report utilities |
