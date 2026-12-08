@@ -1,5 +1,7 @@
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
+import hmac
+import os
 
 from opportunity_service import add_opportunity, get_opportunities
 from database import initialize_database
@@ -20,6 +22,7 @@ from sports_market_store import (
     list_market_quotes,
     storage_report,
     provider_coverage_report,
+    record_event,
 )
 
 
@@ -181,6 +184,60 @@ def discover_odds_api_sports(all_sports: bool = False):
         raise HTTPException(status_code=503, detail=str(error))
     except ProviderRequestError as error:
         raise HTTPException(status_code=502, detail=str(error))
+
+
+@app.post("/sports/data/ingest/events")
+def ingest_sports_events(
+    payload: dict,
+    authorization: str = Header(default=""),
+):
+    """Authenticated, bounded, idempotent batch ingestion for trusted sync jobs."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Provider ingestion is not configured on this deployment.",
+        )
+    scheme, _, supplied_token = authorization.partition(" ")
+    if (
+        scheme.lower() != "bearer"
+        or not supplied_token
+        or not hmac.compare_digest(supplied_token, expected_token)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+
+    events = payload.get("events") if isinstance(payload, dict) else None
+    if not isinstance(events, list) or not events:
+        raise HTTPException(status_code=422, detail="'events' must be a non-empty list.")
+    if len(events) > 250:
+        raise HTTPException(status_code=413, detail="A batch may contain at most 250 events.")
+
+    connection = connect_sports_market_db()
+    inserted = 0
+    replayed = 0
+    try:
+        for event in events:
+            result = record_event(connection, event, commit=False)
+            if result["inserted"]:
+                inserted += 1
+            else:
+                replayed += 1
+        connection.commit()
+    except (KeyError, TypeError, ValueError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error))
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    return {
+        "status": "ingested",
+        "received": len(events),
+        "inserted": inserted,
+        "replayed": replayed,
+    }
 
 
 @app.get("/sports/data/health")
