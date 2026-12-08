@@ -227,6 +227,31 @@ If no key is configured, the API returns HTTP 503 with a configuration
 message. Provider outages or invalid provider responses return HTTP 502.
 
 
+### Fixture-first provider ingestion
+
+The scheduled provider sync can ingest fixtures independently of odds using
+The Odds API's documented per-sport events endpoint. This is important because
+an event feed may be available even when a bookmaker has not posted a market.
+Configure the optional repository variable `THE_ODDS_API_EVENT_MAPPINGS` as a
+JSON array with `competition_id`, `sport`, and the exact
+`provider_sport_key` returned by account-aware discovery. Example:
+
+```json
+[
+  {
+    "competition_id": "nba",
+    "sport": "basketball",
+    "provider_sport_key": "basketball_nba"
+  }
+]
+```
+
+Each mapping is checked against the provider's current active sport list and
+the internal competition registry before fixture requests are made. Fixture
+observations are stored even when no odds are available. The mapping does not
+prove full league completeness; inspect the run report and verify actual event
+coverage. The endpoint is provider data, not an independent second source.
+
 ### Controlled provider sync workflow
 
 `provider_sync.py` performs account-aware sport discovery and can ingest only
