@@ -219,9 +219,14 @@ def main():
         ) if mappings else []
         has_provider_errors = any(row.get("status") == "provider_error" for row in event_results)
         has_rejections = any(row.get("status") == "rejected" for row in results)
+        run_status = (
+            "completed_with_errors" if has_provider_errors or has_rejections else
+            "events_only_no_odds_mappings" if event_mappings and not mappings else
+            "completed"
+        )
         report = {
             "provider": adapter.provider_id,
-            "status": "completed_with_errors" if has_provider_errors or has_rejections else "completed",
+            "status": run_status,
             "sports_discovered": len(discovered),
             "discovered_sports": discovered,
             "mappings_configured": len(mappings),
@@ -238,7 +243,7 @@ def main():
             json.dump(report, report_file, indent=2, sort_keys=True)
         print(json.dumps({
             "provider": adapter.provider_id,
-            "status": "completed",
+            "status": run_status,
             "sports_discovered": len(discovered),
             "mappings_configured": len(mappings),
             "event_mappings_configured": len(event_mappings),
