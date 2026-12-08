@@ -22,8 +22,8 @@ def batches(items, size):
         yield items[start:start + size]
 
 
-def post_batch(url, token, records, *, field):
-    body = json.dumps({field: records}).encode("utf-8")
+def post_payload(url, token, payload):
+    body = json.dumps(payload).encode("utf-8")
     request = Request(
         url,
         data=body,
@@ -55,6 +55,10 @@ def post_batch(url, token, records, *, field):
         time.sleep(2 ** attempt)
 
 
+def post_batch(url, token, records, *, field):
+    return post_payload(url, token, {field: records})
+
+
 def main():
     api_url = os.getenv("SPORTS_MACHINE_API_URL", "").strip().rstrip("/")
     token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
@@ -84,23 +88,48 @@ def main():
     finally:
         connection.close()
 
-    datasets = [
-        ("events", "/sports/data/ingest/events", event_rows),
-        ("quotes", "/sports/data/ingest/quotes", quote_rows),
-    ]
+    events = [json.loads(row[0]) for row in event_rows]
+    quotes = [json.loads(row[0]) for row in quote_rows]
+    event_by_key = {}
+    for event in events:
+        key = (event["event_id"], event["provider"], event["competition_id"], event["sport"])
+        previous = event_by_key.get(key)
+        if previous is None or event.get("source_observed_at", "") > previous.get("source_observed_at", ""):
+            event_by_key[key] = event
+
     totals = {
         "events_received": 0, "events_inserted": 0, "events_replayed": 0,
         "quotes_received": 0, "quotes_inserted": 0, "quotes_replayed": 0,
         "batches": 0,
     }
-    for field, path, rows in datasets:
-        endpoint = api_url + path
-        for batch in batches([json.loads(row[0]) for row in rows], BATCH_SIZE):
-            result = post_batch(endpoint, token, batch, field=field)
-            for key in ("received", "inserted", "replayed"):
-                totals[f"{field}_{key}"] += int(result.get(key, 0))
-            totals["batches"] += 1
-    report = {"status": "completed", **totals, "message": "Provider event and quote transfer completed."}
+    event_endpoint = api_url + "/sports/data/ingest/events"
+    for batch in batches(events, BATCH_SIZE):
+        result = post_batch(event_endpoint, token, batch, field="events")
+        for key in ("received", "inserted", "replayed"):
+            totals[f"events_{key}"] += int(result.get(key, 0))
+        totals["batches"] += 1
+
+    quote_endpoint = api_url + "/sports/data/ingest/provider-batch"
+    for quote_batch in batches(quotes, 200):
+        matching_events = {}
+        for quote in quote_batch:
+            key = (quote["event_id"], quote["provider"], quote["competition_id"], quote["sport"])
+            event = event_by_key.get(key)
+            if event is None:
+                raise RuntimeError(
+                    "Local quote has no matching event observation: "
+                    f"{quote['event_id']} / {quote['provider']} / {quote['competition_id']}"
+                )
+            matching_events[key] = event
+        result = post_payload(quote_endpoint, token, {
+            "events": list(matching_events.values()),
+            "quotes": quote_batch,
+        })
+        totals["quotes_received"] += int(result.get("quotes_received", 0))
+        totals["quotes_inserted"] += int(result.get("quotes_inserted", 0))
+        totals["quotes_replayed"] += int(result.get("quotes_replayed", 0))
+        totals["batches"] += 1
+    report = {"status": "completed", **totals, "message": "Provider events uploaded; quotes ingested atomically with their matching event records."}
     write_report(report)
     print(
         "Provider ingestion push complete: "
