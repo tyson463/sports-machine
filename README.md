@@ -258,3 +258,19 @@ available on every account or in every region. Provider discovery and
 competition-level verification must happen before adding production mappings.
 The workflow stores the SQLite database as a downloadable run artifact; it is
 not yet a continuously mounted production database.
+
+
+### Multi-sport data read API
+
+After provider observations have been ingested, the API exposes read-only
+inspection endpoints:
+
+- `GET /sports/data/health` — event/quote counts, sports and competitions
+  represented, and latest observation timestamps.
+- `GET /sports/data/events/{event_id}/observations` — append-only event
+  observation history (limit 1–1000).
+- `GET /sports/data/events/{event_id}/quotes` — price history for an event,
+  optionally filtered by internal market (limit 1–5000).
+
+These endpoints expose stored provider observations; they do not imply that
+the provider is currently reachable or that a prediction model is validated.
