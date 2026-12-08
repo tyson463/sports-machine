@@ -8,6 +8,11 @@ on:
       - ".github/workflows/provider-sync.yml"
       - "api_sports_sync.py"
       - "api_sports_football.py"
+      - "provider_sync.py"
+      - "push_provider_data.py"
+      - "the_odds_api.py"
+      - "sports_data_contracts.py"
+      - "sports_market_store.py"
   # One scheduled odds snapshot per day keeps the default footprint conservative.
   # Run manually before important match windows when a fresher snapshot is needed.
   # GitHub Actions schedule uses UTC.
