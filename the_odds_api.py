@@ -82,6 +82,25 @@ class TheOddsApi:
             for item in payload
         ]
 
+    def map_provider_markets(self, sport, provider_markets):
+        """Map provider market keys to internal market IDs for one sport."""
+        sport = str(sport).strip().lower()
+        market_map = _MARKET_MAP.get(sport)
+        if not market_map:
+            raise ValueError("sport is not supported by this adapter")
+        if (not isinstance(provider_markets, list) or not provider_markets
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in provider_markets)):
+            raise ValueError("provider_markets must be a non-empty list of strings")
+        if len(set(provider_markets)) != len(provider_markets):
+            raise ValueError("provider_markets cannot contain duplicates")
+        unsupported = sorted(set(provider_markets) - set(market_map))
+        if unsupported:
+            raise ValueError(
+                f"provider markets are not supported for {sport}: {', '.join(unsupported)}"
+            )
+        return sorted({market_map[value] for value in provider_markets})
+
     def fetch_odds(self, *, sport_key, competition_id, sport, regions="us", markets=None):
         """Fetch odds and return normalized event and quote observations.
 
