@@ -92,19 +92,22 @@ class ApiSportsFootball:
         if league_id <= 0 or season < 2000 or season > 2100:
             raise ValueError("league_id or season is outside the accepted range")
         window = str(window).strip().lower()
-        if window not in {"next", "last"}:
-            raise ValueError("window must be next or last")
+        if window not in {"next", "last", "season"}:
+            raise ValueError("window must be next, last, or season")
         try:
             window_count = int(window_count)
         except (TypeError, ValueError) as exc:
             raise ValueError("window_count must be an integer") from exc
-        if window_count < 1 or window_count > 20:
+        if window != "season" and (window_count < 1 or window_count > 20):
             raise ValueError("window_count must be between 1 and 20")
+        params = {"league": league_id, "season": season}
+        if window in {"next", "last"}:
+            params[window] = window_count
         url = f"{self._base_url}/fixtures"
         try:
             if self._client is None:
                 response = httpx.get(
-                    url, params={"league": league_id, "season": season, window: window_count},
+                    url, params=params,
                     headers={"x-apisports-key": self._api_key}, timeout=25.0,
                 )
             else:
