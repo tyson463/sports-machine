@@ -47,7 +47,7 @@ The module is tested independently. The daily picks pipeline is not yet wired to
 
 ## Bad Day Detector
 
-The current detector uses signals already available to the pipeline: hidden-risk levels, draw-risk levels, challenger disagreements, missing odds, skipped fixtures, and data warnings. It deliberately does not claim to detect derbies, European travel fatigue, late lineups, or other unavailable evidence. Those signals require reliable data integrations before they can be assessed.
+The current detector uses signals already available to the pipeline: hidden-risk levels, draw-risk levels, challenger disagreements, TRAP-level assessments, missing odds, skipped fixtures, and data warnings. It deliberately does not claim to detect derbies, European travel fatigue, late lineups, or other unavailable evidence. Those signals require reliable data integrations before they can be assessed.
 
 A BAD or UNKNOWN day blocks slip generation. MIXED days remain eligible only for cautious review; this is not a guarantee of safety or success.
 
