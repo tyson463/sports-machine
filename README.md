@@ -153,3 +153,6 @@ Until those gates pass, registry entries remain `planned`; structurally valid pa
 `sports_market_store.py` adds an append-only SQLite store for normalized event observations and market-price snapshots. Every stored observation must pass the provider-neutral contracts and include a provider plus a timezone-aware source observation/capture time. Exact replays are idempotently ignored; later observations remain separate so event changes and price movement are not overwritten.
 
 Set `SPORTS_MARKET_DB` to a durable database path in deployment. The default local file is `sports_market_data.sqlite3`. This storage layer is not a provider adapter or a scheduled ingestion service. It deliberately has no unauthenticated public write endpoint; ingestion should be added behind controlled provider credentials and operational access controls.
+
+
+Provider options are being evaluated separately from implementation. See [the multi-sport provider evaluation](docs/multi_sport_provider_evaluation.md) for documented coverage, limitations and approval gates. No provider has been connected or approved for production, and no paid subscription is assumed.
