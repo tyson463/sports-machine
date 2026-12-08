@@ -203,3 +203,18 @@ Snapshots with structural contradictions are rejected before persistence;
 stale or incomplete snapshots are marked for review rather than silently
 treated as clean. These checks assess payload quality, not provider
 truthfulness or competition completeness.
+
+
+### Live provider sport discovery
+
+The Odds API adapter now supports account-aware discovery through
+`TheOddsApi.list_sports()` and `GET /sports/providers/the-odds-api/sports`.
+The endpoint requires `THE_ODDS_API_KEY` in the service environment and
+returns the provider's sport keys and active status without exposing the
+credential. These keys are deliberately labelled `unmapped`: discovering a
+provider sport does not automatically prove that it corresponds to one of our
+registered competitions. Each competition mapping still needs an explicit
+audit before odds ingestion is enabled.
+
+If no key is configured, the API returns HTTP 503 with a configuration
+message. Provider outages or invalid provider responses return HTTP 502.
