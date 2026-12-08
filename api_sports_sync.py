@@ -141,12 +141,23 @@ def main():
         report["message"] = "Current provider leagues discovered. No reviewed league/season mappings configured; no fixture requests made."
     with open("api_sports_sync.json", "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, sort_keys=True)
+    provider_error_rows = [
+        {
+            "competition_id": row.get("competition_id"),
+            "league_id": row.get("league_id"),
+            "error": row.get("error"),
+        }
+        for row in report["competition_results"]
+        if row.get("status") == "provider_error"
+    ]
     print(json.dumps({
         "provider": report["provider"],
         "status": report["status"],
+        "discovery_error": report.get("discovery_error"),
         "mappings_configured": report["mappings_configured"],
         "events_inserted": report["events_inserted"],
-        "provider_errors": sum(row.get("status") == "provider_error" for row in report["competition_results"]),
+        "provider_errors": len(provider_error_rows),
+        "provider_error_details": provider_error_rows[:3],
     }, sort_keys=True))
     return 1 if report["status"] == "completed_with_errors" else 0
 
