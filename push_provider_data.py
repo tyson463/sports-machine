@@ -40,7 +40,14 @@ def post_batch(url, token, records, *, field):
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as error:
             if error.code not in (429, 500, 502, 503, 504) or attempt == MAX_ATTEMPTS - 1:
-                raise RuntimeError(f"Ingestion API returned HTTP {error.code}") from None
+                try:
+                    detail = error.read(500).decode("utf-8", errors="replace").strip()
+                except Exception:
+                    detail = ""
+                suffix = f": {detail[:400]}" if detail else ""
+                raise RuntimeError(
+                    f"Ingestion API returned HTTP {error.code}{suffix}"
+                ) from None
         except (URLError, TimeoutError):
             if attempt == MAX_ATTEMPTS - 1:
                 raise RuntimeError("Could not reach the ingestion API after retries") from None
