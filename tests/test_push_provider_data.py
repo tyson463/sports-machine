@@ -6,7 +6,7 @@ import push_provider_data
 from sports_market_store import connect, record_event, record_market_quote
 
 
-def test_push_transfers_events_and_market_quotes_to_separate_protected_endpoints(tmp_path, monkeypatch):
+def test_push_transfers_quotes_with_matching_events_atomically(tmp_path, monkeypatch):
     database = tmp_path / "provider.sqlite3"
     connection = connect(database)
     try:
@@ -43,7 +43,11 @@ def test_push_transfers_events_and_market_quotes_to_separate_protected_endpoints
         def __exit__(self, *args):
             return False
         def read(self):
-            return json.dumps({"received": 1, "inserted": 1, "replayed": 0}).encode()
+            return json.dumps({
+                "received": 1, "inserted": 1, "replayed": 0,
+                "events_received": 1, "events_inserted": 1, "events_replayed": 0,
+                "quotes_received": 1, "quotes_inserted": 1, "quotes_replayed": 0,
+            }).encode()
 
     def fake_urlopen(request, timeout):
         calls.append((request.full_url, json.loads(request.data)))
@@ -63,11 +67,12 @@ def test_push_transfers_events_and_market_quotes_to_separate_protected_endpoints
     assert report["quotes_inserted"] == 1
     assert [url for url, _ in calls] == [
         "https://example.test/sports/data/ingest/events",
-        "https://example.test/sports/data/ingest/quotes",
+        "https://example.test/sports/data/ingest/provider-batch",
     ]
     assert list(calls[0][1]) == ["events"]
-    assert list(calls[1][1]) == ["quotes"]
+    assert set(calls[1][1]) == {"events", "quotes"}
     assert calls[0][1]["events"][0]["event_id"] == "push-event-1"
+    assert calls[1][1]["events"][0]["event_id"] == "push-event-1"
     assert calls[1][1]["quotes"][0]["bookmaker"] == "test-book"
 
 
