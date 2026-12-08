@@ -19,6 +19,14 @@ _MARKET_MAP = {
     "baseball": {"h2h": "moneyline", "spreads": "run_line", "totals": "game_totals"},
     "ice_hockey": {"h2h": "moneyline", "spreads": "puck_line", "totals": "game_totals"},
     "american_football": {"h2h": "moneyline", "spreads": "point_spread", "totals": "game_totals"},
+    "cricket": {"h2h": "match_winner", "totals": "match_totals"},
+    "rugby_league": {"h2h": "match_winner", "spreads": "handicap", "totals": "match_totals"},
+    "rugby_union": {"h2h": "match_winner", "spreads": "handicap", "totals": "match_totals"},
+    "handball": {"h2h": "match_winner", "spreads": "handicap", "totals": "match_totals"},
+    "aussie_rules": {"h2h": "match_winner", "spreads": "handicap", "totals": "match_totals"},
+    "lacrosse": {"h2h": "match_winner", "spreads": "handicap", "totals": "match_totals"},
+    "mma": {"h2h": "fight_winner"},
+    "boxing": {"h2h": "fight_winner"},
 }
 
 
