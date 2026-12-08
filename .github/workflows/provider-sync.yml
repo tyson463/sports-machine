@@ -243,6 +243,36 @@ jobs:
           SPORTS_MACHINE_PUSH_REPORT: provider_push.json
         run: python push_provider_data.py
 
+      - name: Verify deployed storage after provider transfer
+        if: success() && steps.credentials.outputs.configured == 'true'
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
+            "${SPORTS_MACHINE_API_URL%/}/sports/data/health" -o deployed_storage_health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          health = json.loads(Path("deployed_storage_health.json").read_text())
+          pushed = json.loads(Path("provider_push.json").read_text())
+          events = int(health.get("event_observations", 0))
+          quotes = int(health.get("market_quotes", 0))
+          if events < int(pushed.get("events_inserted", 0)):
+              raise SystemExit(f"Deployed event count {events} is below this run's inserted count.")
+          if quotes < int(pushed.get("quotes_inserted", 0)):
+              raise SystemExit(f"Deployed quote count {quotes} is below this run's inserted count.")
+          print(f"Verified deployed storage: {events} event observations, {quotes} market quotes.")
+          PY
+
+      - name: Upload deployed storage health report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sports-machine-storage-health
+          path: deployed_storage_health.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Add deployed API ingestion summary
         if: always()
         shell: bash
