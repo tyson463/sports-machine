@@ -35,7 +35,7 @@ def test_api_sports_fixture_sync_continues_after_one_league_fails(tmp_path):
     from api_sports_football import ApiSportsRequestError
 
     class PartiallyFailingAdapter:
-        def fetch_fixtures(self, *, competition_id, league_id, season):
+        def fetch_fixtures(self, *, competition_id, league_id, season, window="next", window_count=20):
             if competition_id == "eng_premier_league":
                 raise ApiSportsRequestError("API-Sports returned fixture errors: quota")
             return {"events": [{
