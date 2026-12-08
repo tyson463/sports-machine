@@ -105,7 +105,7 @@ def main():
         "competition_results": [],
         "events_inserted": 0,
     }
-    if mappings and not discovery_error:
+    if mappings:
         connection = connect()
         try:
             report["competition_results"] = sync_mappings(
@@ -115,18 +115,19 @@ def main():
             report["events_inserted"] = sum(
                 row["events_inserted"] for row in report["competition_results"]
             )
-            if any(
+            if discovery_error or any(
                 row["status"] == "provider_error" for row in report["competition_results"]
             ):
                 report["status"] = "completed_with_errors"
+            if discovery_error:
+                report["message"] = (
+                    "League discovery failed, but explicitly configured fixture mappings "
+                    "were still attempted. See discovery_error and competition_results."
+                )
         finally:
             connection.close()
     elif discovery_error:
-        report["status"] = "discovery_error"
-        report["message"] = (
-            "League discovery failed; fixture requests were skipped to protect "
-            "provider quota. Other provider sync and transfer steps may continue."
-        )
+        report["message"] = "League discovery failed and no reviewed fixture mappings were configured; no fixture requests made."
     else:
         report["message"] = "Current provider leagues discovered. No reviewed league/season mappings configured; no fixture requests made."
     with open("api_sports_sync.json", "w", encoding="utf-8") as handle:
