@@ -52,15 +52,19 @@ def sync_mappings(adapter, connection, mappings):
 def main():
     mappings_raw = os.getenv("API_SPORTS_FOOTBALL_MAPPINGS", "").strip()
     mappings = json.loads(mappings_raw) if mappings_raw else []
+    adapter = ApiSportsFootball()
+    discovery = adapter.discover_current_leagues()
     report = {
         "provider": "api_sports_football",
         "status": "discovery_only" if not mappings else "completed",
         "mappings_configured": len(mappings),
+        "league_count": discovery["league_count"],
+        "available_current_leagues": discovery["leagues"],
+        "requests_remaining": discovery.get("requests_remaining"),
         "competition_results": [],
         "events_inserted": 0,
     }
     if mappings:
-        adapter = ApiSportsFootball()
         connection = connect()
         try:
             report["competition_results"] = sync_mappings(adapter, connection, mappings)
@@ -70,7 +74,7 @@ def main():
         finally:
             connection.close()
     else:
-        report["message"] = "No reviewed league/season mappings configured; no fixture requests made."
+        report["message"] = "Current provider leagues discovered. No reviewed league/season mappings configured; no fixture requests made."
     with open("api_sports_sync.json", "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, sort_keys=True)
     print(json.dumps({
