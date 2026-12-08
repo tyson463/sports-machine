@@ -1,18 +1,25 @@
 """Controlled API-Sports football fixture ingestion."""
 import json
 import os
+import time
 
 from api_sports_football import ApiSportsFootball, ApiSportsRequestError
 from sports_market_store import connect, record_event
 from sport_market_registry import COMPETITIONS
 
 
-def sync_mappings(adapter, connection, mappings):
+def sync_mappings(adapter, connection, mappings, *, request_delay_seconds=0):
     if not isinstance(mappings, list):
         raise ValueError("API-Sports mappings must be a list")
+    try:
+        request_delay_seconds = float(request_delay_seconds)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("request_delay_seconds must be numeric") from exc
+    if request_delay_seconds < 0 or request_delay_seconds > 30:
+        raise ValueError("request_delay_seconds must be between 0 and 30")
     seen = set()
     results = []
-    for item in mappings:
+    for index, item in enumerate(mappings):
         if not isinstance(item, dict):
             raise ValueError("each API-Sports mapping must be an object")
         required = {"competition_id", "league_id", "season"}
@@ -44,6 +51,8 @@ def sync_mappings(adapter, connection, mappings):
                 "events_received": 0,
                 "events_inserted": 0,
             })
+            if request_delay_seconds and index < len(mappings) - 1:
+                time.sleep(request_delay_seconds)
             continue
         try:
             inserted = [record_event(connection, event, commit=False) for event in snapshot["events"]]
@@ -62,6 +71,8 @@ def sync_mappings(adapter, connection, mappings):
             "events_inserted": sum(row["inserted"] for row in inserted),
             "requests_remaining": snapshot.get("requests_remaining"),
         })
+        if request_delay_seconds and index < len(mappings) - 1:
+            time.sleep(request_delay_seconds)
     return results
 
 
@@ -83,7 +94,10 @@ def main():
     if mappings:
         connection = connect()
         try:
-            report["competition_results"] = sync_mappings(adapter, connection, mappings)
+            report["competition_results"] = sync_mappings(
+                adapter, connection, mappings,
+                request_delay_seconds=os.getenv("API_SPORTS_REQUEST_DELAY_SECONDS", "0"),
+            )
             report["events_inserted"] = sum(
                 row["events_inserted"] for row in report["competition_results"]
             )
