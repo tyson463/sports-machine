@@ -23,7 +23,7 @@ The daily-picks workflow now invokes the slip builder after picks are generated,
 
 - Select and connect a historical results/fixtures provider whose licence permits commercial use and model development.
 - Ingest recent scores/results and reconcile them against event IDs and source provenance.
-- Verify persistent storage on the deployed API; a successful HTTP health response alone does not prove durable database storage.
+- Fix deployed storage topology before production use. A concurrent 12-request diagnostic observed two different quote counts (4,000 and 4,200) while event counts were 200, proving requests can reach isolated SQLite stores. Configure a single Render instance with a persistent disk, or migrate all API workers to one shared PostgreSQL database; do not run multi-instance SQLite.
 - Confirm The Odds API quote ingestion end-to-end on the deployed API and monitor quota headers/remaining credits.
 - Train and chronologically validate market-specific probabilities; do not use bookmaker-implied probabilities as an independent model edge.
 - Generate slips only from fresh fixtures, fresh quotes, validated probabilities, and approved day-risk status.
@@ -31,4 +31,4 @@ The daily-picks workflow now invokes the slip builder after picks are generated,
 
 ## Honest status
 
-Fixture/event ingestion has been exercised. Odds-provider synchronization now has explicit 1X2 mappings, but transfer to the deployed API most recently failed with a Cloudflare HTTP 520 origin-response error after an earlier 422 response. The push client now uses smaller batches, retries transient gateway errors, and reports safe server details. Until that transfer is verified, the deployed quote count must be treated as unconfirmed. The platform is not yet production-validated and no profit or betting outcome is guaranteed.
+Fixture/event ingestion has been exercised. Odds-provider synchronization now has explicit 1X2 mappings, but transfer to the deployed API now successfully inserts events and odds quotes through atomic event-plus-quote batches. However, a 12-request concurrent storage diagnostic found inconsistent quote counts across requests (4,000 versus 4,200), indicating isolated per-instance SQLite stores. The deployed data layer is not production-safe until the service uses one persistent shared database. Until that transfer is verified, the deployed quote count must be treated as unconfirmed. The platform is not yet production-validated and no profit or betting outcome is guaranteed.
