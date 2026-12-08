@@ -51,10 +51,13 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None):
             "markets": item["markets"],
         })
         provider_markets = item["provider_markets"]
-        if (not isinstance(provider_markets, list) or not provider_markets
-                or any(not isinstance(value, str) or not value.strip()
-                       for value in provider_markets)):
-            raise ValueError("provider_markets must be a non-empty list of strings")
+        mapped_provider_markets = adapter.map_provider_markets(
+            mapping["sport"], provider_markets
+        )
+        if set(mapped_provider_markets) != set(mapping["markets"]):
+            raise ValueError(
+                "provider_markets must map exactly to the configured internal markets"
+            )
 
         snapshot = adapter.fetch_odds(
             sport_key=sport_key,
