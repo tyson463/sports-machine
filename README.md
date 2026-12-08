@@ -133,6 +133,10 @@ A status must never be advanced merely because a competition appears in the cata
 The registry is a foundation, not a live data integration. Provider selection, ingestion adapters, historical backfills, sport-specific engines, market-level evaluation and scheduled monitoring remain future work.
 
 
+### API-Sports football league discovery
+
+The API-Sports football adapter can now call the account-scoped current-leagues endpoint and record league IDs, names, countries, and current season years in `api_sports_sync.json`. Discovery is metadata only: it does not automatically map leagues into the internal competition registry or request fixtures. Reviewed mappings must still be supplied through `API_SPORTS_FOOTBALL_MAPPINGS`. The report also records the provider's remaining-request header when supplied. This capability is covered by mocked adapter tests; live account coverage and quota still require a credential-backed scheduled run.
+
 ### Provider-neutral data contracts and API
 
 `sports_data_contracts.py` defines the first common ingestion boundary for external providers:
