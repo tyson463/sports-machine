@@ -1,4 +1,6 @@
+import io
 import json
+from urllib.error import HTTPError
 
 import push_provider_data
 from sports_market_store import connect, record_event, record_market_quote
@@ -78,3 +80,27 @@ def test_push_skips_without_credentials_and_writes_report(tmp_path, monkeypatch)
     report = json.loads(report_path.read_text())
     assert report["status"] == "skipped"
     assert "not configured" in report["message"]
+
+
+
+def test_push_reports_safe_server_validation_detail_without_credentials(monkeypatch):
+    def rejected(request, timeout):
+        raise HTTPError(
+            request.full_url, 422, "Unprocessable Entity", {},
+            io.BytesIO(b'{"detail":"quote references an unknown event"}'),
+        )
+
+    monkeypatch.setattr(push_provider_data, "urlopen", rejected)
+    try:
+        push_provider_data.post_batch(
+            "https://example.test/ingest",
+            "never-log-this-token",
+            [{"event_id": "event-1"}],
+            field="quotes",
+        )
+    except RuntimeError as error:
+        assert "HTTP 422" in str(error)
+        assert "unknown event" in str(error)
+        assert "never-log-this-token" not in str(error)
+    else:
+        raise AssertionError("expected ingestion validation failure")
