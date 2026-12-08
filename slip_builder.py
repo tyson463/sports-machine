@@ -8,12 +8,14 @@ from correlation_detector import assess_correlation
 
 MIN_ODDS = 2.50
 MAX_ODDS = 3.00
-LEG_SIZES = (2, 3)
-MAX_SLIPS = 10
-MAX_USES = 2
-MAX_LEGS = 12
-FIELDS = ["slip", "legs", "combined_odds", "win_chance", "ev", "risk",
-          "weak_leg", "notes"]
+ODDS_TARGET_SLIPS = 10
+EXACT_TEN_SLIPS = 10
+ODDS_TARGET_LEG_SIZES = (2, 3, 4, 5)
+EXACT_LEGS = 10
+MAX_POOL = 30
+MAX_USES = 9
+FIELDS = ["slip", "slip_type", "legs", "leg_count", "combined_odds",
+          "win_chance", "ev", "risk", "correlation", "weak_leg", "notes"]
 
 
 def num(value):
@@ -28,12 +30,14 @@ def leg_from_row(row, today):
         return None
     if (row.get("match_date") or "") < today:
         return None
+    if row.get("day_status", "").upper() in ("BAD", "UNKNOWN"):
+        return None
     side = row.get("pick")
     if side not in ("home", "away"):
         return None
     odds = num(row.get("odds_" + side))
     prob = num(row.get("blend_prob"))
-    if odds is None or odds <= 1 or prob is None:
+    if odds is None or odds <= 1 or prob is None or not 0 < prob < 1:
         return None
     team = row["home"] if side == "home" else row["away"]
     flags = []
@@ -53,68 +57,114 @@ def leg_from_row(row, today):
     }
 
 
+def _candidate(combo, slip_type):
+    odds = 1.0
+    prob = 1.0
+    for leg in combo:
+        odds *= leg["odds"]
+        prob *= leg["prob"]
+    correlation = assess_correlation(list(combo))
+    if correlation["level"] == "high":
+        return None
+    flagged = sum(1 for leg in combo if leg["flags"])
+    return {
+        "type": slip_type,
+        "legs": list(combo),
+        "odds": odds,
+        "prob": prob,
+        "ev": prob * odds - 1,
+        "flagged": flagged,
+        "risk": "lower risk" if flagged == 0 and correlation["level"] == "none"
+                else "higher risk",
+        "weak": min(combo, key=lambda leg: leg["prob"])["label"],
+        "correlation": correlation,
+    }
+
+
+def _select(candidates, limit, uses, per_leg_cap):
+    chosen = []
+    for candidate in candidates:
+        if len(chosen) >= limit:
+            break
+        if any(uses.get(leg["key"], 0) >= per_leg_cap
+               for leg in candidate["legs"]):
+            continue
+        for leg in candidate["legs"]:
+            uses[leg["key"]] = uses.get(leg["key"], 0) + 1
+        chosen.append(candidate)
+    return chosen
+
+
 def build_slips(rows, today):
+    rows = rows if isinstance(rows, list) else []
     day_statuses = {str(row.get("day_status", "")).upper() for row in rows}
     if "BAD" in day_statuses or "UNKNOWN" in day_statuses:
         return []
 
-    legs = {}
+    unique = {}
     for row in rows:
         leg = leg_from_row(row, today)
-        if leg and leg["key"] not in legs:
-            legs[leg["key"]] = leg
-    pool = sorted(legs.values(), key=lambda l: l["prob"], reverse=True)
-    pool = pool[:MAX_LEGS]
+        if leg:
+            unique.setdefault(leg["key"], leg)
+    pool = sorted(unique.values(), key=lambda leg: leg["prob"], reverse=True)
+    pool = pool[:MAX_POOL]
+    if len(pool) < 2:
+        return []
 
-    candidates = []
-    for size in LEG_SIZES:
+    odds_candidates = []
+    for size in ODDS_TARGET_LEG_SIZES:
+        if size > len(pool):
+            continue
         for combo in combinations(pool, size):
-            if len({l["team"] for l in combo}) < size:
+            if len({leg["team"].casefold() for leg in combo}) != size:
                 continue
-            odds = 1.0
-            prob = 1.0
-            for leg in combo:
-                odds *= leg["odds"]
-                prob *= leg["prob"]
-            if not MIN_ODDS <= odds <= MAX_ODDS:
-                continue
-            correlation = assess_correlation(list(combo))
-            if correlation["level"] == "high":
-                continue
-            flagged = sum(1 for l in combo if l["flags"])
-            candidates.append({
-                "legs": list(combo), "odds": odds, "prob": prob,
-                "ev": prob * odds - 1, "flagged": flagged,
-                "risk": "lower risk" if flagged == 0 else "higher risk",
-                "weak": min(combo, key=lambda l: l["prob"])["label"],
-                "correlation": correlation,
-            })
-    candidates.sort(key=lambda c: (
-        c["correlation"]["level"] != "none", c["flagged"], -c["ev"]
+            candidate = _candidate(combo, "odds_target")
+            if candidate and MIN_ODDS <= candidate["odds"] <= MAX_ODDS:
+                odds_candidates.append(candidate)
+    odds_candidates.sort(key=lambda item: (
+        item["correlation"]["level"] != "none",
+        item["flagged"], -item["ev"], -item["prob"]
     ))
 
-    chosen = []
     uses = {}
-    for cand in candidates:
-        if len(chosen) >= MAX_SLIPS:
-            break
-        if any(uses.get(l["key"], 0) >= MAX_USES for l in cand["legs"]):
-            continue
-        for leg in cand["legs"]:
-            uses[leg["key"]] = uses.get(leg["key"], 0) + 1
-        chosen.append(cand)
-    return chosen
+    odds_slips = _select(
+        odds_candidates, ODDS_TARGET_SLIPS, uses, MAX_USES
+    )
+
+    exact_candidates = []
+    if len(pool) >= EXACT_LEGS:
+        for combo in combinations(pool, EXACT_LEGS):
+            if len({leg["team"].casefold() for leg in combo}) != EXACT_LEGS:
+                continue
+            candidate = _candidate(combo, "exact_ten")
+            if candidate:
+                exact_candidates.append(candidate)
+    exact_candidates.sort(key=lambda item: (
+        item["correlation"]["level"] != "none",
+        item["flagged"], -item["ev"], -item["prob"]
+    ))
+    exact_slips = _select(
+        exact_candidates, EXACT_TEN_SLIPS, uses, MAX_USES
+    )
+
+    return odds_slips + exact_slips
 
 
 def describe(number, slip):
-    lines = ["Slip " + str(number) + ": odds " + format(slip["odds"], ".2f")
-             + ", estimated win chance " + format(slip["prob"], ".0%")
-             + " (break-even " + format(1 / slip["odds"], ".0%") + "), "
-             + slip["risk"]]
+    lines = [
+        "Slip " + str(number) + " [" + slip["type"] + "]: "
+        + str(len(slip["legs"])) + " legs, odds "
+        + format(slip["odds"], ".2f")
+        + ", estimated win chance " + format(slip["prob"], ".2%")
+        + " (break-even " + format(1 / slip["odds"], ".2%") + "), "
+        + slip["risk"]
+    ]
     for leg in slip["legs"]:
         note = " [" + ", ".join(leg["flags"]) + "]" if leg["flags"] else ""
-        lines.append("  - " + leg["label"] + ", " + format(leg["prob"], ".0%")
-                     + ", odds " + format(leg["odds"], ".2f") + note)
+        lines.append("  - " + leg["label"] + ", "
+                     + format(leg["prob"], ".1%") + ", odds "
+                     + format(leg["odds"], ".2f") + note)
+    lines.append("  Correlation: " + slip["correlation"]["level"])
     lines.append("  Weakest leg: " + slip["weak"])
     return lines
 
@@ -128,30 +178,41 @@ def main():
     with open(files[-1], newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     slips = build_slips(rows, today)
+    odds_count = sum(1 for slip in slips if slip["type"] == "odds_target")
+    ten_count = sum(1 for slip in slips if slip["type"] == "exact_ten")
     print("Slip builder for " + today + " (from "
           + os.path.basename(files[-1]) + ")")
+    print(f"Odds-target slips: {odds_count}/{ODDS_TARGET_SLIPS} "
+          f"(combined odds {MIN_ODDS:.2f}-{MAX_ODDS:.2f})")
+    print(f"Exact-ten slips: {ten_count}/{EXACT_TEN_SLIPS}")
     if not slips:
         print("No slip qualifies today. No forced slips.")
         return
-    out = []
+    output = []
     for number, slip in enumerate(slips, 1):
         for line in describe(number, slip):
             print(line)
-        out.append({
+        output.append({
             "slip": number,
-            "legs": " + ".join(l["label"] for l in slip["legs"]),
-            "combined_odds": round(slip["odds"], 2),
-            "win_chance": round(slip["prob"], 3),
-            "ev": round(slip["ev"], 3),
-            "risk": slip["risk"], "weak_leg": slip["weak"],
-            "notes": "; ".join(f for l in slip["legs"] for f in l["flags"]),
+            "slip_type": slip["type"],
+            "legs": " + ".join(leg["label"] for leg in slip["legs"]),
+            "leg_count": len(slip["legs"]),
+            "combined_odds": round(slip["odds"], 4),
+            "win_chance": round(slip["prob"], 6),
+            "ev": round(slip["ev"], 4),
+            "risk": slip["risk"],
+            "correlation": slip["correlation"]["level"],
+            "weak_leg": slip["weak"],
+            "notes": "; ".join(
+                flag for leg in slip["legs"] for flag in leg["flags"]
+            ),
         })
     os.makedirs("slips", exist_ok=True)
     path = os.path.join("slips", "slips_" + today + ".csv")
     with open(path, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
-        writer.writerows(out)
+        writer.writerows(output)
 
 
 if __name__ == "__main__":
