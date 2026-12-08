@@ -97,5 +97,22 @@ def test_fixture_window_is_bounded_to_protect_provider_quota():
     with pytest.raises(ValueError, match="between 1 and 20"):
         adapter.fetch_fixtures(
             competition_id="eng_premier_league", league_id=39, season=2026,
-            next_fixtures=21,
+            window_count=21,
         )
+
+
+def test_fetches_recent_historical_fixtures_with_last_window():
+    def handler(request):
+        assert request.url.params["league"] == "39"
+        assert request.url.params["season"] == "2024"
+        assert request.url.params["last"] == "20"
+        return httpx.Response(200, json={"errors": [], "response": []})
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    try:
+        result = ApiSportsFootball(api_key="test-key", client=client).fetch_fixtures(
+            competition_id="eng_premier_league", league_id=39, season=2024,
+            window="last", window_count=20,
+        )
+        assert result["event_count"] == 0
+    finally:
+        client.close()
