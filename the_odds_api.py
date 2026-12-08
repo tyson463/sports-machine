@@ -128,7 +128,9 @@ class TheOddsApi:
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ProviderRequestError("The Odds API event request failed") from exc
+            status_code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            detail = f" (HTTP {status_code})" if status_code is not None else ""
+            raise ProviderRequestError(f"The Odds API event request failed{detail}") from exc
         if not isinstance(payload, list):
             raise ProviderRequestError("The Odds API returned an unexpected events payload")
 
