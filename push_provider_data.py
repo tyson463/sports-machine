@@ -7,8 +7,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-BATCH_SIZE = 100
-MAX_ATTEMPTS = 3
+BATCH_SIZE = 25
+MAX_ATTEMPTS = 4
 
 
 def write_report(report):
@@ -36,17 +36,18 @@ def post_batch(url, token, records, *, field):
     )
     for attempt in range(MAX_ATTEMPTS):
         try:
-            with urlopen(request, timeout=30) as response:
+            with urlopen(request, timeout=45) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as error:
-            if error.code not in (429, 500, 502, 503, 504) or attempt == MAX_ATTEMPTS - 1:
+            if error.code not in (408, 429, 500, 502, 503, 504, 520, 522, 524) or attempt == MAX_ATTEMPTS - 1:
                 try:
                     detail = error.read(500).decode("utf-8", errors="replace").strip()
                 except Exception:
                     detail = ""
                 suffix = f": {detail[:400]}" if detail else ""
+                endpoint = url.partition("://")[2].split("/", 1)[-1]
                 raise RuntimeError(
-                    f"Ingestion API returned HTTP {error.code}{suffix}"
+                    f"Ingestion API {endpoint} returned HTTP {error.code}{suffix}"
                 ) from None
         except (URLError, TimeoutError):
             if attempt == MAX_ATTEMPTS - 1:
