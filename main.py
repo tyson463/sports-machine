@@ -17,6 +17,7 @@ from multi_market_optimizer import generate_slip_proposals
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
 from market_movement import summarize_market_movement
 from slip_builder import build_slips as build_football_slips
+from automatic_slip_service import build_automatic_football_slips
 from sports_market_store import (
     connect as connect_sports_market_db,
     list_event_observations,
@@ -543,6 +544,32 @@ def build_football_slip_proposals(request: dict):
         ],
         "warning": "Probability products assume independence across fixtures and are estimates, not guarantees. No slip is forced when evidence or qualification is insufficient.",
     }
+
+
+@app.get("/slips/football/automatic")
+def build_automatic_football_slip_proposals(
+    max_quote_age_minutes: int = 360,
+    horizon_hours: int = 48,
+    min_bookmakers: int = 3,
+    min_combined_odds: float = 2.50,
+    max_combined_odds: float = 3.00,
+):
+    """Build daily football slips directly from fresh, persisted bookmaker data."""
+    connection = connect_sports_market_db()
+    try:
+        try:
+            return build_automatic_football_slips(
+                connection,
+                max_quote_age_minutes=max_quote_age_minutes,
+                horizon_hours=horizon_hours,
+                min_bookmakers=min_bookmakers,
+                min_combined_odds=min_combined_odds,
+                max_combined_odds=max_combined_odds,
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
 
 
 @app.post("/slips/markets/candidates")
