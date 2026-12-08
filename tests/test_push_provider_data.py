@@ -1,0 +1,69 @@
+import json
+
+import push_provider_data
+from sports_market_store import connect, record_event, record_market_quote
+
+
+def test_push_transfers_events_and_market_quotes_to_separate_protected_endpoints(tmp_path, monkeypatch):
+    database = tmp_path / "provider.sqlite3"
+    connection = connect(database)
+    try:
+        record_event(connection, {
+            "event_id": "push-event-1",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "start_time": "2026-12-10T19:00:00Z",
+            "home_or_player_a": "Arsenal",
+            "away_or_player_b": "Chelsea",
+            "status": "scheduled",
+            "provider": "the_odds_api",
+            "source_observed_at": "2026-12-08T18:00:00Z",
+        })
+        record_market_quote(connection, {
+            "event_id": "push-event-1",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "market": "1x2",
+            "selection": "Arsenal",
+            "odds": 1.9,
+            "provider": "the_odds_api",
+            "bookmaker": "test-book",
+            "captured_at": "2026-12-08T18:00:00Z",
+        })
+    finally:
+        connection.close()
+
+    calls = []
+
+    class Response:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps({"received": 1, "inserted": 1, "replayed": 0}).encode()
+
+    def fake_urlopen(request, timeout):
+        calls.append((request.full_url, json.loads(request.data)))
+        return Response()
+
+    monkeypatch.setenv("SPORTS_MACHINE_API_URL", "https://example.test")
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "test-token")
+    monkeypatch.setenv("SPORTS_MARKET_DB", str(database))
+    monkeypatch.setattr(push_provider_data, "urlopen", fake_urlopen)
+
+    assert push_provider_data.main() == 0
+    assert [url for url, _ in calls] == [
+        "https://example.test/sports/data/ingest/events",
+        "https://example.test/sports/data/ingest/quotes",
+    ]
+    assert list(calls[0][1]) == ["events"]
+    assert list(calls[1][1]) == ["quotes"]
+    assert calls[0][1]["events"][0]["event_id"] == "push-event-1"
+    assert calls[1][1]["quotes"][0]["bookmaker"] == "test-book"
+
+
+def test_push_skips_without_credentials(monkeypatch):
+    monkeypatch.delenv("SPORTS_MACHINE_API_URL", raising=False)
+    monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    assert push_provider_data.main() == 0
