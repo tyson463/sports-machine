@@ -108,6 +108,17 @@ def verify_chain(connection):
             payload = json.loads(row["payload"])
             if _aware_timestamp(payload.get("captured_at")) != row["captured_at"]:
                 return {"valid": False, "verified_records": 0, "failed_id": row["id"]}
+            expected_fixture_key = _canonical({
+                "date": payload.get("fixture", {}).get("date"),
+                "home": payload.get("fixture", {}).get("home"),
+                "away": payload.get("fixture", {}).get("away"),
+                "competition": payload.get("fixture", {}).get("competition"),
+            })
+            if (
+                payload.get("model_version") != row["model_version"]
+                or expected_fixture_key != row["fixture_key"]
+            ):
+                return {"valid": False, "verified_records": 0, "failed_id": row["id"]}
         except (ValueError, TypeError, json.JSONDecodeError):
             return {"valid": False, "verified_records": 0, "failed_id": row["id"]}
         previous_hash = row["record_hash"]
