@@ -1,0 +1,52 @@
+name: Sports Machine Storage Diagnostics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/storage-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+    steps:
+      - name: Probe deployed storage repeatedly
+        run: |
+          : > storage_samples.jsonl
+          for attempt in $(seq 1 12); do
+            curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 \
+              "${SPORTS_MACHINE_API_URL%/}/sports/data/health" >> storage_samples.jsonl
+            printf '\n' >> storage_samples.jsonl
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [json.loads(line) for line in Path("storage_samples.jsonl").read_text().splitlines() if line.strip()]
+          counts = {(int(row.get("event_observations", 0)), int(row.get("market_quotes", 0))) for row in rows}
+          print(f"Health probes: {len(rows)}")
+          print(f"Distinct storage count pairs: {sorted(counts)}")
+          if len(counts) > 1:
+              raise SystemExit("Storage counts differ between requests. The deployed API may be routing requests to instances with separate local SQLite databases.")
+          events, quotes = next(iter(counts))
+          if events < 200 or quotes < 10000:
+              raise SystemExit(
+                  f"Storage is not retaining the full ingestion: found {events} events and {quotes} quotes; expected at least 200 and 10000."
+              )
+          print(f"Storage is consistent and retains {events} event observations and {quotes} market quotes.")
+          PY
+
+      - name: Upload storage diagnostic samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sports-machine-storage-diagnostics
+          path: storage_samples.jsonl
+          if-no-files-found: warn
+          retention-days: 30
