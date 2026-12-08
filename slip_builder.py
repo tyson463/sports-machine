@@ -78,7 +78,7 @@ def _candidate(combo, slip_type):
         "prob": prob,
         "ev": prob * odds - 1,
         "flagged": flagged,
-        "risk": "lower risk" if flagged == 0 and correlation["level"] == "none"
+        "risk": "no flagged risks" if flagged == 0 and correlation["level"] == "none"
                 else "higher risk",
         "weak": min(combo, key=lambda leg: leg["prob"])["label"],
         "correlation": correlation,
