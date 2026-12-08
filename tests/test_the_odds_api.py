@@ -106,3 +106,33 @@ def test_rejects_non_list_provider_payload():
 def test_additional_sport_market_mappings(sport, markets, expected):
     adapter = TheOddsApi(api_key="secret")
     assert set(adapter.map_provider_markets(sport, markets)) == expected
+
+
+@pytest.mark.parametrize("markets", [[], "", ["h2h", ""], [None]])
+def test_rejects_empty_or_malformed_explicit_market_requests(markets):
+    adapter = TheOddsApi(api_key="secret")
+    with pytest.raises(ValueError, match="markets must be a non-empty list"):
+        adapter.fetch_odds(
+            sport_key="basketball_nba",
+            competition_id="nba",
+            sport="basketball",
+            markets=markets,
+        )
+
+
+def test_rejects_duplicate_explicit_market_requests():
+    adapter = TheOddsApi(api_key="secret")
+    with pytest.raises(ValueError, match="cannot contain duplicates"):
+        adapter.fetch_odds(
+            sport_key="basketball_nba",
+            competition_id="nba",
+            sport="basketball",
+            markets=["h2h", "h2h"],
+        )
+
+
+def test_none_market_request_uses_supported_defaults():
+    adapter = TheOddsApi(api_key="secret")
+    assert adapter.map_provider_markets("basketball", ["h2h", "spreads", "totals"]) == [
+        "game_totals", "moneyline", "spread"
+    ]
