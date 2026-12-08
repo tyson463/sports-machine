@@ -18,6 +18,7 @@ from risk_detector import assess_risk
 from value_check import value_check
 from model_version import VERSION as MODEL_VERSION
 from draw_risk import draw_risk
+from bad_day_detector import assess_bad_day
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -39,7 +40,7 @@ FIELDS = [
     "ev", "value_gap",
     "model_version",
     "draw_risk",
-    "picked_at",
+    "picked_at", "day_status", "day_flags",
 ]
 
 
@@ -181,6 +182,7 @@ def main():
             })
 
     picks.sort(key=lambda p: p["top"], reverse=True)
+    day_assessment = assess_bad_day(fixtures, picks, warnings)
 
     high = sum(1 for p in picks if p["confidence"] == "high")
     approved = sum(1 for p in picks if p["win"]["approved"])
@@ -193,11 +195,18 @@ def main():
         f"Predicted: {len(picks)}",
         f"High confidence: {high}",
         f"Win mode approved: {approved}",
+        f"Bad Day Detector: {day_assessment[\"classification\"]}",
+        f"Day recommendation: {day_assessment[\"recommendation\"]}",
         "",
         "In testing the engine was right about 51% of the time overall",
         "and about 60% on high confidence picks.",
         "",
     ]
+
+    for flag in day_assessment["flags"]:
+        lines.append(f"DAY RISK: {flag}")
+    if day_assessment["flags"]:
+        lines.append("")
 
     for warning in warnings:
         lines.append(f"WARNING: {warning}")
@@ -276,6 +285,8 @@ def main():
                 p["challenger"]["agrees"]
             ],
             "picked_at": stamp,
+            "day_status": day_assessment["classification"],
+            "day_flags": "; ".join(day_assessment["flags"]),
         }
 
     def strength(row):
