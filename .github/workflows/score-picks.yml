@@ -14,8 +14,12 @@ jobs:
           python-version: "3.12"
 
       - name: Require locally supplied licensed results
+        shell: bash
         run: |
-          find leagues -type f -name '*.csv' -print -quit | grep -q . || { echo "No licensed historical results found; scoring stopped."; exit 1; }
+          if ! compgen -G "leagues/*/data/*.csv" > /dev/null; then
+            echo "::error::No licensed historical results found under leagues/<league>/data/*.csv; scoring stopped."
+            exit 1
+          fi
 
       - name: Score picks
         run: python score_picks.py
