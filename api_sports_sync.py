@@ -2,7 +2,7 @@
 import json
 import os
 
-from api_sports_football import ApiSportsFootball
+from api_sports_football import ApiSportsFootball, ApiSportsRequestError
 from sports_market_store import connect, record_event
 from sport_market_registry import COMPETITIONS
 
@@ -26,11 +26,23 @@ def sync_mappings(adapter, connection, mappings):
         if competition_id in seen:
             raise ValueError("duplicate API-Sports competition mapping")
         seen.add(competition_id)
-        snapshot = adapter.fetch_fixtures(
-            competition_id=competition_id,
-            league_id=item["league_id"],
-            season=item["season"],
-        )
+        try:
+            snapshot = adapter.fetch_fixtures(
+                competition_id=competition_id,
+                league_id=item["league_id"],
+                season=item["season"],
+            )
+        except ApiSportsRequestError as exc:
+            results.append({
+                "competition_id": competition_id,
+                "league_id": int(item["league_id"]),
+                "season": int(item["season"]),
+                "status": "provider_error",
+                "error": str(exc),
+                "events_received": 0,
+                "events_inserted": 0,
+            })
+            continue
         try:
             inserted = [record_event(connection, event, commit=False) for event in snapshot["events"]]
             connection.commit()
@@ -71,6 +83,8 @@ def main():
             report["events_inserted"] = sum(
                 row["events_inserted"] for row in report["competition_results"]
             )
+            if any(row["status"] == "provider_error" for row in report["competition_results"]):
+                report["status"] = "completed_with_errors"
         finally:
             connection.close()
     else:
@@ -82,6 +96,7 @@ def main():
         "status": report["status"],
         "mappings_configured": report["mappings_configured"],
         "events_inserted": report["events_inserted"],
+        "provider_errors": sum(row.get("status") == "provider_error" for row in report["competition_results"]),
     }, sort_keys=True))
     return 0
 
