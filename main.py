@@ -10,6 +10,12 @@ from football_intelligence_service import analyze_football_fixture
 from sport_market_registry import get_sport, get_competition, list_competitions, coverage_report
 from sports_data_contracts import validate_competition_mapping, validate_event_payload, validate_market_quote
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
+from sports_market_store import (
+    connect as connect_sports_market_db,
+    list_event_observations,
+    list_market_quotes,
+    storage_report,
+)
 
 
 app = FastAPI(
@@ -170,6 +176,41 @@ def discover_odds_api_sports(all_sports: bool = False):
         raise HTTPException(status_code=503, detail=str(error))
     except ProviderRequestError as error:
         raise HTTPException(status_code=502, detail=str(error))
+
+
+@app.get("/sports/data/health")
+def sports_data_health():
+    connection = connect_sports_market_db()
+    try:
+        return storage_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/sports/data/events/{event_id}/observations")
+def sports_event_observations(event_id: str, limit: int = 100):
+    connection = connect_sports_market_db()
+    try:
+        try:
+            return list_event_observations(connection, event_id, limit=limit)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.get("/sports/data/events/{event_id}/quotes")
+def sports_event_quotes(event_id: str, market: str = None, limit: int = 500):
+    connection = connect_sports_market_db()
+    try:
+        try:
+            return list_market_quotes(
+                connection, event_id, market=market, limit=limit
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
 
 
 @app.get("/sports/coverage")
