@@ -135,3 +135,23 @@ def test_sync_rejects_provider_markets_that_do_not_match_internal_markets(tmp_pa
             )
     finally:
         connection.close()
+
+
+def test_sync_rolls_back_entire_snapshot_if_quote_persistence_fails(tmp_path):
+    class InvalidQuoteAdapter(FakeAdapter):
+        def fetch_odds(self, **kwargs):
+            snapshot = super().fetch_odds(**kwargs)
+            snapshot["quotes"][0]["odds"] = 1.0
+            return snapshot
+
+    connection = connect(tmp_path / "atomic.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="greater than 1"):
+            sync_mappings(
+                InvalidQuoteAdapter(), connection, _mapping(),
+                discovered_sports=FakeAdapter().list_sports(),
+            )
+        assert list_event_observations(connection, "sync-event-1") == []
+        assert list_market_quotes(connection, "sync-event-1") == []
+    finally:
+        connection.close()
