@@ -27,6 +27,59 @@ class ApiSportsFootball:
         if not self._api_key:
             raise ApiSportsConfigurationError("API_SPORTS_KEY is not configured")
 
+    def discover_current_leagues(self):
+        """Discover current football leagues and seasons available to this account.
+
+        This is provider metadata only: it does not approve an internal mapping.
+        """
+        url = f"{self._base_url}/leagues"
+        try:
+            if self._client is None:
+                response = httpx.get(
+                    url, params={"current": "true"},
+                    headers={"x-apisports-key": self._api_key}, timeout=25.0,
+                )
+            else:
+                response = self._client.get(
+                    url, params={"current": "true"},
+                    headers={"x-apisports-key": self._api_key}, timeout=25.0,
+                )
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ApiSportsRequestError("API-Sports league discovery failed") from exc
+        if not isinstance(payload, dict) or not isinstance(payload.get("response"), list):
+            raise ApiSportsRequestError("API-Sports returned an unexpected leagues payload")
+        if payload.get("errors"):
+            raise ApiSportsRequestError("API-Sports returned league errors")
+        leagues = []
+        for row in payload["response"]:
+            try:
+                league = row["league"]
+                country = row.get("country") or {}
+                seasons = row.get("seasons") or []
+                leagues.append({
+                    "league_id": int(league["id"]),
+                    "name": str(league["name"]),
+                    "type": str(league.get("type") or "unknown"),
+                    "country": str(country.get("name") or "International"),
+                    "current_seasons": sorted({
+                        int(season["year"]) for season in seasons
+                        if season.get("current") is True and season.get("year") is not None
+                    }),
+                })
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ApiSportsRequestError(
+                    "API-Sports league metadata was malformed"
+                ) from exc
+        return {
+            "provider": self.provider_id,
+            "leagues": leagues,
+            "league_count": len(leagues),
+            "requests_remaining": response.headers.get("x-ratelimit-requests-remaining"),
+            "source_status": "provider_response_received",
+        }
+
     def fetch_fixtures(self, *, competition_id, league_id, season, internal_sport="football"):
         """Fetch a league-season fixture page and normalize its events."""
         if internal_sport != "football":
