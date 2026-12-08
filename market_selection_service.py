@@ -1,0 +1,100 @@
+"""Build traceable market candidates from verified events and stored quotes.
+
+This is an eligibility adapter, not a prediction model. It never invents
+probabilities: only explicitly supplied, validated model estimates qualify.
+"""
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+
+from sports_data_contracts import validate_event_payload, validate_market_quote
+
+
+def build_market_candidates(event, quotes, *, now=None, max_age_seconds=300):
+    """Normalize quotes for one event and explain why each is eligible/excluded."""
+    normalized_event = validate_event_payload(event)
+    if not isinstance(quotes, list):
+        raise ValueError("quotes must be a list")
+    if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or max_age_seconds < 1:
+        raise ValueError("max_age_seconds must be a positive integer")
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must include a timezone")
+    now = now.astimezone(timezone.utc)
+    kickoff = datetime.fromisoformat(normalized_event["start_time"])
+    event_ok = normalized_event["status"] == "scheduled" and kickoff > now
+    results = []
+
+    for raw in quotes:
+        quote = validate_market_quote(raw)
+        if quote["event_id"] != normalized_event["event_id"]:
+            raise ValueError("quote event_id does not match supplied event")
+        if quote["competition_id"] != normalized_event["competition_id"] or quote["sport"] != normalized_event["sport"]:
+            raise ValueError("quote competition or sport does not match supplied event")
+
+        captured = datetime.fromisoformat(quote["captured_at"]).astimezone(timezone.utc)
+        age = (now - captured).total_seconds()
+        reasons = []
+        if not event_ok:
+            reasons.append("event_not_upcoming_scheduled")
+        if age < 0:
+            reasons.append("quote_timestamp_in_future")
+        elif age > max_age_seconds:
+            reasons.append("quote_stale")
+
+        probability = raw.get("model_probability")
+        version = raw.get("model_version")
+        model_status = raw.get("model_status")
+        valid_probability = (
+            isinstance(probability, (int, float))
+            and not isinstance(probability, bool)
+            and math.isfinite(float(probability))
+            and 0 < float(probability) < 1
+        )
+        if not valid_probability:
+            reasons.append("validated_model_probability_missing")
+        if not isinstance(version, str) or not version.strip():
+            reasons.append("model_version_missing")
+        if model_status != "validated":
+            reasons.append("market_model_not_validated")
+
+        identity = {
+            "event_id": quote["event_id"], "market": quote["market"],
+            "selection": quote["selection"], "point": quote["point"],
+            "provider": quote["provider"], "bookmaker": quote["bookmaker"],
+            "captured_at": quote["captured_at"],
+        }
+        candidate_id = hashlib.sha256(
+            json.dumps(identity, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:24]
+        p = float(probability) if valid_probability else None
+        results.append({
+            "candidate_id": candidate_id,
+            "event_id": quote["event_id"],
+            "competition_id": quote["competition_id"],
+            "sport": quote["sport"],
+            "kickoff": normalized_event["start_time"],
+            "participant_a": normalized_event["participant_a"],
+            "participant_b": normalized_event["participant_b"],
+            "market": quote["market"],
+            "selection": quote["selection"],
+            "point": quote["point"],
+            "provider": quote["provider"],
+            "bookmaker": quote["bookmaker"],
+            "odds": quote["odds"],
+            "captured_at": quote["captured_at"],
+            "quote_age_seconds": round(age, 3),
+            "model_probability": p,
+            "model_version": version if isinstance(version, str) else None,
+            "fair_odds": 1 / p if p is not None else None,
+            "expected_value": p * quote["odds"] - 1 if p is not None else None,
+            "eligibility_status": "eligible" if not reasons else "excluded",
+            "exclusion_reasons": reasons,
+            "probability_source_status": (
+                "validated_model" if p is not None and model_status == "validated"
+                and isinstance(version, str) and version.strip()
+                else "unavailable_or_unvalidated"
+            ),
+        })
+    return results
