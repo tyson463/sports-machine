@@ -131,3 +131,34 @@ def list_market_quotes(connection, event_id, market=None, limit=500):
             ORDER BY captured_at DESC, id DESC LIMIT ?
         """, (str(event_id), str(market).strip().lower(), limit)).fetchall()
     return [dict(row) for row in rows]
+
+
+def storage_report(connection):
+    """Return a read-only summary of persisted provider observations."""
+    event_count = connection.execute(
+        "SELECT COUNT(*) AS count FROM sport_event_observations"
+    ).fetchone()["count"]
+    quote_count = connection.execute(
+        "SELECT COUNT(*) AS count FROM sport_market_quotes"
+    ).fetchone()["count"]
+    competition_count = connection.execute(
+        """SELECT COUNT(DISTINCT competition_id) AS count
+        FROM sport_event_observations"""
+    ).fetchone()["count"]
+    sport_count = connection.execute(
+        "SELECT COUNT(DISTINCT sport) AS count FROM sport_event_observations"
+    ).fetchone()["count"]
+    latest_event = connection.execute(
+        "SELECT MAX(observed_at) AS value FROM sport_event_observations"
+    ).fetchone()["value"]
+    latest_quote = connection.execute(
+        "SELECT MAX(captured_at) AS value FROM sport_market_quotes"
+    ).fetchone()["value"]
+    return {
+        "event_observations": event_count,
+        "market_quotes": quote_count,
+        "competitions_with_events": competition_count,
+        "sports_with_events": sport_count,
+        "latest_event_observed_at": latest_event,
+        "latest_quote_captured_at": latest_quote,
+    }
