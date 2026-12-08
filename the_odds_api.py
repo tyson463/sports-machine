@@ -119,9 +119,20 @@ class TheOddsApi:
         market_map = _MARKET_MAP.get(sport)
         if not market_map:
             raise ValueError("sport is not supported by this adapter")
-        requested = list(markets or market_map)
-        if not requested or any(item not in market_map for item in requested):
-            raise ValueError("requested markets are not supported for this sport")
+        requested = list(market_map) if markets is None else markets
+        if (
+            not isinstance(requested, list)
+            or not requested
+            or any(not isinstance(item, str) or not item.strip() for item in requested)
+        ):
+            raise ValueError("markets must be a non-empty list of provider market keys")
+        if len(set(requested)) != len(requested):
+            raise ValueError("markets cannot contain duplicates")
+        unsupported = sorted(set(requested) - set(market_map))
+        if unsupported:
+            raise ValueError(
+                f"requested markets are not supported for {sport}: {', '.join(unsupported)}"
+            )
         params = {
             "apiKey": self._api_key,
             "regions": regions,
