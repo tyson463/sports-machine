@@ -56,7 +56,7 @@ def sync_mappings(adapter, connection, mappings):
             "league_id": int(item["league_id"]),
             "season": int(item["season"]),
             "window": str(item.get("window", "next")),
-            "window_count": int(item.get("window_count", 20)),
+            "window_count": int(item["window_count"]) if item.get("window") in {"next", "last"} else None,
             "status": "events_ingested",
             "events_received": len(snapshot["events"]),
             "events_inserted": sum(row["inserted"] for row in inserted),
