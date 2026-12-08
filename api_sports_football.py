@@ -118,7 +118,9 @@ class ApiSportsFootball:
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ApiSportsRequestError("API-Sports fixture request failed") from exc
+            status_code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            detail = f" (HTTP {status_code})" if status_code is not None else f" ({type(exc).__name__})"
+            raise ApiSportsRequestError(f"API-Sports fixture request failed{detail}") from exc
         if not isinstance(payload, dict) or not isinstance(payload.get("response"), list):
             raise ApiSportsRequestError("API-Sports returned an unexpected fixtures payload")
         if payload.get("errors"):
