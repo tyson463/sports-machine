@@ -2,7 +2,7 @@ import csv
 import glob
 import os
 from datetime import datetime, timezone
-from itertools import combinations
+from itertools import combinations, islice
 
 from correlation_detector import assess_correlation
 
@@ -133,7 +133,7 @@ def build_slips(rows, today):
 
     exact_candidates = []
     if len(pool) >= EXACT_LEGS:
-        for combo in combinations(pool, EXACT_LEGS):
+        for combo in islice(combinations(pool, EXACT_LEGS), 5000):
             if len({leg["team"].casefold() for leg in combo}) != EXACT_LEGS:
                 continue
             candidate = _candidate(combo, "exact_ten")
