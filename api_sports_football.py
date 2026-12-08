@@ -47,11 +47,17 @@ class ApiSportsFootball:
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ApiSportsRequestError("API-Sports league discovery failed") from exc
+            status_code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            detail = f" (HTTP {status_code})" if status_code is not None else f" ({type(exc).__name__})"
+            raise ApiSportsRequestError(f"API-Sports league discovery failed{detail}") from exc
         if not isinstance(payload, dict) or not isinstance(payload.get("response"), list):
             raise ApiSportsRequestError("API-Sports returned an unexpected leagues payload")
         if payload.get("errors"):
-            raise ApiSportsRequestError("API-Sports returned league errors")
+            # Provider error bodies are useful for distinguishing an account/plan
+            # restriction from a transient outage. Keep the excerpt bounded and
+            # never include request headers or credentials.
+            details = str(payload.get("errors"))[:400]
+            raise ApiSportsRequestError(f"API-Sports returned league errors: {details}")
         leagues = []
         for row in payload["response"]:
             try:
