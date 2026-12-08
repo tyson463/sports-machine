@@ -222,7 +222,7 @@ def provider_coverage_report(connection):
         quote_stats = connection.execute("""
             SELECT COUNT(*) AS quote_count,
                    COUNT(DISTINCT market) AS markets_observed,
-                   COUNT(DISTINCT bookmaker) AS bookmakers_observed,
+                   COUNT(DISTINCT NULLIF(bookmaker, '')) AS bookmakers_observed,
                    MAX(captured_at) AS latest_quote_captured_at
             FROM sport_market_quotes
             WHERE competition_id = ?
