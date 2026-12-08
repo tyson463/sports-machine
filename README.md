@@ -233,7 +233,7 @@ The GitHub Actions workflow `.github/workflows/provider-sync.yml` is
 **manual-dispatch only** so provider quota is not consumed on an automatic
 schedule. It requires one GitHub Actions secret, `THE_ODDS_API_KEY`. An
 optional repository variable, `THE_ODDS_API_MAPPINGS`, can hold a JSON array
-of reviewed mappings. If that variable is absent, the scheduled workflow performs discovery only
+of reviewed mappings. If that variable is absent, the manually triggered workflow performs discovery only
 and uploads a provider catalogue report; it does not request odds. A successful
 discovery-only run is not evidence that fixtures or odds were ingested. The mappings variable is configuration, not a credential.
 
@@ -257,7 +257,7 @@ The example is a configuration shape, not a claim that every market is
 available on every account or in every region. Provider discovery and
 competition-level verification must happen before adding production mappings.
 The workflow stores the SQLite database and per-run discovery/ingestion report
-as downloadable run artifacts; this is scheduled batch collection, not a
+as downloadable run artifacts; this is manually triggered batch collection, not a
 continuously mounted production database or a real-time live-score feed.
 
 
@@ -294,7 +294,7 @@ because those details were not present in the legacy records.
 ### Odds movement intelligence
 
 `market_movement.py` compares first and latest stored prices only when event,
-market, selection, bookmaker, and line point match. It reports shortening,
+provider, market, selection, bookmaker, and line point match. It reports shortening,
 drifting, unchanged, or insufficient observations, plus raw implied-probability
 movement. The API endpoint is
 `GET /sports/data/events/{event_id}/movement`, with optional filters for
@@ -310,3 +310,11 @@ by sending `model_status: validated`; the model version must be registered
 for the exact sport, competition, and market with a validation report, sample
 size, and timezone-aware validation timestamp. The registry is intentionally
 empty until a market model has passed chronological, out-of-sample validation.
+
+
+The public candidate endpoint does not accept caller-supplied model probabilities
+as trusted evidence. Internal model estimates are passed separately by
+server-side code and are eligible only when their exact model version and
+sport/competition/market scope appear in the trusted registry. Until a validated
+model is registered and connected to that internal path, public candidate
+requests remain excluded from probability-backed slip generation.
