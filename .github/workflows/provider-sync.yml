@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/provider-sync.yml"
+      - "api_sports_sync.py"
+      - "api_sports_football.py"
   # Four refreshes per day keep fixture feeds current while respecting provider quotas.
   # GitHub Actions schedule uses UTC.
   schedule:
