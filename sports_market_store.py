@@ -294,6 +294,7 @@ def storage_report(connection):
         "SELECT MAX(captured_at) AS value FROM sport_market_quotes"
     ).fetchone()["value"]
     return {
+        "storage_backend": "postgresql" if getattr(connection, "dialect", "sqlite") == "postgres" else "sqlite",
         "event_observations": event_count,
         "market_quotes": quote_count,
         "competitions_with_events": competition_count,
