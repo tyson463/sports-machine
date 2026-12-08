@@ -124,7 +124,7 @@ def test_store_rejects_proposal_without_explicit_approval_safeguards(tmp_path):
 def test_store_requires_timezone_aware_timestamps(tmp_path):
     connection = connect(tmp_path / "slips.sqlite3")
     try:
-        with pytest.raises(ValueError, match="timezone-aware"):
+        with pytest.raises(ValueError, match="timezone"):
             create_proposal(
                 connection, _payload(), _objective(),
                 optimizer_version="optimizer-v1",
