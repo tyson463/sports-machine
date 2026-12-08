@@ -15,6 +15,7 @@ BASE_URL = "https://api.the-odds-api.com/v4"
 _MARKET_MAP = {
     "football": {"h2h": "1x2", "totals": "totals"},
     "basketball": {"h2h": "moneyline", "spreads": "spread", "totals": "game_totals"},
+    "tennis": {"h2h": "match_winner", "spreads": "game_handicap", "totals": "total_games"},
     "baseball": {"h2h": "moneyline", "spreads": "run_line", "totals": "game_totals"},
     "ice_hockey": {"h2h": "moneyline", "spreads": "puck_line", "totals": "game_totals"},
     "american_football": {"h2h": "moneyline", "spreads": "point_spread", "totals": "game_totals"},
