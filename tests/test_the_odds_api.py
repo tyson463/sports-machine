@@ -93,3 +93,16 @@ def test_rejects_non_list_provider_payload():
             sport="basketball",
         )
     client.close()
+
+
+
+@pytest.mark.parametrize("sport,markets,expected", [
+    ("cricket", ["h2h", "totals"], {"match_winner", "match_totals"}),
+    ("rugby_union", ["h2h", "spreads", "totals"], {"match_winner", "handicap", "match_totals"}),
+    ("handball", ["h2h"], {"match_winner"}),
+    ("mma", ["h2h"], {"fight_winner"}),
+    ("boxing", ["h2h"], {"fight_winner"}),
+])
+def test_additional_sport_market_mappings(sport, markets, expected):
+    adapter = TheOddsApi(api_key="secret")
+    assert set(adapter.map_provider_markets(sport, markets)) == expected
