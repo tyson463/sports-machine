@@ -227,6 +227,24 @@ If no key is configured, the API returns HTTP 503 with a configuration
 message. Provider outages or invalid provider responses return HTTP 502.
 
 
+### Second provider: API-Sports football fixtures
+
+`api_sports_football.py` is a separate read-only fixture adapter for the
+official API-Sports football API. It authenticates with the
+`x-apisports-key` header, requests fixtures by provider league ID and season,
+normalizes them into the common event contract, and stores observations through
+the same append-only database. The scheduled workflow supports the
+`API_SPORTS_KEY` secret and the optional
+`API_SPORTS_FOOTBALL_MAPPINGS` repository variable. Each mapping contains
+`competition_id`, `league_id`, and `season`; league IDs must be checked
+against the provider's own league catalogue before enabling a mapping.
+
+This connector currently covers football fixtures only. It does not imply that
+other API-Sports products are subscribed, mapped, or connected. It is a second
+provider source for football events, not yet an independently reconciled
+multi-source truth layer. Provider keys and mappings must remain in GitHub
+Secrets/Variables, never in source files.
+
 ### Fixture-first provider ingestion
 
 The scheduled provider sync can ingest fixtures independently of odds using
