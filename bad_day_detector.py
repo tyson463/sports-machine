@@ -36,6 +36,10 @@ def assess_bad_day(fixtures, picks, warnings=None):
         1 for p in picks
         if (p.get("challenger") or {}).get("agrees") is False
     )
+    trap_rated = sum(
+        1 for p in picks
+        if str((p.get("trap") or {}).get("level", "")).upper() == "TRAP"
+    )
     missing_odds = sum(1 for p in picks if not p.get("odds"))
     unanalysed = max(0, len(fixtures) - len(picks))
 
@@ -55,11 +59,16 @@ def assess_bad_day(fixtures, picks, warnings=None):
         flags.append(f"{elevated_draw} pick(s) have elevated draw risk")
     if disagreements:
         flags.append(f"{disagreements} pick(s) challenged by the independent model")
+    if trap_rated:
+        flags.append(f"{trap_rated} pick(s) have a TRAP-level assessment")
 
     if not picks:
         classification = "UNKNOWN"
         recommendation = "Insufficient analysed fixtures; do not build slips"
-    elif high_risk + high_draw >= max(2, ceil(len(picks) * 0.5)):
+    elif (
+        high_risk + high_draw >= max(2, ceil(len(picks) * 0.5))
+        or trap_rated >= max(2, ceil(len(picks) * 0.5))
+    ):
         classification = "BAD"
         recommendation = "Skip or sharply reduce exposure; do not force slips"
     elif flags:
@@ -81,6 +90,7 @@ def assess_bad_day(fixtures, picks, warnings=None):
             "high_draw_risk": high_draw,
             "elevated_draw_risk": elevated_draw,
             "challenger_disagreements": disagreements,
+            "trap_rated": trap_rated,
             "missing_odds": missing_odds,
             "data_warnings": len(warnings),
         },
