@@ -17,6 +17,7 @@ def test_fetches_and_normalizes_football_fixtures():
     def handler(request):
         assert request.headers["x-apisports-key"] == "test-key"
         assert request.url.params["league"] == "39"
+        assert request.url.params["next"] == "20"
         return httpx.Response(200, json={"errors": [], "response": [{
             "fixture": {
                 "id": 12345, "date": "2026-12-10T19:00:00+00:00",
@@ -89,3 +90,12 @@ def test_league_discovery_rejects_provider_errors():
             ApiSportsFootball(api_key='secret-key', client=client).discover_current_leagues()
     finally:
         client.close()
+
+
+def test_fixture_window_is_bounded_to_protect_provider_quota():
+    adapter = ApiSportsFootball(api_key="test-key")
+    with pytest.raises(ValueError, match="between 1 and 20"):
+        adapter.fetch_fixtures(
+            competition_id="eng_premier_league", league_id=39, season=2026,
+            next_fixtures=21,
+        )
