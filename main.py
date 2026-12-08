@@ -12,6 +12,7 @@ from sports_data_contracts import validate_competition_mapping, validate_event_p
 from market_selection_service import build_market_candidates
 from market_dependency import analyze_market_dependencies
 from multi_market_optimizer import generate_slip_proposals
+from multi_market_optimizer import generate_slip_proposals
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
 from market_movement import summarize_market_movement
 from sports_market_store import (
@@ -335,6 +336,18 @@ def analyze_slip_market_dependencies(request: dict):
 @app.post("/slips/generate")
 def generate_slips(request: dict):
     """Generate unapproved proposals; same-event multi-market is fail-closed."""
+    try:
+        return generate_slip_proposals(
+            request.get("candidates"),
+            request.get("objective", {}),
+        )
+    except (TypeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@app.post("/slips/markets/optimize")
+def optimize_market_slips(request: dict):
+    """Generate bounded, unapproved combine/distribute proposals."""
     try:
         return generate_slip_proposals(
             request.get("candidates"),
