@@ -10,8 +10,7 @@ from sport_market_registry import COMPETITIONS, SPORTS
 
 EVENT_STATUSES = {"scheduled", "live", "finished", "postponed", "cancelled"}
 _REQUIRED_EVENT_FIELDS = {
-    "event_id", "competition_id", "sport", "start_time",
-    "home_or_player_a", "away_or_player_b", "status",
+    "event_id", "competition_id", "sport", "start_time", "status",
 }
 
 
@@ -75,6 +74,14 @@ def validate_event_payload(event):
     missing = sorted(_REQUIRED_EVENT_FIELDS - set(event))
     if missing:
         raise ValueError(f"missing event fields: {', '.join(missing)}")
+    has_raw_participants = (
+        "home_or_player_a" in event and "away_or_player_b" in event
+    )
+    has_normalized_participants = (
+        "participant_a" in event and "participant_b" in event
+    )
+    if not (has_raw_participants or has_normalized_participants):
+        raise ValueError("event requires both participant fields")
 
     competition_id = str(event["competition_id"]).strip().lower()
     competition = COMPETITIONS.get(competition_id)
@@ -84,8 +91,12 @@ def validate_event_payload(event):
     if sport != competition["sport"]:
         raise ValueError("event sport does not match competition")
     event_id = str(event["event_id"]).strip()
-    side_a = str(event["home_or_player_a"]).strip()
-    side_b = str(event["away_or_player_b"]).strip()
+    side_a = str(
+        event["home_or_player_a"] if has_raw_participants else event["participant_a"]
+    ).strip()
+    side_b = str(
+        event["away_or_player_b"] if has_raw_participants else event["participant_b"]
+    ).strip()
     if not event_id or not side_a or not side_b:
         raise ValueError("event_id and both participants are required")
     if side_a.casefold() == side_b.casefold():
