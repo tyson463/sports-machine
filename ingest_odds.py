@@ -10,12 +10,13 @@ secrets, never command-line arguments or source files.
 import argparse
 import json
 
+from sports_data_quality import assess_snapshot_quality
 from sports_market_store import connect, record_event, record_market_quote
 from the_odds_api import TheOddsApi
 
 
 def ingest(adapter, connection, *, sport_key, competition_id, sport, regions, markets):
-    """Fetch, validate and append one provider snapshot."""
+    """Fetch, quality-check and append one provider snapshot."""
     snapshot = adapter.fetch_odds(
         sport_key=sport_key,
         competition_id=competition_id,
@@ -23,6 +24,15 @@ def ingest(adapter, connection, *, sport_key, competition_id, sport, regions, ma
         regions=regions,
         markets=markets,
     )
+    quality = assess_snapshot_quality(snapshot)
+    if quality["status"] == "REJECT":
+        return {
+            "provider": snapshot.get("provider"),
+            "status": "rejected",
+            "quality": quality,
+            "events_inserted": 0,
+            "quotes_inserted": 0,
+        }
     event_results = [record_event(connection, event) for event in snapshot["events"]]
     quote_results = [record_market_quote(connection, quote) for quote in snapshot["quotes"]]
     return {
@@ -31,7 +41,8 @@ def ingest(adapter, connection, *, sport_key, competition_id, sport, regions, ma
         "quotes_received": snapshot["quote_count"],
         "events_inserted": sum(item["inserted"] for item in event_results),
         "quotes_inserted": sum(item["inserted"] for item in quote_results),
-        "status": "ingested",
+        "quality": quality,
+        "status": "ingested" if quality["status"] == "ACCEPT" else "ingested_with_review",
     }
 
 
@@ -58,7 +69,7 @@ def main(argv=None):
             markets=markets,
         )
         print(json.dumps(result, sort_keys=True))
-        return 0
+        return 0 if result["status"] != "rejected" else 2
     finally:
         connection.close()
 
