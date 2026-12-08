@@ -288,3 +288,14 @@ because those details were not present in the legacy records.
   bookmakers, and latest timestamps for every registered competition. It
   distinguishes `NOT_CONNECTED`, `EVENTS_ONLY`, and `ODDS_AVAILABLE`
   without changing a competition's model-validation status.
+
+
+### Odds movement intelligence
+
+`market_movement.py` compares first and latest stored prices only when event,
+market, selection, bookmaker, and line point match. It reports shortening,
+drifting, unchanged, or insufficient observations, plus raw implied-probability
+movement. The API endpoint is
+`GET /sports/data/events/{event_id}/movement`, with optional filters for
+market, selection, bookmaker, and point. This is descriptive price history;
+it does not claim sharp-money activity, value, or predictive edge.
