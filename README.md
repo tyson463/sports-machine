@@ -183,8 +183,11 @@ platform's sport-specific catalogue. The scheduled workflow currently uses
 16 provider-verified active football keys for fixture-only ingestion; it does
 not request odds yet. The first credential-backed run received and persisted
 201 fixture events across those 16 competitions. Repeated event snapshots are
-idempotent. Odds ingestion remains disabled until market availability, quota
-costs, bookmaker coverage and quote quality are reviewed. A successful API
+idempotent. The combined GitHub Actions database artifact contained 5,825
+event observations across 18 unique competitions and zero market-quote rows;
+this artifact is not yet the deployed service's persistent database. Odds
+ingestion remains disabled until market availability, quota costs, bookmaker
+coverage and quote quality are reviewed. A successful API
 response proves only that the provider returned data and the payload passed
 structural validation; it does not validate predictions.
 
