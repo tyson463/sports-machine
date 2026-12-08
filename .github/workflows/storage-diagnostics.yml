@@ -19,17 +19,13 @@ jobs:
     steps:
       - name: Probe deployed storage repeatedly (diagnostic revision)
         run: |
-          : > storage_samples.jsonl
-          for attempt in $(seq 1 12); do
-            curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 \
-              -H "Cache-Control: no-cache" \
-              "${SPORTS_MACHINE_API_URL%/}/sports/data/health?probe=${GITHUB_RUN_ID}-${attempt}" >> storage_samples.jsonl
-            printf '\n' >> storage_samples.jsonl
-          done
+          mkdir -p storage_samples
+          seq 1 12 | xargs -I{} -P 12 sh -c 'curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/sports/data/health?probe=${GITHUB_RUN_ID}-{}" -o "storage_samples/{}.json"'
           python - <<'PY'
           import json
           from pathlib import Path
-          rows = [json.loads(line) for line in Path("storage_samples.jsonl").read_text().splitlines() if line.strip()]
+          files = sorted(Path("storage_samples").glob("*.json"))
+          rows = [json.loads(path.read_text()) for path in files]
           counts = {(int(row.get("event_observations", 0)), int(row.get("market_quotes", 0))) for row in rows}
           print(f"Health probes: {len(rows)}")
           print(f"Distinct storage count pairs: {sorted(counts)}")
@@ -48,6 +44,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sports-machine-storage-diagnostics
-          path: storage_samples.jsonl
+          path: storage_samples/*.json
           if-no-files-found: warn
           retention-days: 30
