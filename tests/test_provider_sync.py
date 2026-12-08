@@ -111,3 +111,18 @@ def test_sync_requires_explicit_provider_market_keys(tmp_path):
             )
     finally:
         connection.close()
+
+
+def test_sync_rejects_provider_markets_that_do_not_match_internal_markets(tmp_path):
+    connection = connect(tmp_path / "mismatched-market.sqlite3")
+    try:
+        mapping = _mapping()
+        mapping[0]["markets"] = ["spread"]
+        mapping[0]["provider_markets"] = ["h2h"]
+        with pytest.raises(ValueError, match="map exactly"):
+            sync_mappings(
+                FakeAdapter(), connection, mapping,
+                discovered_sports=FakeAdapter().list_sports(),
+            )
+    finally:
+        connection.close()
