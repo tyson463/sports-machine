@@ -83,11 +83,13 @@ def test_discovers_current_leagues_and_seasons():
 
 def test_league_discovery_rejects_provider_errors():
     client = httpx.Client(transport=httpx.MockTransport(
-        lambda request: httpx.Response(200, json={'errors': {'token': 'invalid'}, 'response': []})
+        lambda request: httpx.Response(200, json={'errors': {'plan': 'access denied'}, 'response': []})
     ))
     try:
-        with pytest.raises(ApiSportsRequestError, match='league errors'):
+        with pytest.raises(ApiSportsRequestError, match='league errors') as error:
             ApiSportsFootball(api_key='secret-key', client=client).discover_current_leagues()
+        assert "access denied" in str(error.value)
+        assert "secret-key" not in str(error.value)
     finally:
         client.close()
 
