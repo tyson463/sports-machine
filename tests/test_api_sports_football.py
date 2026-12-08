@@ -49,3 +49,43 @@ def test_rejects_provider_errors_without_leaking_credentials():
         assert "secret-key" not in str(error.value)
     finally:
         client.close()
+
+
+
+def test_discovers_current_leagues_and_seasons():
+    def handler(request):
+        assert request.url.path.endswith('/leagues')
+        assert request.url.params['current'] == 'true'
+        assert request.headers['x-apisports-key'] == 'test-key'
+        return httpx.Response(200, headers={'x-ratelimit-requests-remaining': '99'}, json={
+            'errors': [], 'response': [{
+                'league': {'id': 39, 'name': 'Premier League', 'type': 'League'},
+                'country': {'name': 'England'},
+                'seasons': [
+                    {'year': 2025, 'current': False},
+                    {'year': 2026, 'current': True},
+                ],
+            }]
+        })
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    try:
+        result = ApiSportsFootball(api_key='test-key', client=client).discover_current_leagues()
+        assert result['league_count'] == 1
+        assert result['leagues'][0] == {
+            'league_id': 39, 'name': 'Premier League', 'type': 'League',
+            'country': 'England', 'current_seasons': [2026],
+        }
+        assert result['requests_remaining'] == '99'
+    finally:
+        client.close()
+
+
+def test_league_discovery_rejects_provider_errors():
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={'errors': {'token': 'invalid'}, 'response': []})
+    ))
+    try:
+        with pytest.raises(ApiSportsRequestError, match='league errors'):
+            ApiSportsFootball(api_key='secret-key', client=client).discover_current_leagues()
+    finally:
+        client.close()
