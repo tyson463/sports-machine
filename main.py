@@ -9,6 +9,7 @@ from fixture_service import save_fixture, get_fixtures
 from football_intelligence_service import analyze_football_fixture
 from sport_market_registry import get_sport, get_competition, list_competitions, coverage_report
 from sports_data_contracts import validate_competition_mapping, validate_event_payload, validate_market_quote
+from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
 
 
 app = FastAPI(
@@ -154,6 +155,21 @@ def list_sports():
         {"id": sport_id, **definition}
         for sport_id, definition in SPORTS.items()
     ]
+
+
+@app.get("/sports/providers/the-odds-api/sports")
+def discover_odds_api_sports(all_sports: bool = False):
+    """Return account-visible provider sport keys; no internal mapping is implied."""
+    try:
+        return {
+            "provider": "the_odds_api",
+            "mapping_required": True,
+            "sports": TheOddsApi().list_sports(all_sports=all_sports),
+        }
+    except ProviderConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except ProviderRequestError as error:
+        raise HTTPException(status_code=502, detail=str(error))
 
 
 @app.get("/sports/coverage")
