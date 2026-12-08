@@ -11,6 +11,12 @@ BATCH_SIZE = 100
 MAX_ATTEMPTS = 3
 
 
+def write_report(report):
+    path = os.getenv("SPORTS_MACHINE_PUSH_REPORT", "provider_push.json")
+    with open(path, "w", encoding="utf-8") as report_file:
+        json.dump(report, report_file, indent=2, sort_keys=True)
+
+
 def batches(items, size):
     for start in range(0, len(items), size):
         yield items[start:start + size]
@@ -46,6 +52,14 @@ def main():
     token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
     db_path = os.getenv("SPORTS_MARKET_DB", "sports_market_data.sqlite3")
     if not api_url or not token:
+        report = {
+            "status": "skipped",
+            "events_received": 0, "events_inserted": 0, "events_replayed": 0,
+            "quotes_received": 0, "quotes_inserted": 0, "quotes_replayed": 0,
+            "batches": 0,
+            "message": "API URL or shared ingestion token is not configured; no transfer was attempted.",
+        }
+        write_report(report)
         print("Ingestion push skipped: API URL or shared token is not configured.")
         return 0
     if not os.path.isfile(db_path):
@@ -78,6 +92,8 @@ def main():
             for key in ("received", "inserted", "replayed"):
                 totals[f"{field}_{key}"] += int(result.get(key, 0))
             totals["batches"] += 1
+    report = {"status": "completed", **totals, "message": "Provider event and quote transfer completed."}
+    write_report(report)
     print(
         "Provider ingestion push complete: "
         f"{totals['events_received']} events ({totals['events_inserted']} inserted, "
@@ -92,5 +108,12 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:
+        write_report({
+            "status": "failed",
+            "events_received": 0, "events_inserted": 0, "events_replayed": 0,
+            "quotes_received": 0, "quotes_inserted": 0, "quotes_replayed": 0,
+            "batches": 0,
+            "message": str(error),
+        })
         print(f"Provider ingestion push failed: {error}", file=sys.stderr)
         raise SystemExit(1)
