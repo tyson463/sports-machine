@@ -74,6 +74,9 @@ uvicorn main:app --reload
 - `POST /sports/contracts/competition-mapping/validate` — validate provider competition mapping
 - `POST /sports/contracts/event/validate` — validate a normalized event payload
 - `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
+- `GET /slips/football/automatic` — generate current unapproved football slip proposals from fresh persisted 1X2 bookmaker quotes (default 72-hour horizon)
+- `GET /sports/data/health` — inspect persisted event and odds storage health
+- `GET /sports/data/coverage` — inspect observed provider coverage by competition
 
 ## Data licensing and production readiness
 
@@ -443,3 +446,17 @@ The workflow skips the push safely when the GitHub secret is absent. After confi
 ### Protected provider transfer
 
 The scheduled provider workflow pushes normalized event observations and bookmaker market quotes separately to the deployed API using bounded, authenticated, idempotent batches. Configure `SPORTS_MACHINE_INGEST_TOKEN` as a GitHub Actions secret and the same value on the deployment; no credential is stored in the repository. API-Sports league-discovery errors are recorded in the run report and cause that provider's fixture requests to be skipped to protect quota; they do not prevent transfer from the other provider.
+
+
+## Daily live football proposals
+
+The deployed API exposes the live proposal endpoint directly:
+
+- **Live proposals:** https://sports-machine-3.onrender.com/slips/football/automatic?horizon_hours=72
+- **API documentation:** https://sports-machine-3.onrender.com/docs
+
+The endpoint reads persisted provider events and bookmaker quotes and generates proposals on request. It does not place bets. Proposals require manual review and approval. Its probability figures are derived from bookmaker consensus; they are not independently validated model predictions, and combined probabilities assume leg independence.
+
+The scheduled GitHub Actions provider-sync workflow also generates an automatic-football-slips artifact and includes the full proposal legs in the run summary. The artifact is a historical snapshot of that run; use the live API endpoint for a fresh calculation against currently stored quotes.
+
+Current proposal filters require at least three bookmakers per event, quotes no older than six hours, a 72-hour kickoff horizon, and combined odds from 2.50 to 3.00. Ukrainian club names on the explicit exclusion list are filtered; this is a best-effort name-based exclusion, not a complete authoritative country registry.
