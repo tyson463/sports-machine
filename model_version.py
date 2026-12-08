@@ -1,5 +1,5 @@
 # Change VERSION whenever the engine's logic or weights change.
-VERSION = "2026-12-08-b"
+VERSION = "2026-12-08-c"
 
 HISTORY = [
     ("2026-12-05", "baseline", "Engine, Elo, form and venue, odds blend"),
@@ -9,4 +9,6 @@ HISTORY = [
     ("2026-12-08-b", "trap and evidence reliability",
      "Unified trap score in daily picks; provenance-aware reliability scoring; "
      "malformed evidence fails closed"),
+    ("2026-12-08-c", "trap-aware bad day gate",
+     "Day-level risk gate now considers concentration of TRAP-rated fixtures"),
 ]
