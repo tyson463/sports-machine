@@ -554,7 +554,7 @@ def build_automatic_football_slip_proposals(
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 3.00,
 ):
-    """Build daily football slips directly from fresh, persisted bookmaker data."""
+    """Build daily football slips across the next 72 hours from fresh persisted odds."""
     connection = connect_sports_market_db()
     try:
         try:
