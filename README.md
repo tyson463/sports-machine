@@ -30,7 +30,7 @@ Development in progress. The repository contains a working Python prediction pip
 | Bookmaker Challenger | Partial: odds blend, market comparison, and value checks |
 | Correlation Detector | Initial implementation: shared-risk and league-concentration checks in slip construction |
 | Slip Builder | Implemented: up to 10 odds-target slips (2.50–3.00) and up to 10 exact-ten slips, subject to qualification and risk gates |
-| Results Tracker | Partial: dated pick CSVs and result scoring |
+| Results Tracker | Dated pick scoring plus append-only source-aware result observations; conflicting source outcomes are marked DISPUTED |
 | Failure Intelligence | Partial: failure report utilities |
 | Prediction Autopsy | Initial dedicated module: accuracy, log loss, Brier score, confidence calibration, and inspectable misses |
 | Self-Improvement Engine | Partial: tuning and validation scripts; no controlled promotion process |
@@ -78,3 +78,8 @@ GitHub Actions runs the automated pytest suite on pushes and pull requests. Hist
 Daily picks runs append a decision snapshot to a separate SQLite database (`sports_machine_evidence.sqlite3` by default). Each record includes the fixture, model version, probabilities, WIN MODE result, risk and trap assessments, odds, and local data-source references. Records are hash-chained so edits or changes to earlier records can be detected by `python verify_evidence_vault.py`.
 
 The current local CSV feeds are explicitly recorded as **unconfirmed** because the pipeline does not yet retain authoritative provider and observation-time metadata. For deployment, configure `SPORTS_MACHINE_EVIDENCE_DB` to a durable storage path; an ephemeral container filesystem is not a durable evidence store.
+
+
+## Results Tracker
+
+The `results_tracker.py` module stores timestamped result observations with their source. It distinguishes `SINGLE_SOURCE`, `MULTI_SOURCE_AGREEMENT`, `DISPUTED`, and `PENDING`; conflicting outcomes are never silently overwritten. It can share the Evidence Vault SQLite connection, but external result-feed ingestion and automated reconciliation are still pending.
