@@ -282,3 +282,9 @@ different bookmakers and distinguishing lines such as -3.5 from -4.5.
 Existing SQLite quote tables are migrated to the expanded schema on
 initialization; old rows are retained with blank bookmaker/point metadata
 because those details were not present in the legacy records.
+
+
+- `GET /sports/data/coverage` — reports provider observations, markets,
+  bookmakers, and latest timestamps for every registered competition. It
+  distinguishes `NOT_CONNECTED`, `EVENTS_ONLY`, and `ODDS_AVAILABLE`
+  without changing a competition's model-validation status.
