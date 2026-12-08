@@ -17,7 +17,7 @@ jobs:
     env:
       SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
     steps:
-      - name: Probe deployed storage repeatedly
+      - name: Probe deployed storage repeatedly (diagnostic revision)
         run: |
           : > storage_samples.jsonl
           for attempt in $(seq 1 12); do
