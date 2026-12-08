@@ -19,6 +19,7 @@ from value_check import value_check
 from model_version import VERSION as MODEL_VERSION
 from draw_risk import draw_risk
 from bad_day_detector import assess_bad_day
+from trap_detector import assess_trap
 
 TOP_COUNT = 20
 ENGINE_SHARE = 0.25
@@ -36,7 +37,7 @@ FIELDS = [
     "blend_pick", "blend_prob",
     "win_approved", "win_reason",
     "challenger_pick", "challenger_prob", "challenger_agrees",
-    "risk_level", "risk_flags",
+    "risk_level", "risk_flags", "trap_score", "trap_level", "trap_flags",
     "ev", "value_gap",
     "model_version",
     "draw_risk",
@@ -182,6 +183,14 @@ def main():
             })
 
     picks.sort(key=lambda p: p["top"], reverse=True)
+    for p in picks:
+        p["trap"] = assess_trap(
+            risk=p["risk"],
+            draw_risk=p["drawrisk"],
+            challenger=p["challenger"],
+            value=p["value"],
+            market_available=bool(p["odds"]),
+        )
     day_assessment = assess_bad_day(fixtures, picks, warnings)
 
     high = sum(1 for p in picks if p["confidence"] == "high")
@@ -216,12 +225,24 @@ def main():
     lines.append(f"Strongest {TOP_COUNT} picks:")
     for p in picks[:TOP_COUNT]:
         lines.append(describe(p))
+        lines.append(
+            f"  Trap assessment: {p['trap']['level']} "
+            f"({p['trap']['score']}/100)"
+        )
+        for flag in p["trap"]["flags"]:
+            lines.append(f"    TRAP FLAG: {flag}")
 
     if len(picks) > TOP_COUNT:
         lines.append("")
         lines.append("Remaining picks:")
         for p in picks[TOP_COUNT:]:
             lines.append(describe(p))
+            lines.append(
+                f"  Trap assessment: {p['trap']['level']} "
+                f"({p['trap']['score']}/100)"
+            )
+            for flag in p["trap"]["flags"]:
+                lines.append(f"    TRAP FLAG: {flag}")
 
     if skipped:
         lines.append("")
@@ -272,6 +293,9 @@ def main():
             "draw_risk": p["drawrisk"]["level"],
             "risk_level": p["risk"]["level"],
             "risk_flags": "; ".join(p["risk"]["flags"]),
+            "trap_score": p["trap"]["score"],
+            "trap_level": p["trap"]["level"],
+            "trap_flags": "; ".join(p["trap"]["flags"]),
             "ev": p["value"]["ev"] if p["value"]["ev"] is not None else "",
             "value_gap": (
                 p["value"]["gap"] if p["value"]["gap"] is not None else ""
