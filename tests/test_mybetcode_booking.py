@@ -79,3 +79,17 @@ def test_rejects_code_that_does_not_load_back_as_three_legs(monkeypatch):
     slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
     with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
         adapter.create_mybetcode_booking_code(slip, "secret", bookmakers=["sportybet:ke"])
+
+
+def test_stops_destination_rotation_after_provider_rate_limit(monkeypatch):
+    attempts = []
+    def fake_request(path, api_key, payload=None, params=None, timeout=25):
+        if path == "/generate":
+            attempts.append(payload["bookie"])
+            raise MyBetCodeError("MyBetCode rejected /generate (HTTP 429): Rate limit exceeded.")
+        raise AssertionError("lookup must not run after a failed generate")
+    monkeypatch.setattr(adapter, "_request", fake_request)
+    slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
+    with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
+        adapter.create_mybetcode_booking_code(slip, "secret", bookmakers=["sportybet:ke", "bangbet"])
+    assert attempts == ["sportybet:ke"]
