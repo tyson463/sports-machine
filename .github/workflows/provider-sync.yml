@@ -37,12 +37,13 @@ jobs:
         id: any_provider_credentials
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          THE_ODDS_API_ENABLED: ${{ vars.THE_ODDS_API_ENABLED || 'false' }}
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
           API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
         shell: bash
         run: |
-          if [ -n "$THE_ODDS_API_KEY" ] || [ -n "$ODDSPAPI_API_KEY" ] || { [ -n "$API_SPORTS_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; }; then
+          if { [ -n "$THE_ODDS_API_KEY" ] && [ "$THE_ODDS_API_ENABLED" = "true" ]; } || [ -n "$ODDSPAPI_API_KEY" ] || { [ -n "$API_SPORTS_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; }; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
             echo "At least one provider can supply or transfer market data."
           else
@@ -54,14 +55,19 @@ jobs:
         id: credentials
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          THE_ODDS_API_ENABLED: ${{ vars.THE_ODDS_API_ENABLED || 'false' }}
         shell: bash
         run: |
-          if [ -n "$THE_ODDS_API_KEY" ]; then
+          if [ -n "$THE_ODDS_API_KEY" ] && [ "$THE_ODDS_API_ENABLED" = "true" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Provider credential is configured."
+            echo "The Odds API is enabled and its credential is configured."
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Provider credential is absent; this run will skip external requests."
+            if [ -n "$THE_ODDS_API_KEY" ]; then
+              echo "The Odds API is disabled by the quota-protection switch."
+            else
+              echo "The Odds API credential is absent; external requests are skipped."
+            fi
           fi
 
       - name: Record skipped run when provider credential is absent
@@ -70,15 +76,18 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+          import os
+          enabled = os.environ.get("THE_ODDS_API_ENABLED", "false").lower() == "true"
+          configured = bool(os.environ.get("THE_ODDS_API_KEY"))
           Path("provider_discovery.json").write_text(json.dumps({
               "provider": "the_odds_api",
-              "status": "not_configured",
+              "status": "disabled_by_quota_protection" if configured and not enabled else "not_configured",
               "sports_discovered": 0,
               "mappings_configured": 0,
               "events_inserted": 0,
               "quotes_inserted": 0,
               "competitions_rejected": 0,
-              "message": "THE_ODDS_API_KEY is not configured; no provider request was made."
+              "message": "The Odds API was disabled by quota protection or its key is absent; no provider request was made."
           }, indent=2, sort_keys=True))
           PY
 
