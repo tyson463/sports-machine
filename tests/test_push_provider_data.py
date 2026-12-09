@@ -1,5 +1,6 @@
 import io
 import json
+from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError
 
 import push_provider_data
@@ -14,12 +15,12 @@ def test_push_transfers_quotes_with_matching_events_atomically(tmp_path, monkeyp
             "event_id": "push-event-1",
             "competition_id": "eng_premier_league",
             "sport": "football",
-            "start_time": "2026-12-10T19:00:00Z",
+            "start_time": (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat(),
             "home_or_player_a": "Arsenal",
             "away_or_player_b": "Chelsea",
             "status": "scheduled",
             "provider": "the_odds_api",
-            "source_observed_at": "2026-12-08T18:00:00Z",
+            "source_observed_at": datetime.now(timezone.utc).isoformat(),
         })
         record_market_quote(connection, {
             "event_id": "push-event-1",
@@ -30,7 +31,7 @@ def test_push_transfers_quotes_with_matching_events_atomically(tmp_path, monkeyp
             "odds": 1.9,
             "provider": "the_odds_api",
             "bookmaker": "test-book",
-            "captured_at": "2026-12-08T18:00:00Z",
+            "captured_at": datetime.now(timezone.utc).isoformat(),
         })
     finally:
         connection.close()
