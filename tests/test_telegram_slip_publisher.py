@@ -9,7 +9,7 @@ def sample_slip():
             {
                 "sport_name": "Football", "competition": "Premier League",
                 "participant_a": f"Team {i}", "participant_b": f"Opponent {i}",
-                "market": "1x2", "selection": f"Team {i}", "odds": 1.4,
+                "market": "1x2", "selection": f"Team {i}", "odds": 1.4, "point": None,
                 "kickoff": "2026-12-10T18:00:00Z",
                 "price_checked_at": "2026-12-09T17:00:00Z",
                 "bookmakers": ["Book A", "Book B", "Book C"],
@@ -73,3 +73,21 @@ def test_publish_validation_rejects_started_or_near_kickoff_fixture():
         leg["kickoff"] = (now + timedelta(minutes=3)).isoformat()
     with pytest.raises(ValueError, match="started or is too close"):
         _validate_slip_for_publish(slip, now=now)
+
+
+def test_formats_line_point_so_over_under_is_unambiguous():
+    slip = sample_slip()
+    for leg in slip["legs"]:
+        leg["market"] = "totals"
+        leg["selection"] = "Under"
+        leg["point"] = 2.5
+    message = _format_slip(slip, "2026-12-09T17:05:00Z")
+    assert message.count("Under (line 2.5) @ 1.4") == 3
+
+
+def test_rejects_line_market_without_point():
+    slip = sample_slip()
+    slip["legs"][0]["market"] = "totals"
+    slip["legs"][0]["point"] = None
+    with pytest.raises(ValueError, match="missing its handicap/total point"):
+        _format_slip(slip, "2026-12-09T17:05:00Z")
