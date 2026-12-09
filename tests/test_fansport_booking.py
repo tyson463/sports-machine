@@ -74,3 +74,41 @@ def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
 def test_missing_api_key_fails_closed():
     with pytest.raises(fb.FanSportBookingError, match="not configured"):
         fb.create_fansport_booking_code(sample_slip(), "")
+
+
+def test_handicap_selection_label_resolves_plain_team_outcome():
+    leg = {
+        "participant_a": "Al-Faisaly FC",
+        "participant_b": "Al-Khaleej Club",
+        "market": "asian_handicap",
+        "selection": "Al-Khaleej Club (+1.5)",
+        "point": -1.5,
+    }
+    assert fb._desired_outcome(leg) == "away"
+
+
+def test_handicap_market_matching_preserves_exact_line_and_away_side():
+    leg = {
+        "participant_a": "Al-Faisaly FC",
+        "participant_b": "Al-Khaleej Club",
+        "market": "asian_handicap",
+        "selection": "Al-Khaleej Club (+1.5)",
+        "point": -1.5,
+        "odds": 1.205,
+    }
+    event = {
+        "event_id": "event-handicap",
+        "home": "Al-Faisaly FC",
+        "away": "Al-Khaleej Club",
+        "markets": [{
+            "canonical_market": "Asian Handicap",
+            "line": "-1.5",
+            "outcomes": [{
+                "canonical_outcome": "away",
+                "key": "away-plus-1-5",
+                "odds": "1.205",
+                "available": True,
+            }],
+        }],
+    }
+    assert fb._find_market(leg, event)["key"] == "away-plus-1-5"
