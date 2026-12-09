@@ -330,14 +330,14 @@ jobs:
         if: always() && steps.any_provider_credentials.outputs.configured == 'true'
         continue-on-error: true
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 3 --retry-all-errors --retry-delay 5 -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/health?ready=${GITHUB_RUN_ID}" -o /dev/null
 
       - name: Push provider events and odds quotes to deployed Sports Machine API
         if: always() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           SPORTS_MACHINE_PUSH_REPORT: provider_push.json
@@ -346,7 +346,7 @@ jobs:
       - name: Verify deployed storage after provider transfer
         if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
             -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/sports/data/health?probe=${GITHUB_RUN_ID}" -o deployed_storage_health.json
@@ -423,7 +423,7 @@ jobs:
       - name: Generate automatic multi-sport slips from deployed live data
         if: success() && steps.any_provider_credentials.outputs.configured == 'true' && steps.quote_freshness.outputs.fresh == 'true'
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
             -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
