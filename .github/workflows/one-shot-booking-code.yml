@@ -1,0 +1,217 @@
+name: Sports Machine One-shot Booking Code Delivery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/one-shot-booking-code.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sports-machine-pipeline-ledger
+  cancel-in-progress: false
+
+jobs:
+  refresh-build-book-and-send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify required credentials without exposing them
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ODDSPAPI_API_KEY SPORTS_MACHINE_INGEST_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID FANSPORT_MBC_API_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "Required credential is missing: ${name}"
+              exit 1
+            fi
+          done
+          echo "All required credentials are present; values remain masked."
+
+      - name: Verify existing production API
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            "${SPORTS_MACHINE_API_URL%/}/health?booking_run=${GITHUB_RUN_ID}" -o /dev/null
+          echo "Existing production API is responding."
+
+      - name: Refresh three football fixtures within the six-request quota budget
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+          ODDSPAPI_REQUEST_BUDGET: "6"
+          ODDSPAPI_MAX_ODDS_REQUESTS: "3"
+          ODDSPAPI_SPORTS_PER_RUN: "1"
+          ODDSPAPI_FIXTURES_PER_SPORT: "3"
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+        run: |
+          set -euo pipefail
+          python oddspapi_sync.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("oddspapi_sync.json").read_text())
+          print("Provider status:", report.get("status"))
+          print("Provider requests:", report.get("requests_made"))
+          print("Mapped fixtures:", report.get("events_inserted"))
+          print("Quotes received:", report.get("quotes_received"))
+          if report.get("status") != "completed":
+              raise SystemExit("OddsPapi did not complete the controlled refresh.")
+          if int(report.get("events_inserted", 0)) < 3:
+              raise SystemExit("Fewer than three mapped football fixtures were refreshed.")
+          if int(report.get("quotes_received", 0)) == 0:
+              raise SystemExit("The provider returned no usable bookmaker quotes.")
+          if int(report.get("requests_made", 0)) > 6:
+              raise SystemExit("Provider request budget was exceeded.")
+          PY
+
+      - name: Transfer refreshed events and quotes into existing PostgreSQL
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          SPORTS_MACHINE_PUSH_REPORT: provider_push.json
+        run: |
+          set -euo pipefail
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("provider_push.json").read_text())
+          print("Transfer status:", report.get("status"))
+          print("Events transferred:", report.get("events_received"))
+          print("Quotes transferred:", report.get("quotes_received"))
+          if report.get("status") != "completed":
+              raise SystemExit("Provider data transfer failed.")
+          if int(report.get("quotes_received", 0)) == 0:
+              raise SystemExit("No fresh provider quotes passed the transfer filter.")
+          PY
+
+      - name: Verify shared production storage and quote freshness
+        id: storage
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
+            --retry 5 --retry-all-errors --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/sports/data/health?booking_run=${GITHUB_RUN_ID}" \
+            -o deployed_storage_health.json
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          health = json.loads(Path("deployed_storage_health.json").read_text())
+          stamp = health.get("latest_quote_captured_at")
+          if health.get("storage_backend") != "postgresql":
+              raise SystemExit("Production is not using the shared PostgreSQL backend.")
+          if int(health.get("market_quotes", 0)) <= 0 or not stamp:
+              raise SystemExit("Production has no persisted bookmaker quotes.")
+          captured = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+          if captured.tzinfo is None:
+              captured = captured.replace(tzinfo=timezone.utc)
+          age = (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds() / 60
+          print("PostgreSQL event observations:", health.get("event_observations"))
+          print("PostgreSQL market quotes:", health.get("market_quotes"))
+          print("Latest quote age (minutes):", round(age, 2))
+          if age < 0 or age > 15:
+              raise SystemExit("The latest stored quote is outside the strict 15-minute publication window.")
+          PY
+
+      - name: Generate exact-three-leg proposals from verified production data
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 60 \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&preview=false&booking_run=${GITHUB_RUN_ID}" \
+            -o automatic_multi_sport_slips.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("automatic_multi_sport_slips.json").read_text())
+          slips = data.get("slips", [])
+          print("Fresh candidates:", data.get("candidate_count", 0))
+          print("Eligible exact-three-leg slips:", len(slips))
+          if not slips:
+              raise SystemExit("No proposal passed the live market, freshness, and three-distinct-fixture rules.")
+          if any(s.get("leg_count") != 3 or len(s.get("legs", [])) != 3 for s in slips):
+              raise SystemExit("The proposal engine returned a slip that is not exactly three legs.")
+          PY
+
+      - name: Create verified FanSport booking code and send Telegram message
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          SLIPS_JSON: automatic_multi_sport_slips.json
+          TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python telegram_slip_publisher.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("telegram_slip_delivery.json").read_text())
+          print("Telegram delivery status:", report.get("status"))
+          print("Messages confirmed:", report.get("messages_sent"))
+          if report.get("status") != "sent" or int(report.get("messages_sent", 0)) < 1:
+              raise SystemExit("No verified booking-code message was confirmed by Telegram.")
+          PY
+
+      - name: Persist successful Telegram publication ledger
+        if: success()
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add telegram_published_slips.json
+          if git diff --cached --quiet; then
+            echo "No new publication ledger entry to commit."
+          else
+            git commit -m "Record verified booking-code Telegram delivery"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload provider, proposal, storage, and Telegram reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-shot-booking-code-delivery
+          path: |
+            oddspapi_sync.json
+            provider_push.json
+            deployed_storage_health.json
+            automatic_multi_sport_slips.json
+            telegram_slip_delivery.json
+          if-no-files-found: warn
+          retention-days: 30
