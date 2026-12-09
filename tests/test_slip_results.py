@@ -114,3 +114,27 @@ def test_results_runner_sends_one_message_only_after_all_legs_finish(tmp_path, m
     )
     assert again["result_messages_sent"] == 0
     assert len(sent) == 1
+
+
+def test_future_fixtures_do_not_trigger_score_api_requests(tmp_path, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_PUBLISHED_LEDGER", str(tmp_path / "ledger.json"))
+
+    class NoCallAdapter:
+        def fetch_scores(self, **kwargs):
+            raise AssertionError("Scores should not be requested before the expected finish window.")
+
+    slip = {
+        "slip_number": 10,
+        "legs": [_leg(f"future-{i}", "Alpha FC") for i in range(1, 4)],
+    }
+    for leg in slip["legs"]:
+        leg["kickoff"] = "2026-12-10T18:00:00Z"
+    ledger = {"version": 1, "published": [{"slip": slip, "result_notified": False}]}
+    report = runner.settle_ledger(
+        ledger,
+        [{"competition_id": "eng_premier_league", "provider_sport_key": "soccer_epl"}],
+        NoCallAdapter(), token="token", chat_id="@channel",
+        now=datetime(2026, 12, 9, 20, 0, tzinfo=timezone.utc),
+    )
+    assert report["score_sport_requests"] == 0
+    assert report["result_messages_sent"] == 0
