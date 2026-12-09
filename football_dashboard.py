@@ -11,13 +11,13 @@ def football_dashboard():
 </style></head><body>
 <header><div class="eyebrow">Multi-sport intelligence</div><h1>Sports Machine Desk</h1><div class="sub">Cross-sport market snapshot · proposals require human review</div><div class="toolbar"><button id="refresh">Refresh live data</button><span class="status" id="status" role="status">Waiting for first refresh</span></div></header>
 <main><div class="grid"><div class="stat"><span>Eligible proposals</span><strong id="slip-count">—</strong></div><div class="stat"><span>Candidate fixtures</span><strong id="candidate-count">—</strong></div><div class="stat"><span>Snapshot time (EAT)</span><strong id="snapshot" style="font-size:17px">—</strong></div><div class="stat"><span>Proposal status</span><strong id="state" style="font-size:19px">—</strong></div></div>
-<div class="warning">Market consensus is not an independently validated prediction. Combined probabilities assume independent fixtures. This dashboard never places bets; review fixture details and current team information separately.</div>
+<div class="warning">This is a limited public preview. Full proposal history and the complete candidate feed require an active Premium account. Market consensus is not an independently validated prediction. Combined probabilities assume independent fixtures. No bets are placed automatically.</div>
 <section><h2>Proposal shortlist</h2><div id="slips" class="slips"><div class="empty">Refresh to load the latest stored market data.</div></div></section>
 <section><h2>Saved slip history</h2><div id="history" class="candidate-list"><div class="empty">Saved snapshots will appear here after the first refresh.</div></div></section>
 <section><h2>Sport coverage</h2><div id="sport-coverage" class="candidate-list"><div class="empty">No coverage loaded yet.</div></div></section>
 <section><h2>Qualified candidate pool</h2><div id="candidates" class="candidate-list"><div class="empty">No data loaded yet.</div></div></section>
 <section class="panel"><h2>Data filters</h2><div id="filters" class="muted">Awaiting live response.</div></section>
-<footer>Sports Machine · All registered sports · supported winner and over/under markets · No automated bet placement · <a href="/slips/history">Slip history API</a> · <a href="/docs">API documentation</a></footer></main>
+<footer>Sports Machine · All registered sports · supported market families · No automated bet placement · <a href="/account">Premium account / sign in</a> · <a href="/docs">API documentation</a></footer></main>
 <script>
 const el=id=>document.getElementById(id);
 const fmtPct=n=>Number.isFinite(Number(n))?(Number(n)*100).toFixed(1)+"%":"—";
