@@ -24,6 +24,10 @@ The public desk and public saved-snapshot endpoint are now limited to a one-slip
 
 Sign-in failures are rate-limited in the shared database: five failures per normalized email or twenty failures per source IP within fifteen minutes trigger a temporary 429 response with a 15-minute retry window. Only keyed HMAC digests of email/IP identifiers are stored in the attempt table; raw source IPs are not persisted. Successful sign-in clears the email's failure history. Configure `LOGIN_RATE_LIMIT_PEPPER` as a long random Render secret so the pseudonymous identifiers are not derived from a public fallback value.
 
+## Renewal behavior
+
+Customers can request a manual renewal during the final seven days of the latest paid subscription. A renewal paid early is queued to begin at the end of the already-paid period, preserving unused days rather than overlapping or replacing them. Renewals are never charged automatically. If a subscription has more than seven days remaining, checkout stays blocked; after expiry, a new paid period begins immediately after verified payment.
+
 ## Payment safety
 
 The browser cannot activate Premium. The backend creates the payment amount and associates it with the authenticated user before contacting Daraja. The callback is treated as a notification, not proof of payment. Before activation, the server:
