@@ -339,3 +339,43 @@ def test_prediction_markets_and_exchanges_do_not_count_as_sportsbooks(db):
             })
     result = build_multi_sport_slips(db, now=now)
     assert result["candidate_pool"] == []
+
+
+
+def test_market_quote_scan_is_scoped_to_fresh_supported_sports_and_columns(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="fresh-basketball", sport="basketball",
+        competition="nba", a="Boston", b="New York", market="moneyline",
+        outcomes=[("Boston", 1.6, None), ("New York", 2.4, None)],
+    )
+    seed(
+        db, now - timedelta(hours=12), event_id="old-football",
+        sport="football", competition="eng_premier_league",
+        a="Arsenal", b="Chelsea", market="1x2",
+        outcomes=[("Arsenal", 1.6, None), ("Chelsea", 2.4, None), ("Draw", 4.0, None)],
+    )
+
+    class QueryRecordingConnection:
+        def __init__(self, wrapped):
+            self.wrapped = wrapped
+            self.quote_query = None
+
+        def execute(self, sql, params=()):
+            if "FROM sport_market_quotes" in sql:
+                self.quote_query = (sql, params)
+            return self.wrapped.execute(sql, params)
+
+    recording = QueryRecordingConnection(db)
+    result = build_multi_sport_slips(
+        recording, now=now, sports=["basketball"], max_quote_age_minutes=15
+    )
+
+    assert result["candidate_count"] == 1
+    assert result["candidate_pool"][0]["event_id"] == "fresh-basketball"
+    sql, params = recording.quote_query
+    assert "captured_at >= ?" in sql
+    assert "sport IN (" in sql
+    assert "payload_json" not in sql
+    assert "basketball" in params
+    assert "football" not in params
