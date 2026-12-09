@@ -314,7 +314,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         "sports_selected": [], "fixtures_seen": 0, "events_inserted": 0,
         "quotes_received": 0, "quotes_inserted": 0, "unknown_competitions": 0,
         "odds_requests_made": 0, "requests_made": 0, "request_budget": int(request_budget),
-        "odds_requested": True,
+        "odds_requested": False,
     }
     own_client = client is None
     client = client or httpx.Client(timeout=45)
@@ -324,6 +324,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         subscription = _active_subscription(account)
         if not subscription:
             report.update(status="inactive_subscription", message="No active OddsPapi subscription.")
+            Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
         limit = int(subscription.get("request_limit") or 0)
         used = int(subscription.get("request_count") or 0)
@@ -332,6 +333,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         budget = min(int(request_budget), remaining + 1)
         if budget < 4:
             report.update(status="skipped_quota_guard", message="Insufficient remaining requests for a safe multi-sport snapshot.")
+            report["requests_made"] = 1
+            Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
 
         markets = _get(client, "markets", {"language": "en"}, api_key)
@@ -350,6 +353,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         )
         if odds_per_sport < 1:
             report.update(status="skipped_quota_guard", message="Request budget leaves no safe odds lookups.")
+            report["requests_made"] = 2
+            Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
 
         connection = connect()
@@ -389,6 +394,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             eligible.sort(key=lambda item: item[0])
             report["fixtures_seen"] += len(eligible)
             for _, fixture, competition_id, mapped_sport in eligible[:odds_per_sport]:
+                report["odds_requested"] = True
                 odds = _get(client, "odds", {
                     "fixtureId": fixture["fixtureId"], "language": "en", "verbosity": 3,
                 }, api_key)
