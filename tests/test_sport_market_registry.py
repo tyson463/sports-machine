@@ -26,7 +26,7 @@ def test_competition_readiness_reflects_configured_provider_mappings_without_cla
     assert all(item["data_status"] == "provider_mapped" for item in configured)
     assert all(item["data_status"] == "not_connected" for item in planned)
     assert all(item["validation"] == "not_tested" for item in COMPETITIONS.values())
-    assert get_competition("nba")["markets_enabled"] == ["moneyline"]
+    assert get_competition("nba")["markets_enabled"] == ["moneyline", "game_totals"]
     assert get_competition("atp_tour")["status"] == "planned"
 
 
