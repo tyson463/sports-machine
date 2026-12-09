@@ -75,6 +75,7 @@ uvicorn main:app --reload
 - `POST /sports/contracts/event/validate` — validate a normalized event payload
 - `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
 - `GET /slips/football/automatic` — generate current unapproved football slip proposals from fresh persisted 1X2 bookmaker quotes (default 72-hour horizon)
+- `GET /slips/automatic` — generate unapproved cross-sport proposals from fresh stored winner and over/under markets across all 14 registered sports; only sports with qualifying provider data contribute candidates
 - `GET /dashboard` — mobile-friendly live football proposal dashboard with refresh, shortlist, candidate pool, and filter provenance
 - `GET /sports/data/health` — inspect persisted event and odds storage health
 - `GET /sports/data/coverage` — inspect observed provider coverage by competition
@@ -105,6 +106,12 @@ The `results_tracker.py` module stores timestamped result observations with thei
 The initial `live_intelligence_monitor.py` module validates externally supplied fixture updates, requires timezone-aware observation timestamps, applies category-specific freshness windows, deduplicates events, and emits explicit REVIEW, UNCONFIRMED, STALE, INFO, or NO_DATA alerts. Critical categories include lineups, injuries, suspensions, kickoff changes, and venue changes.
 
 This is an assessment contract, not a connected live feed: `provider_connected` and `monitoring_active` remain false until a real provider adapter and scheduled ingestion are configured. A fresh event marked verified is only structurally traceable; source authority still requires independent provider validation. Alerts require human review and do not automatically alter predictions.
+
+## Multi-sport slip generation
+
+The `/slips/automatic` endpoint evaluates all registered sports against fresh stored event and bookmaker observations. It currently supports complete winner markets (including two-way and three-way outcomes) and matched over/under lines. It requires at least three bookmakers per candidate by default, checks quote freshness and snapshot consistency, selects at most one market per event, and prevents fixtures from repeating across the published proposal shortlist.
+
+The response reports per-sport event, quote, candidate and proposal participation. Sports with no mapped provider data are explicitly reported as unavailable; the system never fabricates selections to force every sport into a slip. The proposal probabilities are no-vig bookmaker consensus, not independently validated model probabilities. Combined probabilities assume cross-event independence and are not certified. All proposals require human review; no bet placement is performed. The legacy football endpoint remains available for backward compatibility.
 
 ## Sports & Markets Intelligence Wing
 
