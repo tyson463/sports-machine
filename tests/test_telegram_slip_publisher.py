@@ -253,4 +253,4 @@ def test_publisher_falls_back_to_verified_mybetcode_when_fansport_unavailable(tm
     assert report["status"] == "sent"
     assert report["messages_sent"] == 1
     assert "VERIFIED BOOKING CODE (MyBetCode): ABC123" in sent[0]
-    assert "Bookmaker: sportybet:ke | Code verified by load-back." in sent[0]
+    assert "Bookmaker: sportybet:ke | Code verified by bookmaker slip load-back." in sent[0]
