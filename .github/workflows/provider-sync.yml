@@ -139,7 +139,7 @@ jobs:
       - name: Sync quota-aware OddsPapi fixtures and markets
         if: steps.oddspapi_credentials.outputs.configured == 'true'
         env:
-          ODDSPAPI_API_KEY: \${{ secrets.ODDSPAPI_API_KEY }}
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           ODDSPAPI_REQUEST_BUDGET: "8"
           ODDSPAPI_MAX_ODDS_REQUESTS: "4"
           ODDSPAPI_FIXTURES_PER_SPORT: "2"
