@@ -3,7 +3,7 @@
 This publisher deliberately rejects any proposal that is not exactly three legs.
 It never publishes raw provider odds and never places bets.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -21,6 +21,45 @@ def _utc(value):
         return parsed.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     except (TypeError, ValueError):
         return "Not supplied"
+
+
+def _parse_aware_time(value):
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
+                               kickoff_buffer_minutes=5):
+    """Fail closed on stale prices, started/near-start events, or duplicate fixtures."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("Publication clock must be timezone-aware.")
+    now = now.astimezone(timezone.utc)
+    legs = slip.get("legs")
+    if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
+        raise ValueError("Only slips containing exactly three legs may be published.")
+
+    cutoff = now - timedelta(minutes=max_age_minutes)
+    kickoff_floor = now + timedelta(minutes=kickoff_buffer_minutes)
+    event_ids = []
+    for leg in legs:
+        event_id = leg.get("event_id")
+        if not event_id:
+            raise ValueError("A leg is missing its provider fixture ID.")
+        event_ids.append(str(event_id))
+        checked_at = _parse_aware_time(leg.get("price_checked_at"))
+        kickoff = _parse_aware_time(leg.get("kickoff"))
+        if checked_at is None or checked_at < cutoff or checked_at > now:
+            raise ValueError("A leg has a missing, stale, or future price timestamp.")
+        if kickoff is None or kickoff <= kickoff_floor:
+            raise ValueError("A fixture has started or is too close to kickoff.")
+    if len(set(event_ids)) != 3:
+        raise ValueError("A slip must contain three distinct fixtures.")
 
 
 def _format_slip(slip, generated_at):
@@ -91,6 +130,7 @@ def main():
         "messages_sent": 0,
         "slips_available": 0,
         "slips_rejected_not_three_legs": 0,
+        "slips_rejected_stale_or_invalid": 0,
         "message_ids": [],
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
     }
@@ -116,11 +156,16 @@ def main():
                 if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
                     report["slips_rejected_not_three_legs"] += 1
                     continue
+                try:
+                    _validate_slip_for_publish(slip)
+                except ValueError:
+                    report["slips_rejected_stale_or_invalid"] += 1
+                    continue
                 publishable.append(slip)
             if not publishable:
                 report.update(
                     status="no_qualifying_three_leg_slips",
-                    message="No generated proposal contained exactly three legs; nothing was published.",
+                    message="No proposal passed exact-three-leg, distinct-fixture, fresh-price and future-kickoff checks; nothing was published.",
                 )
             else:
                 for slip in publishable:
