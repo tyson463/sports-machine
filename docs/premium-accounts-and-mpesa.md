@@ -12,6 +12,7 @@ The account and billing foundation is in the Sports Machine API:
 - `POST /billing/mpesa/stk-push` starts a server-created KES payment for the signed-in account.
 - `POST /billing/mpesa/callback` receives Safaricom's asynchronous STK callback.
 - `GET /billing/payments/{payment_id}` exposes only the signed-in user's payment status.
+- `POST /billing/payments/{payment_id}/verify` allows the signed-in owner to request one server-side Daraja reconciliation if the asynchronous callback is delayed or missed.
 - `GET /premium/me` returns the server-side Premium entitlement.
 - `/premium/slips/*` endpoints return the full feed/history only to accounts with an active subscription.
 
