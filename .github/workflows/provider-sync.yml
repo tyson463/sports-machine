@@ -340,6 +340,7 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
+          QUOTE_FRESHNESS_MINUTES: "15"
           SPORTS_MACHINE_PUSH_REPORT: provider_push.json
         run: python push_provider_data.py
 
