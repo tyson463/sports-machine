@@ -15,6 +15,7 @@ A code is included only after provider load-back confirms it is valid and contai
 - Default destination order is SportyBet Kenya, BangBet, then NairaBet. Override with `MYBETCODE_BOOKMAKERS`.
 - It does not silently omit unmatched selections. `skip_unresolved=false` is mandatory and load-back must report exactly three selections.
 - The adapter has been tested with mocked API responses only. No live MyBetCode key or live booking-code result has been verified.
+- The published free API tier is limited to 5 requests/day and 50/month, test-mode keys only. Live code generation requires a plan that enables live keys. Each generation and load-back lookup consumes request quota.
 - MyBetCode's published free API tier is test-mode only. A live key requires a plan that enables live keys. Do not assume a free test key can publish a live customer booking code.
 
 ## Credits and quotas are not interchangeable
