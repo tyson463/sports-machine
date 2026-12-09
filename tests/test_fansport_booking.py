@@ -165,3 +165,12 @@ def test_exact_fixture_match_accepts_common_club_suffix_differences(monkeypatch)
 
 def test_team_key_maps_al_faisaly_harmah_to_al_faisaly():
     assert fb._team_key("Al-Faisaly Harmah") == fb._team_key("Al-Faisaly FC")
+
+
+def test_team_key_normalizes_verified_european_club_display_names():
+    assert fb._team_key("Hapoel Be`er Sheva FC") == fb._team_key("Hapoel Be'er Sheva")
+    assert fb._team_key("Juventus Turin") == fb._team_key("Juventus")
+    assert fb._team_key("FC Ararat-Armenia") == fb._team_key("Ararat - Armenia")
+    assert fb._team_key("N.E.C.") == fb._team_key("NEC Nijmegen")
+    assert fb._team_key("SK Sturm Graz") == fb._team_key("Sturm Graz")
+    assert fb._team_key("AZ Alkmaar") == fb._team_key("AZ")
