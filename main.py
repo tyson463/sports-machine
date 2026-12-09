@@ -601,7 +601,18 @@ def get_multi_sport_slip_history(limit: int = 20):
     try:
         try:
             snapshots = list_slip_snapshots(connection, limit=limit)
-            return {"count": len(snapshots), "snapshots": snapshots}
+            # The public endpoint exposes archive metadata only; full payloads
+            # are available through the Premium endpoint after entitlement checks.
+            public_snapshots = [
+                {
+                    "snapshot_id": item["snapshot_id"],
+                    "generated_at": item["generated_at"],
+                    "status": item["status"],
+                    "slip_count": item["slip_count"],
+                }
+                for item in snapshots
+            ]
+            return {"count": len(public_snapshots), "snapshots": public_snapshots}
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error))
     finally:
