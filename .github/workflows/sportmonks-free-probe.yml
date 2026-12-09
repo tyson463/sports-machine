@@ -2,6 +2,11 @@ name: Sportmonks Free Plan Probe
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sportmonks-free-probe.yml'
+      - 'sportmonks_football.py'
 
 permissions:
   contents: read
