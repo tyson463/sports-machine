@@ -173,6 +173,7 @@ def format_result_message(entry, leg_results):
             f"{index}. {leg.get('participant_a')} vs {leg.get('participant_b')}",
             f"   Selection: {leg.get('market')} | {leg.get('selection')}",
             f"   Final score: {score} | {result.get('status', 'PENDING')}",
+            *([f"   Note: {result['reason']}"] if result.get("status") == "REVIEW" and result.get("reason") else []),
             "",
         ])
     lines.append("Results are recorded from provider score data; disputed or unsupported markets are not guessed.")
