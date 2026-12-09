@@ -41,7 +41,7 @@ def _request(path, api_key, payload=None, timeout=25):
 
 
 def _normal(value):
-    return " ".join(str(value or "").casefold().replace("-", " ").split())
+    return " ".join(str(value or "").casefold().replace("-", " ").replace("/", " ").split())
 
 
 def _market_aliases(market):
