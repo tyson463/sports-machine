@@ -108,7 +108,11 @@ def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
          a="Shakhtar Donetsk", b="Home Side", market="1x2",
          outcomes=[("Shakhtar Donetsk", 1.6, None), ("Draw", 4.0, None), ("Home Side", 5.0, None)])
     result = build_multi_sport_slips(db, now=now)
-    assert result["candidate_pool"] == []
+    assert len(result["candidate_pool"]) == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["selection"] == "India"
+    assert candidate["market_consensus_probability"] == pytest.approx(0.507246)
+    assert candidate["market_consensus_band"] == "LOWER"
 
 
 def test_unknown_sport_filter_is_rejected(db):
