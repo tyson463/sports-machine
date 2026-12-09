@@ -72,6 +72,9 @@ jobs:
 
       - name: Record skipped run when provider credential is absent
         if: steps.credentials.outputs.configured != 'true'
+        env:
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          THE_ODDS_API_ENABLED: ${{ vars.THE_ODDS_API_ENABLED || 'false' }}
         run: |
           python - <<'PY'
           import json
