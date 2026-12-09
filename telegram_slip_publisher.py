@@ -77,6 +77,14 @@ def _format_slip(slip, generated_at):
                     "market", "selection", "odds", "kickoff")
         if any(leg.get(key) in (None, "") for key in required):
             raise ValueError("A leg is missing required fixture, market, odds, or kickoff data.")
+        line_markets = {
+            "totals", "period_totals", "game_totals", "match_totals",
+            "quarter_totals", "spread", "spreads", "handicap",
+            "asian_handicap", "game_handicap", "point_spread",
+            "puck_line", "run_line", "total_games",
+        }
+        if str(leg["market"]).lower() in line_markets and leg.get("point") is None:
+            raise ValueError("A line-based market is missing its handicap/total point.")
         books = leg.get("bookmakers")
         if not isinstance(books, list) or not books:
             books_text = f"{leg.get('bookmaker_count', 0)} bookmaker(s); names unavailable"
@@ -85,7 +93,9 @@ def _format_slip(slip, generated_at):
         lines.extend([
             f"{index}. {leg['sport_name']} | {leg['competition']}",
             f"   {leg['participant_a']} vs {leg['participant_b']}",
-            f"   {leg['market']}: {leg['selection']} @ {leg['odds']}",
+            f"   {leg['market']}: {leg['selection']}"
+            + (f" (line {leg['point']})" if leg.get("point") is not None else "")
+            + f" @ {leg['odds']}",
             f"   Kickoff: {_utc(leg['kickoff'])}",
             f"   Price checked: {_utc(leg.get('price_checked_at'))}",
             f"   Price sources: {books_text}",
