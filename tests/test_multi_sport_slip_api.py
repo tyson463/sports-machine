@@ -56,3 +56,25 @@ def test_public_slip_endpoint_returns_only_small_preview(monkeypatch, tmp_path):
     snapshot = main.get_multi_sport_slip_snapshot(preview["archive"]["snapshot_id"])
     assert len(snapshot["payload"]["slips"]) == 1
     assert len(snapshot["payload"]["candidate_pool"]) == 3
+
+
+def test_authenticated_premium_builder_can_return_full_feed(monkeypatch, tmp_path):
+    database_path = tmp_path / "premium-full-feed.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    full_result = {
+        "generated_at": "2026-12-09T12:00:00+00:00",
+        "status": "proposed",
+        "eligible_slip_count": 4,
+        "candidate_count": 9,
+        "slips": [{"slip_number": i} for i in range(4)],
+        "candidate_pool": [{"candidate": i} for i in range(9)],
+        "filters": {},
+    }
+    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: full_result)
+    result = main.build_automatic_multi_sport_slip_proposals(preview=False)
+    assert len(result["slips"]) == 4
+    assert len(result["candidate_pool"]) == 9
+    assert result["eligible_slip_count"] == 4
+    assert result["candidate_count"] == 9
+    assert result["preview"] is False
+    assert result["premium_access_required_for_full_feed"] is False
