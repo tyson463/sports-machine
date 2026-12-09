@@ -1,21 +1,8 @@
 name: Sports Machine Provider Sync
 
 on:
-  # Verify both configured provider credentials immediately when this workflow changes.
-  push:
-    branches: [main]
-    paths:
-      - "oddspapi_discovery.py"
-      - "oddspapi_sync.py"
-      - "api_sports_sync.py"
-      - "api_sports_football.py"
-      - "provider_sync.py"
-      - "push_provider_data.py"
-      - "the_odds_api.py"
-      - "telegram_odds_feed.py"
-  # One scheduled odds snapshot per day keeps the default footprint conservative.
-  # Run manually before important match windows when a fresher snapshot is needed.
-  # GitHub Actions schedule uses UTC.
+  # Provider refresh is intentionally scheduled/manual only.
+  # Code pushes must never spend live odds-provider credits.
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
