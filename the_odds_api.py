@@ -226,7 +226,10 @@ class TheOddsApi:
             events.append(event)
             for bookmaker in item.get("bookmakers", []):
                 for market in bookmaker.get("markets", []):
-                    internal_market = market_map.get(market.get("key"))
+                    provider_market = market.get("key")
+                    if provider_market not in requested:
+                        continue
+                    internal_market = market_map.get(provider_market)
                     if internal_market is None:
                         continue
                     captured_at = market.get("last_update") or fetched_at
