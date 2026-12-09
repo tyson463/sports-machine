@@ -12,9 +12,9 @@ def leg(home="Arsenal", away="Chelsea", market="1x2", selection="Arsenal"):
 
 
 def test_maps_three_leg_football_slip_to_mybetcode_payload():
-    slip = {"legs": [leg(), leg("Liverpool", "Everton", "totals", "Over"), leg("Roma", "Lazio", "both teams to score", "Yes")]}
+    slip = {"legs": [leg(), {**leg("Liverpool", "Everton", "totals", "Over"), "point": 2.5}, leg("Roma", "Lazio", "both teams to score", "Yes")]}
     assert adapter._selection(slip["legs"][0])["market"] == "_1x2"
-    assert adapter._selection(slip["legs"][1])["specifier"] == "None" if False else True
+    assert adapter._selection(slip["legs"][1])["specifier"] == "2.5"
     assert adapter._selection(slip["legs"][2])["pick"] == "yes"
 
 
