@@ -219,7 +219,7 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
     best_price = max(
         (
             (quote[1], quote[2].get("bookmaker", ""))
-            for outcomes in bookmaker_quotes.values()
+            for bookmaker, outcomes in bookmaker_quotes.items()
             for raw_name, quote in outcomes.items()
             if bookmaker in accepted and _outcome(market, quote[2].get("selection"), event) == chosen
         ),
