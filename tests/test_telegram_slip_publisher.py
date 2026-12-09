@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta, timezone
 import pytest
-from telegram_slip_publisher import (_format_slip, _validate_slip_for_publish,\n                                     _slip_fingerprint, _load_ledger, _save_ledger)
+from telegram_slip_publisher import (
+    _format_slip, _validate_slip_for_publish,
+    _slip_fingerprint, _load_ledger, _save_ledger,
+)
 
 def sample_slip():
     return {
