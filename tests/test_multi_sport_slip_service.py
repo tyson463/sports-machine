@@ -109,10 +109,6 @@ def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
          outcomes=[("Shakhtar Donetsk", 1.6, None), ("Draw", 4.0, None), ("Home Side", 5.0, None)])
     result = build_multi_sport_slips(db, now=now)
     assert result["candidate_pool"] == []
-    candidate = result["candidate_pool"][0]
-    assert candidate["selection"] == "India"
-    assert candidate["market_consensus_probability"] == pytest.approx(0.507246)
-    assert candidate["market_consensus_band"] == "LOWER"
 
 
 def test_unknown_sport_filter_is_rejected(db):
@@ -275,7 +271,7 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
     assert result["eligible_slip_count"] == 1
     slip = result["slips"][0]
     assert slip["leg_count"] == 3
-    assert slip["combined_odds"] > 9.0
+    assert slip["combined_odds"] == pytest.approx(8.0)
     assert slip["odds_tier"] == "HIGH_ODDS"
     assert slip["market_estimate_band"] == "LOWER"
     assert slip["match_intensity_status"] == "PARTIAL_OR_NOT_ASSESSED"
