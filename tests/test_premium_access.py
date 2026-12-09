@@ -181,3 +181,39 @@ def test_premium_api_requires_valid_session_and_active_subscription(monkeypatch,
     with pytest.raises(Exception) as not_paid:
         main.premium_automatic_slips(authorization="Bearer " + session["access_token"])
     assert getattr(not_paid.value, "status_code", None) == 403
+
+
+
+def test_daraja_query_must_match_checkout_and_merchant_ids(db):
+    user = make_user(db)
+    make_pending_payment(db, user["user_id"])
+    result = premium.process_stk_callback(
+        db, callback(),
+        status_query=lambda checkout: {
+            "ResultCode": "0",
+            "ResponseCode": "0",
+            "CheckoutRequestID": "different-checkout",
+            "MerchantRequestID": "merchant-1",
+        },
+    )
+    assert result["status"] == "pending_verification"
+    assert premium.active_subscription(db, user["user_id"]) is None
+
+
+def test_fractional_callback_amount_is_rejected(db):
+    user = make_user(db)
+    make_pending_payment(db, user["user_id"])
+    result = premium.process_stk_callback(
+        db, callback(amount=499.5),
+        status_query=lambda checkout: pytest.fail("fractional amount must fail before query"),
+    )
+    assert result["status"] == "review"
+    assert premium.active_subscription(db, user["user_id"]) is None
+
+
+def test_logout_revokes_bearer_session(db):
+    user = make_user(db)
+    session = premium.create_session(db, user["email"], "a-very-strong-password")
+    assert premium.user_for_token(db, session["access_token"]) is not None
+    assert premium.revoke_session(db, session["access_token"]) is True
+    assert premium.user_for_token(db, session["access_token"]) is None
