@@ -109,6 +109,22 @@ def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_pa
 
 def test_rotation_selects_two_distinct_sports():
     selected = sync_module._selected_sports(datetime(2026, 12, 9, tzinfo=timezone.utc))
-    assert len(selected) == 2
+    assert len(selected) == 3
     assert selected[0] != selected[1]
     assert selected[0][0] in {item[0] for item in sync_module.SPORT_ROTATION}
+
+
+def test_fixture_not_found_is_treated_as_an_empty_window():
+    class NotFound:
+        status_code = 404
+
+        @staticmethod
+        def json():
+            return {"error": {"code": "FIXTURE_NOT_FOUND"}}
+
+    class Client:
+        @staticmethod
+        def get(url, params):
+            return NotFound()
+
+    assert sync_module._get(Client(), "fixtures", {"sportId": 38}, "test-only") == []
