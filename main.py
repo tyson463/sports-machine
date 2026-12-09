@@ -22,6 +22,7 @@ from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
 from premium_dashboard import premium_account_page
 import premium_access as premium
+import premium_telegram as premium_telegram
 from sports_market_store import (
     connect as connect_sports_market_db,
     list_event_observations,
@@ -717,6 +718,7 @@ def build_automatic_football_slip_proposals(
 def _premium_connection():
     connection = connect_sports_market_db()
     premium.initialize_access_store(connection)
+    premium_telegram.initialize_telegram_store(connection)
     return connection
 
 
@@ -923,6 +925,97 @@ def premium_entitlement(authorization: str = Header(default="")):
             "premium_active": subscription is not None,
             "subscription": subscription,
         }
+    finally:
+        connection.close()
+
+
+@app.get("/premium/telegram/status")
+def premium_telegram_status(authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        _require_active_premium(connection, user)
+        return premium_telegram.link_status(connection, user["user_id"])
+    finally:
+        connection.close()
+
+
+@app.post("/premium/telegram/link")
+def create_premium_telegram_link(authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        _require_active_premium(connection, user)
+        token = premium_telegram.create_link_token(connection, user["user_id"])
+        username = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+        if not username:
+            raise HTTPException(status_code=503, detail="Telegram bot username is not configured.")
+        return {
+            "status": "link_pending",
+            "bot_url": "https://t.me/" + username + "?start=" + token["token"],
+            "expires_at": token["expires_at"],
+            "instructions": "Open the bot link and press Start. This explicitly opts you in to Premium delivery. Send /stop at any time to opt out.",
+        }
+    finally:
+        connection.close()
+
+
+@app.delete("/premium/telegram/link")
+def remove_premium_telegram_link(authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        premium_telegram.unlink_chat(connection, user["user_id"])
+        return {"status": "unlinked"}
+    finally:
+        connection.close()
+
+
+@app.post("/integrations/telegram/webhook")
+def receive_telegram_webhook(
+    update: dict,
+    secret_token: str = Header(default="", alias="X-Telegram-Bot-Api-Secret-Token"),
+):
+    expected = premium_telegram.telegram_webhook_secret()
+    if not expected or not hmac.compare_digest(expected, secret_token):
+        raise HTTPException(status_code=403, detail="Invalid Telegram webhook secret.")
+    connection = _premium_connection()
+    try:
+        result = premium_telegram.process_telegram_update(connection, update)
+        message = update.get("message") if isinstance(update, dict) else None
+        chat_id = (message.get("chat") or {}).get("id") if isinstance(message, dict) else None
+        if chat_id is not None and result["status"] == "linked":
+            premium_telegram._telegram_send(
+                chat_id,
+                "Sports Machine: Telegram delivery is now linked to your Premium account. Send /stop to opt out.",
+            )
+        elif chat_id is not None and result["status"] == "opted_out":
+            premium_telegram._telegram_send(chat_id, "Sports Machine: Telegram delivery has been stopped.")
+        return {"ok": True, "status": result["status"]}
+    finally:
+        connection.close()
+
+
+@app.post("/internal/telegram/deliver")
+def deliver_premium_telegram_message(
+    request: dict,
+    authorization: str = Header(default=""),
+):
+    scheme, _, supplied = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not premium_telegram.verify_delivery_token(supplied):
+        raise HTTPException(status_code=401, detail="Invalid delivery credentials.")
+    connection = _premium_connection()
+    try:
+        try:
+            return premium_telegram.deliver_to_active_subscribers(
+                connection,
+                request.get("message"),
+                request.get("delivery_key"),
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail=str(error))
     finally:
         connection.close()
 
