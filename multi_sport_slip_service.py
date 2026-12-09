@@ -221,7 +221,7 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
             (quote[1], quote[2].get("bookmaker", ""))
             for outcomes in bookmaker_quotes.values()
             for raw_name, quote in outcomes.items()
-            if _outcome(market, quote[2].get("selection"), event) == chosen
+            if bookmaker in accepted and _outcome(market, quote[2].get("selection"), event) == chosen
         ),
         key=lambda item: item[0],
         default=(median_odds, ""),
@@ -299,7 +299,7 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
             "ASSESSED" if isinstance(event.get("match_intensity_score"), (int, float))
             and not isinstance(event.get("match_intensity_score"), bool)
             and 0 <= event.get("match_intensity_score") <= 100
-            and event.get("match_intensity_factors)
+            and event.get("match_intensity_factors")
             else "NOT_ASSESSED"
         ),
         "market_consensus_probability": round(probability, 6),
