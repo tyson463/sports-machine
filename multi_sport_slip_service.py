@@ -141,7 +141,12 @@ def _market_groups(connection, now, max_age_minutes):
 def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
     if market in WINNER_MARKETS:
         required = {"a", "b"}
-        if market == "1x2":
+        has_draw = market == "1x2" or any(
+            _outcome(market, quote[2].get("selection"), event) == "draw"
+            for outcomes in bookmaker_quotes.values()
+            for quote in outcomes.values()
+        )
+        if has_draw:
             required.add("draw")
     elif market in TOTAL_MARKETS:
         required = {"over", "under"}
