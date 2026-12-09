@@ -174,3 +174,37 @@ def test_team_key_normalizes_verified_european_club_display_names():
     assert fb._team_key("N.E.C.") == fb._team_key("NEC Nijmegen")
     assert fb._team_key("SK Sturm Graz") == fb._team_key("Sturm Graz")
     assert fb._team_key("AZ Alkmaar") == fb._team_key("AZ")
+
+
+def test_1x2_market_ignores_zero_point_and_matches_away_outcome():
+    leg = {
+        "participant_a": "Hapoel Be'er Sheva FC",
+        "participant_b": "Juventus Turin",
+        "market": "1x2",
+        "selection": "Juventus Turin",
+        "point": 0.0,
+        "odds": 1.48,
+    }
+    event = {
+        "event_id": "omonia-test",
+        "home": "Hapoel Be'er Sheva",
+        "away": "Juventus",
+        "markets": [{
+            "canonical_market": "1X2",
+            "line": None,
+            "outcomes": [{
+                "canonical_outcome": "away",
+                "key": "away",
+                "odds": "1.48",
+                "available": True,
+            }],
+        }],
+    }
+    assert fb._find_market(leg, event)["key"] == "away"
+
+
+def test_team_key_maps_verified_fan_sport_transliterations():
+    assert fb._team_key("Diriyah Club") == fb._team_key("Al Draih")
+    assert fb._team_key("Al-Fayha FC") == fb._team_key("Al Feiha")
+    assert fb._team_key("AC Omonia Nicosia") == fb._team_key("AC Omonia")
+    assert fb._team_key("Celtic Glasgow") == fb._team_key("Celtic")
