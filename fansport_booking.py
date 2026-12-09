@@ -51,6 +51,10 @@ def _team_key(value):
     suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd"}
     while parts and parts[-1] in suffixes:
         parts.pop()
+    # FanSport labels this Saudi club "Al-Faisaly Harmah"; other feeds
+    # commonly use "Al-Faisaly FC" or "Al-Faisaly".
+    if parts == ["al", "faisaly", "harmah"]:
+        parts.pop()
     return " ".join(parts)
 
 
