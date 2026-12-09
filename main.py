@@ -19,6 +19,7 @@ from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequest
 from market_movement import summarize_market_movement
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
+from multi_sport_slip_service import build_multi_sport_slips
 from sports_market_store import (
     connect as connect_sports_market_db,
     list_event_observations,
@@ -587,6 +588,38 @@ def build_football_slip_proposals(request: dict):
         ],
         "warning": "Probability products assume independence across fixtures and are estimates, not guarantees. No slip is forced when evidence or qualification is insufficient.",
     }
+
+
+@app.get("/slips/automatic")
+def build_automatic_multi_sport_slip_proposals(
+    max_quote_age_minutes: int = 360,
+    horizon_hours: int = 72,
+    min_bookmakers: int = 3,
+    min_combined_odds: float = 2.50,
+    max_combined_odds: float = 3.00,
+    sports: str = None,
+):
+    """Build proposals across every registered sport with qualifying stored data."""
+    connection = connect_sports_market_db()
+    try:
+        try:
+            selected_sports = (
+                [item.strip().lower() for item in sports.split(",") if item.strip()]
+                if sports else None
+            )
+            return build_multi_sport_slips(
+                connection,
+                max_quote_age_minutes=max_quote_age_minutes,
+                horizon_hours=horizon_hours,
+                min_bookmakers=min_bookmakers,
+                min_combined_odds=min_combined_odds,
+                max_combined_odds=max_combined_odds,
+                sports=selected_sports,
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
 
 
 @app.get("/slips/football/automatic")
