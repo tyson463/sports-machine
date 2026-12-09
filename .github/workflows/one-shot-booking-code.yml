@@ -51,7 +51,7 @@ jobs:
 
       - name: Verify existing production API
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
@@ -91,7 +91,7 @@ jobs:
 
       - name: Transfer refreshed events and quotes into existing PostgreSQL
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           SPORTS_MACHINE_PUSH_REPORT: provider_push.json
@@ -115,7 +115,7 @@ jobs:
       - name: Verify shared production storage and quote freshness
         id: storage
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
@@ -146,7 +146,7 @@ jobs:
 
       - name: Generate exact-three-leg proposals from verified production data
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           set -euo pipefail
           python - <<'PY'
