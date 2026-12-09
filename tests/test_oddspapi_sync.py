@@ -123,11 +123,11 @@ def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_pa
     assert result["requests_made"] == 1
 
 
-def test_rotation_selects_three_distinct_sports():
-    selected = sync_module._selected_sports(datetime(2026, 12, 9, tzinfo=timezone.utc), limit=3)
-    assert len(selected) == 3
-    assert selected[0] != selected[1]
-    assert selected[0][0] in {item[0] for item in sync_module.SPORT_ROTATION}
+def test_rotation_keeps_football_first_and_rotates_secondary_sport():
+    selected = sync_module._selected_sports(datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc), limit=2)
+    assert len(selected) == 2
+    assert selected[0][1] == "football"
+    assert selected[1][1] != "football"
 
 
 def test_fixture_not_found_is_treated_as_an_empty_window():
@@ -147,17 +147,16 @@ def test_fixture_not_found_is_treated_as_an_empty_window():
 
 
 
-def test_rotation_changes_each_eight_hour_refresh_slot_and_is_stable_within_slot():
+def test_rotation_changes_secondary_sport_each_eight_hour_slot():
     morning = datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc)
     afternoon = datetime(2026, 12, 9, 14, 17, tzinfo=timezone.utc)
     evening = datetime(2026, 12, 9, 22, 17, tzinfo=timezone.utc)
     morning_repeat = datetime(2026, 12, 9, 7, 59, tzinfo=timezone.utc)
 
-    morning_set = sync_module._selected_sports(morning, limit=3)
-    afternoon_set = sync_module._selected_sports(afternoon, limit=3)
-    evening_set = sync_module._selected_sports(evening, limit=3)
+    morning_set = sync_module._selected_sports(morning, limit=2)
+    afternoon_set = sync_module._selected_sports(afternoon, limit=2)
+    evening_set = sync_module._selected_sports(evening, limit=2)
 
-    assert morning_set == sync_module._selected_sports(morning_repeat, limit=3)
-    assert len(set(morning_set + afternoon_set + evening_set)) == 9
-    assert morning_set != afternoon_set
-    assert afternoon_set != evening_set
+    assert morning_set == sync_module._selected_sports(morning_repeat, limit=2)
+    assert all(items[0][1] == "football" for items in (morning_set, afternoon_set, evening_set))
+    assert len({items[1] for items in (morning_set, afternoon_set, evening_set)}) == 3
