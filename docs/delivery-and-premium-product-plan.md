@@ -6,7 +6,7 @@ Sports Machine is a multi-sport intelligence product. Slip proposals are one pai
 
 ## Delivery centre
 
-1. **Web desk (source of truth):** authenticated user accounts, a dated slip feed, full slip details, market/source freshness, status history, filters by sport/competition/market, and saved favourites.
+1. **Web desk (source of truth):** account registration/login and a customer portal are implemented at `/account`; the public desk is a one-slip/three-candidate preview. Full slip proposals and history are available through server-enforced Premium endpoints after a verified subscription. Market/source freshness and deeper saved-favourite UX remain to be completed.
 2. **Telegram delivery (first outbound channel):** a bot posts newly generated proposals to a configured private channel or group. The web desk remains the canonical history so users do not lose slips when Telegram delivery fails.
 3. **Delivery controls:** deduplicate by generated slip ID, record sent/failed status, retry safely, and allow per-user sport/market preferences. Never send a duplicate because a scheduled workflow was replayed.
 
@@ -50,12 +50,12 @@ Premium access must be server-enforced. Hiding premium cards in the browser is n
 
 ## Billing and access architecture
 
-1. Add accounts and verified sessions.
-2. Add subscription records with plan, status, start/end, provider transaction reference and audit timestamps.
-3. Verify payment callbacks server-to-server before granting access; make callback handling idempotent.
-4. For Kenya, evaluate M-Pesa Daraja STK Push first; add card/mobile-money options for international customers after the first paid cohort validates demand.
-5. Enforce entitlement checks on every premium API route and Telegram delivery job.
-6. Add cancellation, expiry, failed-payment, refund and support paths before public launch.
+1. **Implemented:** accounts, salted scrypt password hashes, opaque hashed bearer sessions, seven-day expiry and logout revocation.
+2. **Implemented:** subscription and payment records, with a fixed 30-day Premium entitlement linked uniquely to one payment.
+3. **Implemented:** M-Pesa Daraja STK Push initiation and callback handling that requires a server-side status query, amount match and matching checkout/merchant identifiers before activation.
+4. **Implemented:** server-side entitlement checks on the Premium feed and history APIs; public endpoints now expose only a limited preview.
+5. **Not yet live-configured:** Daraja sandbox credentials, callback URL and monthly price must be added to the Render service environment before checkout is enabled. End-to-end sandbox acceptance is still required.
+6. **Remaining before public launch:** email verification, password reset, payment reconciliation for missed callbacks, cancellation/expiry/refund/support paths, billing receipts, login rate limiting, and Telegram per-customer entitlements.
 
 Never store raw card data or payment PINs. Never activate a subscription from a client-side success redirect alone.
 
@@ -73,3 +73,8 @@ Never store raw card data or payment PINs. Never activate a subscription from a 
 - **Gate 3:** persistent web history and user accounts are live.
 - **Gate 4:** payment verification and server-side premium entitlements are tested end-to-end.
 - **Gate 5:** public launch only after privacy, terms, responsible-use, billing and operational support are ready.
+
+
+## Premium implementation status (9 December 2026)
+
+The implementation details, Render environment variable names, and sandbox acceptance checklist are in [premium-accounts-and-mpesa.md](premium-accounts-and-mpesa.md). The customer portal is `/account`; the limited public preview remains `/dashboard`. Payment activation is fail-closed: a callback by itself cannot grant Premium.
