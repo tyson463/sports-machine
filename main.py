@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from football_dashboard import football_dashboard
 import hmac
 import os
@@ -753,12 +753,24 @@ def register_premium_account(request: dict):
 
 
 @app.post("/auth/login")
-def login_premium_account(request: dict):
+def login_premium_account(request: dict, client_request: Request):
     connection = _premium_connection()
+    email = request.get("email")
+    ip_address = client_request.client.host if client_request.client else "unknown"
     try:
-        return premium.create_session(connection, request.get("email"), request.get("password"))
-    except ValueError as error:
-        raise HTTPException(status_code=401, detail=str(error))
+        if premium.login_is_rate_limited(connection, email, ip_address):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many sign-in attempts. Please wait 15 minutes before trying again.",
+                headers={"Retry-After": "900"},
+            )
+        try:
+            session = premium.create_session(connection, email, request.get("password"))
+        except ValueError as error:
+            premium.record_login_failure(connection, email, ip_address)
+            raise HTTPException(status_code=401, detail=str(error))
+        premium.clear_login_failures(connection, email)
+        return session
     finally:
         connection.close()
 
