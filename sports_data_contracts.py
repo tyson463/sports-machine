@@ -137,6 +137,16 @@ def validate_event_payload(event):
             if "source_observed_at" in event and event["source_observed_at"] is not None
             else None
         ),
+        "provider_tournament_name": (
+            event.get("provider_tournament_name").strip()
+            if isinstance(event.get("provider_tournament_name"), str)
+            and event.get("provider_tournament_name").strip() else None
+        ),
+        "provider_category_name": (
+            event.get("provider_category_name").strip()
+            if isinstance(event.get("provider_category_name"), str)
+            and event.get("provider_category_name").strip() else None
+        ),
     }
 
 
