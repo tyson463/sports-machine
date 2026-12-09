@@ -45,6 +45,7 @@ def test_builds_one_cross_sport_slip_from_multiple_registered_sports(db):
     assert result["status"] == "proposed"
     assert result["sports_considered"] == 14
     assert result["sports_with_candidates"] == 2
+    assert result["sports_used_in_proposals"] == 2
     assert result["candidate_count"] == 2
     assert result["eligible_slip_count"] == 1
     slip = result["slips"][0]
