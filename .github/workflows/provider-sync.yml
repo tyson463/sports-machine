@@ -389,7 +389,7 @@ jobs:
           }
           Path("provider_freshness_report.json").write_text(json.dumps(report, indent=2, sort_keys=True))
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"fresh={'true' if fresh else 'false'}\\n")
+              output.write(f"fresh={'true' if fresh else 'false'}\n")
           lines = [
               "## Live quote freshness gate",
               f"- Status: **{report['status']}**",
@@ -398,7 +398,7 @@ jobs:
               f"- Slip generation allowed: **{'yes' if fresh else 'no'}**",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write("\\n".join(lines) + "\\n")
+              summary.write("\n".join(lines) + "\n")
           print(json.dumps(report, sort_keys=True))
           PY
 
