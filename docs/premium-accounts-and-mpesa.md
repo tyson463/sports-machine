@@ -59,6 +59,32 @@ Checkout remains disabled until all Daraja credentials, an HTTPS callback URL, a
 - Provider commercial-use permissions must be confirmed in writing before public paid launch. Premium must sell Sports Machine's analysis/workflow, not a standalone resale of provider odds data.
 - The public endpoints expose a limited preview only; the Premium endpoints enforce an active server-side subscription on every request.
 
+
+## Premium Telegram delivery
+
+The Telegram integration is opt-in and subscription-gated:
+
+- A signed-in customer with an active Premium entitlement requests a short-lived one-time link from `POST /premium/telegram/link`.
+- The customer opens the returned Telegram bot link and presses Start. The bot webhook stores that chat ID only after validating the one-time token.
+- `GET /premium/telegram/status` reports whether the customer's chat is linked.
+- `DELETE /premium/telegram/link` unlinks the chat. Sending `/stop` to the bot also opts out and removes the stored chat ID.
+- The webhook is `POST /integrations/telegram/webhook`; it requires Telegram's `X-Telegram-Bot-Api-Secret-Token` header.
+- Internal delivery is `POST /internal/telegram/deliver`, protected by a separate bearer token. It accepts a stable `delivery_key` and a text `message` (maximum 3,900 characters).
+- Each delivery rechecks active subscription dates, requires explicit opt-in, records per-customer status, suppresses duplicate successful/in-flight sends, and permits retries after a recorded failure. A network timeout after Telegram accepted a message can still create an ambiguous delivery; no external messaging API can guarantee exactly-once delivery.
+
+Add these **Render environment variables** before enabling the bot:
+
+| Variable | Purpose |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | Bot token from BotFather; secret, never commit it |
+| `TELEGRAM_BOT_USERNAME` | Public bot username without the @ |
+| `TELEGRAM_WEBHOOK_SECRET` | Random high-entropy secret configured on Telegram's webhook |
+| `SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN` | Separate random secret for trusted delivery jobs |
+
+Set the Telegram webhook URL to `https://sports-machine-3.onrender.com/integrations/telegram/webhook` with the same webhook secret. Do not enable customer messaging until all four variables and the webhook are configured. No Telegram credentials are stored in the repository. A delivery job must send only Sports Machine's own analysis/summary and must use a unique stable delivery key for each publication; do not forward raw provider feeds.
+
+The integration code and database tables are deployed with the app, but customer delivery is **not live-verified** until the bot is configured, a test account links successfully, an active test subscription is present, and a real Telegram delivery is confirmed.
+
 ## Safe sandbox acceptance checklist
 
 1. Create a Daraja sandbox app and set the Render variables above.
