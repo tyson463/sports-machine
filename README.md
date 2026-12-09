@@ -76,7 +76,7 @@ uvicorn main:app --reload
 - `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
 - `GET /slips/football/automatic` — generate current unapproved football slip proposals from fresh persisted 1X2 bookmaker quotes (default 72-hour horizon)
 - `GET /slips/automatic` — generate unapproved cross-sport proposals from fresh stored winner and over/under markets across all 14 registered sports; only sports with qualifying provider data contribute candidates
-- `GET /dashboard` — mobile-friendly live football proposal dashboard with refresh, shortlist, candidate pool, and filter provenance
+- `GET /dashboard` — mobile-friendly multi-sport proposal dashboard with refresh, shortlist, candidate pool, and filter provenance
 - `GET /sports/data/health` — inspect persisted event and odds storage health
 - `GET /sports/data/coverage` — inspect observed provider coverage by competition
 
@@ -145,7 +145,7 @@ A competition must progress through explicit evidence-backed states:
 
 A status must never be advanced merely because a competition appears in the catalogue. Market types are sport-specific; football markets must not be reused as basketball or tennis models. Each sport requires its own features, probability model, calibration, risk checks and evaluation methodology. Markets without suitable data or validation remain unavailable.
 
-The registry remains a catalogue, not proof of model readiness. The first read-only live fixture feeds are now connected for selected football competitions through The Odds API and API-Sports. Historical backfills, full multi-sport ingestion, sport-specific engines, market-level evaluation and production-grade monitoring remain separate work.
+The registry remains a catalogue, not proof of model readiness. The Odds API provider sync now has explicit mappings for football plus basketball, American football, Aussie rules, boxing, cricket, handball, ice hockey, MMA, rugby league and rugby union. The provider discovery snapshot did not expose active keys for tennis, baseball or lacrosse, so those three registered sports remain visible in coverage but cannot contribute live proposals until another suitable provider is connected. Historical backfills, full multi-sport ingestion, sport-specific engines, market-level evaluation and production-grade monitoring remain separate work.
 
 
 ### API-Sports football league discovery
