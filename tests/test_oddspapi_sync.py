@@ -9,6 +9,10 @@ def test_maps_only_known_competitions_and_disambiguates_serie_a():
     assert sync_module.map_competition("football", "Serie A", "Italy") == "ita_serie_a"
     assert sync_module.map_competition("football", "Serie A", "Brazil") == "bra_serie_a"
     assert sync_module.map_competition("football", "Unknown Cup", "Nowhere") is None
+    assert sync_module.map_competition("football", "Premier League", "Lebanon") is None
+    assert sync_module.map_competition("football", "Premier League", "England") == "eng_premier_league"
+    assert sync_module.map_competition("basketball", "NBA", "USA") == "nba"
+    assert sync_module.map_competition("football", "UEFA Europa League", "International Clubs") == "uefa_europa_league"
 
 
 def test_market_mapping_covers_winner_totals_and_btts():
