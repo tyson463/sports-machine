@@ -28,6 +28,9 @@ from sports_market_store import (
     provider_coverage_report,
     record_event,
     record_market_quote,
+    record_slip_snapshot,
+    list_slip_snapshots,
+    get_slip_snapshot,
 )
 
 
@@ -590,6 +593,31 @@ def build_football_slip_proposals(request: dict):
     }
 
 
+@app.get("/slips/history")
+def get_multi_sport_slip_history(limit: int = 20):
+    connection = connect_sports_market_db()
+    try:
+        try:
+            snapshots = list_slip_snapshots(connection, limit=limit)
+            return {"count": len(snapshots), "snapshots": snapshots}
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.get("/slips/history/{snapshot_id}")
+def get_multi_sport_slip_snapshot(snapshot_id: str):
+    connection = connect_sports_market_db()
+    try:
+        snapshot = get_slip_snapshot(connection, snapshot_id)
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="Slip snapshot not found")
+        return snapshot
+    finally:
+        connection.close()
+
+
 @app.get("/slips/automatic")
 def build_automatic_multi_sport_slip_proposals(
     max_quote_age_minutes: int = 360,
@@ -607,7 +635,7 @@ def build_automatic_multi_sport_slip_proposals(
                 [item.strip().lower() for item in sports.split(",") if item.strip()]
                 if sports else None
             )
-            return build_multi_sport_slips(
+            result = build_multi_sport_slips(
                 connection,
                 max_quote_age_minutes=max_quote_age_minutes,
                 horizon_hours=horizon_hours,
@@ -616,6 +644,13 @@ def build_automatic_multi_sport_slip_proposals(
                 max_combined_odds=max_combined_odds,
                 sports=selected_sports,
             )
+            archive = record_slip_snapshot(connection, result)
+            result["archive"] = {
+                "snapshot_id": archive["snapshot_id"],
+                "saved": True,
+                "new_snapshot": archive["inserted"],
+            }
+            return result
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error))
     finally:
