@@ -138,3 +138,15 @@ def test_future_fixtures_do_not_trigger_score_api_requests(tmp_path, monkeypatch
     )
     assert report["score_sport_requests"] == 0
     assert report["result_messages_sent"] == 0
+
+
+def test_unsupported_market_becomes_visible_final_review_not_false_loss():
+    result = settle_leg(_leg("unknown", "Special Pick", "special_market"), (2, 1))
+    assert result["status"] == "REVIEW"
+    assert result["final_score_confirmed"] is True
+    assert result["home_score"] == 2
+    assert summarize_slip([
+        {"status": "WON"},
+        result,
+        {"status": "WON"},
+    ]) == "REVIEW"
