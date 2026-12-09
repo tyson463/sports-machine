@@ -143,7 +143,7 @@ def summarize_slip(leg_results):
     statuses = [item.get("status") for item in leg_results]
     if len(statuses) != 3 or any(status in {"PENDING", None} for status in statuses):
         return "PENDING"
-    if any(item.get("status") == "REVIEW" and not item.get("final_score_confirmed") for item in leg_results):
+    if any(item.get("status") == "REVIEW" and not (item.get("final_score_confirmed") or item.get("manual_review_due")) for item in leg_results):
         return "PENDING"
     if "REVIEW" in statuses:
         return "REVIEW"
