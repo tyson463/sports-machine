@@ -20,6 +20,7 @@ from market_movement import summarize_market_movement
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
+import premium_access as premium
 from sports_market_store import (
     connect as connect_sports_market_db,
     list_event_observations,
@@ -679,6 +680,232 @@ def build_automatic_football_slip_proposals(
             )
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+
+def _premium_connection():
+    connection = connect_sports_market_db()
+    premium.initialize_access_store(connection)
+    return connection
+
+
+def _require_premium_user(connection, authorization):
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="A valid bearer session is required.")
+    user = premium.user_for_token(connection, token)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+    return user
+
+
+def _require_active_premium(connection, user):
+    subscription = premium.active_subscription(connection, user["user_id"])
+    if subscription is None:
+        raise HTTPException(status_code=403, detail="An active Premium subscription is required.")
+    return subscription
+
+
+@app.post("/auth/register")
+def register_premium_account(request: dict):
+    connection = _premium_connection()
+    try:
+        user = premium.register_user(connection, request.get("email"), request.get("password"))
+        session = premium.create_session(connection, user["email"], request.get("password"))
+        return {"status": "created", **session}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.post("/auth/login")
+def login_premium_account(request: dict):
+    connection = _premium_connection()
+    try:
+        return premium.create_session(connection, request.get("email"), request.get("password"))
+    except ValueError as error:
+        raise HTTPException(status_code=401, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.get("/auth/me")
+def premium_account_me(authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        subscription = premium.active_subscription(connection, user["user_id"])
+        return {
+            "user": user,
+            "premium_active": subscription is not None,
+            "subscription": subscription,
+        }
+    finally:
+        connection.close()
+
+
+@app.get("/billing/plans")
+def billing_plans():
+    try:
+        price = premium.premium_monthly_price()
+        configured = True
+    except RuntimeError:
+        price = None
+        configured = False
+    return {
+        "plans": [{
+            "id": "premium_monthly",
+            "name": "Sports Machine Premium",
+            "billing_period_days": 30,
+            "currency": "KES",
+            "price": price,
+            "purchase_enabled": configured and bool(os.getenv("DARAJA_CONSUMER_KEY")),
+        }],
+        "payment_method": "M-Pesa STK Push",
+        "note": "Payment activation requires server-side Daraja status verification.",
+    }
+
+
+@app.post("/billing/mpesa/stk-push")
+def start_premium_mpesa_payment(
+    request: dict,
+    authorization: str = Header(default=""),
+):
+    connection = _premium_connection()
+    payment_id = None
+    try:
+        user = _require_premium_user(connection, authorization)
+        if premium.active_subscription(connection, user["user_id"]):
+            raise HTTPException(status_code=409, detail="Premium is already active for this account.")
+        try:
+            amount = premium.premium_monthly_price()
+            phone = premium.normalize_ke_phone(request.get("phone_number"))
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail=str(error))
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        payment_id = premium.create_payment(connection, user["user_id"], amount, phone)
+        try:
+            result = premium.initiate_stk_push(phone, amount, payment_id)
+        except Exception:
+            connection.execute(
+                "UPDATE premium_payments SET status = 'failed', result_description = ?, updated_at = ? WHERE payment_id = ?",
+                ("Daraja could not initiate the payment request.", premium._stamp(), payment_id),
+            )
+            connection.commit()
+            raise HTTPException(
+                status_code=503,
+                detail="M-Pesa payment could not be started. No Premium access was granted.",
+            )
+        premium._update_payment(
+            connection, payment_id, status="pending",
+            merchant_request_id=result.get("merchant_request_id"),
+            checkout_request_id=result.get("checkout_request_id"),
+            result_description="STK Push accepted; awaiting customer confirmation and Daraja verification.",
+        )
+        return {
+            "status": "pending",
+            "payment_id": payment_id,
+            "amount_kes": amount,
+            "phone_number": phone,
+            "message": result.get("customer_message"),
+            "note": "Access is granted only after the Daraja callback and server-side status query confirm payment.",
+        }
+    finally:
+        connection.close()
+
+
+@app.post("/billing/mpesa/callback")
+def receive_premium_mpesa_callback(payload: dict):
+    connection = _premium_connection()
+    try:
+        result = premium.process_stk_callback(connection, payload)
+        return {"ResultCode": 0, "ResultDesc": "Callback received.", "payment_status": result["status"]}
+    finally:
+        connection.close()
+
+
+@app.get("/billing/payments/{payment_id}")
+def premium_payment_status(payment_id: str, authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        payment = premium.payment_for_user(connection, payment_id, user["user_id"])
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+        return payment
+    finally:
+        connection.close()
+
+
+@app.get("/premium/me")
+def premium_entitlement(authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        subscription = premium.active_subscription(connection, user["user_id"])
+        return {
+            "premium_active": subscription is not None,
+            "subscription": subscription,
+        }
+    finally:
+        connection.close()
+
+
+@app.get("/premium/slips/automatic")
+def premium_automatic_slips(
+    max_quote_age_minutes: int = 360,
+    horizon_hours: int = 72,
+    min_bookmakers: int = 3,
+    min_combined_odds: float = 2.50,
+    max_combined_odds: float = 3.00,
+    sports: str = None,
+    authorization: str = Header(default=""),
+):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        _require_active_premium(connection, user)
+    finally:
+        connection.close()
+    return build_automatic_multi_sport_slip_proposals(
+        max_quote_age_minutes=max_quote_age_minutes,
+        horizon_hours=horizon_hours,
+        min_bookmakers=min_bookmakers,
+        min_combined_odds=min_combined_odds,
+        max_combined_odds=max_combined_odds,
+        sports=sports,
+    )
+
+
+@app.get("/premium/slips/history")
+def premium_slip_history(limit: int = 20, authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        _require_active_premium(connection, user)
+        try:
+            snapshots = list_slip_snapshots(connection, limit=limit)
+            return {"count": len(snapshots), "snapshots": snapshots}
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.get("/premium/slips/history/{snapshot_id}")
+def premium_slip_snapshot(snapshot_id: str, authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        _require_active_premium(connection, user)
+        snapshot = get_slip_snapshot(connection, snapshot_id)
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="Slip snapshot not found.")
+        return snapshot
     finally:
         connection.close()
 
