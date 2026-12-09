@@ -442,7 +442,10 @@ def build_multi_sport_slips(
         "sport_coverage": by_sport,
         "filters": {
             "sports": sorted(selected_sports),
-            "market_families": ["winner", "over_under"],
+            "market_families": ["winner", "over_under", "handicap", "double_chance", "binary"],
+            "supported_markets": sorted(
+                WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
+            ),
             "minimum_bookmakers_per_event": min_bookmakers,
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
