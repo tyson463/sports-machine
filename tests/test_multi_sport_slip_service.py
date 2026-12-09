@@ -108,7 +108,7 @@ def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
          a="Shakhtar Donetsk", b="Home Side", market="1x2",
          outcomes=[("Shakhtar Donetsk", 1.6, None), ("Draw", 4.0, None), ("Home Side", 5.0, None)])
     result = build_multi_sport_slips(db, now=now)
-    assert len(result["candidate_pool"]) == 1
+    assert result["candidate_pool"] == []
     candidate = result["candidate_pool"][0]
     assert candidate["selection"] == "India"
     assert candidate["market_consensus_probability"] == pytest.approx(0.507246)
@@ -128,7 +128,9 @@ def test_cricket_draw_is_included_in_three_way_match_winner_consensus(db):
          market="match_winner",
          outcomes=[("India", 1.7, None), ("Australia", 3.5, None), ("Draw", 3.5, None)])
     result = build_multi_sport_slips(db, now=now)
-    assert result["candidate_pool"] == []
+    assert len(result["candidate_pool"]) == 1
+    assert result["candidate_pool"][0]["selection"] == "India"
+    assert result["candidate_pool"][0]["market_consensus_probability"] == pytest.approx(0.507246)
 
 
 
@@ -261,8 +263,8 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
             competition="eng_premier_league", a=f"Home {index}", b=f"Away {index}",
             market="1x2",
             outcomes=[
-                (f"Home {index}", 2.1, None),
-                (f"Away {index}", 2.1, None),
+                (f"Home {index}", 2.0, None),
+                (f"Away {index}", 2.0, None),
                 ("Draw", 4.0, None),
             ],
         )
