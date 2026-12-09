@@ -311,6 +311,89 @@ jobs:
           print(f"Automatic slip generation: {data.get('status')}; {data.get('eligible_slip_count', 0)} proposals.")
           PY
 
+      - name: Deliver generated proposals to Telegram when configured
+        if: success() && steps.credentials.outputs.configured == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          data = json.loads(Path("automatic_multi_sport_slips.json").read_text())
+          token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+          chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+          report = {"provider": "telegram", "status": "not_configured", "messages_sent": 0}
+
+          if not token or not chat_id:
+              report["message"] = "Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as GitHub Actions secrets to enable delivery."
+          elif not data.get("slips"):
+              report["status"] = "no_qualifying_slips"
+              report["message"] = "No qualifying proposals were generated; nothing was sent."
+          else:
+              lines = [
+                  "SPORTS MACHINE | MULTI-SPORT PROPOSALS",
+                  "Fresh bookmaker market snapshot · Human review required",
+                  f"Generated: {data.get('generated_at', 'not reported')}",
+                  f"Sports considered: {data.get('sports_considered', 0)} · Candidates: {data.get('candidate_count', 0)}",
+                  "",
+              ]
+              for slip in data.get("slips", []):
+                  lines.append(f"SLIP {slip['slip_number']} | {slip['leg_count']} legs | Combined odds {slip['combined_odds']}")
+                  for leg in slip.get("legs", []):
+                      lines.append(
+                          f"• {leg['sport_name']} | {leg['participant_a']} vs {leg['participant_b']}\n"
+                          f"  {leg['market']} — {leg['selection']} @ {leg['odds']}\n"
+                          f"  {leg['competition']} · {leg['bookmaker_count']} bookmakers"
+                      )
+                  lines.append("")
+              lines.append("Market consensus is not a validated prediction. Odds can move. Review every fixture and current prices. No bets are placed.")
+              message = "\n".join(lines)
+              chunks = [message[i:i + 3900] for i in range(0, len(message), 3900)]
+              for chunk in chunks:
+                  payload = json.dumps({
+                      "chat_id": chat_id,
+                      "text": chunk,
+                      "disable_web_page_preview": True,
+                  }).encode()
+                  request = urllib.request.Request(
+                      f"https://api.telegram.org/bot{token}/sendMessage",
+                      data=payload,
+                      headers={"Content-Type": "application/json"},
+                      method="POST",
+                  )
+                  try:
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          result = json.loads(response.read().decode())
+                  except (urllib.error.URLError, TimeoutError, ValueError) as error:
+                      raise SystemExit(f"Telegram delivery failed: {type(error).__name__}") from error
+                  if not result.get("ok"):
+                      raise SystemExit("Telegram rejected the delivery request.")
+                  report["messages_sent"] += 1
+              report["status"] = "sent"
+              report["message"] = "Generated proposals delivered to the configured Telegram chat."
+          Path("telegram_delivery.json").write_text(json.dumps(report, indent=2, sort_keys=True))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("## Telegram slip delivery\n")
+              summary.write(f"- Status: **{report['status']}**\n")
+              summary.write(f"- Messages sent: **{report['messages_sent']}**\n")
+              summary.write(f"- Detail: {report['message']}\n")
+          print(f"Telegram delivery: {report['status']}; {report['messages_sent']} message(s).")
+          PY
+
+      - name: Upload Telegram delivery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-slip-delivery-report
+          path: telegram_delivery.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload automatic multi-sport proposals
         if: always()
         uses: actions/upload-artifact@v4
