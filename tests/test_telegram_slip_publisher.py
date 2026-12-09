@@ -254,3 +254,30 @@ def test_publisher_falls_back_to_verified_mybetcode_when_fansport_unavailable(tm
     assert report["messages_sent"] == 1
     assert "VERIFIED BOOKING CODE (MyBetCode): ABC123" in sent[0]
     assert "Bookmaker: sportybet:ke | Code verified by bookmaker slip load-back." in sent[0]
+
+
+def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=90)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(
+        json.dumps({"generated_at": now.isoformat(), "slips": [slip]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    sent = []
+    monkeypatch.setattr(publisher, "_send", lambda *args: sent.append(args) or 303)
+
+    report = publisher.main()
+
+    assert report["messages_sent"] == 0
+    assert report["slips_rejected_stale_or_invalid"] == 1
+    assert report["slips_rejected_stale_price"] == 1
+    assert report["slips_rejected_invalid_timing"] == 0
+    assert "Stale/missing price timestamps: 1" in report["message"]
+    assert sent == []
