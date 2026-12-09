@@ -645,6 +645,7 @@ def build_automatic_multi_sport_slip_proposals(
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 3.00,
     sports: str = None,
+    markets: str = None,
     preview: bool = True,
 ):
     """Build proposals across registered sports; public callers receive a limited preview."""
@@ -655,6 +656,10 @@ def build_automatic_multi_sport_slip_proposals(
                 [item.strip().lower() for item in sports.split(",") if item.strip()]
                 if sports else None
             )
+            selected_markets = (
+                [item.strip().lower() for item in markets.split(",") if item.strip()]
+                if markets else None
+            )
             result = build_multi_sport_slips(
                 connection,
                 max_quote_age_minutes=max_quote_age_minutes,
@@ -663,6 +668,7 @@ def build_automatic_multi_sport_slip_proposals(
                 min_combined_odds=min_combined_odds,
                 max_combined_odds=max_combined_odds,
                 sports=selected_sports,
+                allowed_markets=selected_markets,
             )
             archive = record_slip_snapshot(connection, result)
             result["archive"] = {
