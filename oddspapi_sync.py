@@ -286,6 +286,12 @@ def _selected_sports(now, limit=2):
     return [football, *rotated[:window - 1]]
 
 
+def _fixture_window(eligible, offset=0, limit=1):
+    start = max(0, int(offset))
+    size = max(0, int(limit))
+    return eligible[start:start + size]
+
+
 def _catalogue_index(markets):
     return {
         str(item.get("marketId")): item
@@ -491,8 +497,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 eligible.append((start, fixture, competition_id, mapped_sport))
             eligible.sort(key=lambda item: item[0])
             report["fixtures_seen"] += len(eligible)
-            offset = max(0, int(fixture_offset))
-            selected_fixtures = eligible[offset:offset + odds_per_sport]
+            selected_fixtures = _fixture_window(eligible, fixture_offset, odds_per_sport)
             for _, fixture, competition_id, mapped_sport in selected_fixtures:
                 report["odds_requested"] = True
                 report["odds_requests_made"] += 1
