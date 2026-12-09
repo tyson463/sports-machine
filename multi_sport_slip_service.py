@@ -34,6 +34,9 @@ TOTAL_MARKETS = {
     "quarter_totals", "period_totals", "corners", "cards",
 }
 BINARY_MARKETS = {"both_teams_to_score"}
+# Quarantined after a provider tournament-country mismatch; do not reuse its quotes.
+QUARANTINED_PROVIDER_EVENT_IDS = {"oddspapi:id1000238675019760"}
+
 EXCLUDED_FOOTBALL_TEAMS = {
     "shakhtar donetsk", "dynamo kyiv", "dynamo kiev",
     "polissya zhytomyr", "kryvbas kryvyi rih", "krivbas kryvyi rih",
@@ -259,6 +262,8 @@ def build_multi_sport_slips(
     for row in event_rows:
         try:
             event = _payload(row)
+            if event.get("event_id") in QUARANTINED_PROVIDER_EVENT_IDS:
+                continue
             sport = str(event["sport"]).strip().lower()
             if sport not in selected_sports or event.get("status") != "scheduled":
                 continue
