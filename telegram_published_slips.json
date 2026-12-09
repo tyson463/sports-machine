@@ -21,10 +21,24 @@
         "oddspapi:id1000067974173102"
       ],
       "fingerprint": "54b4d7556e413c360a2474bbb17aa8144c9ec4fa76e3618b552501ff2898cfdc",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 6,
       "published_at": "2026-12-09T22:04:53.659994+00:00",
       "result_notified": false,
+      "settlement_checked_at": "2026-12-09T22:10:51.325512+00:00",
       "settlement_status": "PENDING",
       "slip": {
         "combined_odds": 5.0404,
