@@ -77,8 +77,8 @@ SPORTS = {
     },
 }
 
-# Competition identifiers are stable internal keys. All entries begin as
-# planned/unverified until a real provider dataset and evaluation are supplied.
+# Competition identifiers are stable internal keys. Provider mappings are
+# marked configured; unmapped entries remain planned. None is model-validated.
 _COMPETITIONS = [
     ("football", "eng_premier_league", "Premier League", "England"),
     ("football", "eng_championship", "Championship", "England"),
