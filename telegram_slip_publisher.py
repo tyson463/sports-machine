@@ -198,6 +198,8 @@ def main():
         "slips_available": 0,
         "slips_rejected_not_three_legs": 0,
         "slips_rejected_stale_or_invalid": 0,
+        "slips_rejected_stale_price": 0,
+        "slips_rejected_invalid_timing": 0,
         "slips_skipped_duplicate": 0,
         "slips_skipped_fansport_unavailable": 0,
         "message_ids": [],
@@ -233,8 +235,12 @@ def main():
                     continue
                 try:
                     _validate_slip_for_publish(slip)
-                except ValueError:
+                except ValueError as validation_error:
                     report["slips_rejected_stale_or_invalid"] += 1
+                    if "price timestamp" in str(validation_error):
+                        report["slips_rejected_stale_price"] += 1
+                    else:
+                        report["slips_rejected_invalid_timing"] += 1
                     continue
                 fingerprint = _slip_fingerprint(slip)
                 if fingerprint in published_fingerprints:
@@ -244,7 +250,12 @@ def main():
             if not publishable:
                 report.update(
                     status="no_qualifying_three_leg_slips",
-                    message="No proposal passed exact-three-leg, distinct-fixture, fresh-price and future-kickoff checks; nothing was published.",
+                    message=(
+                        "No proposal passed exact-three-leg, distinct-fixture, fresh-price "
+                        "and future-kickoff checks; nothing was published. "
+                        f"Stale/missing price timestamps: {report['slips_rejected_stale_price']}; "
+                        f"invalid fixture timing: {report['slips_rejected_invalid_timing']}."
+                    ),
                 )
             else:
                 for slip, fingerprint in publishable:
@@ -297,8 +308,8 @@ def main():
                     report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
                 elif report["slips_skipped_fansport_unavailable"]:
                     report.update(
-                        status="no_verified_fansport_booking_code",
-                        message="No Telegram slip was published because FanSport did not return a verified booking code.",
+                        status="no_verified_booking_code",
+                        message="No Telegram slip was published because no configured booking-code provider returned a verified code.",
                     )
                 else:
                     report.update(status="no_publishable_slips", message="No eligible slip was published.")
