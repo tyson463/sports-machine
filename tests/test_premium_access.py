@@ -253,3 +253,30 @@ def test_pending_payment_reconciliation_fails_closed_on_wrong_checkout(db):
 def test_malformed_mpesa_callback_is_ignored(db, payload):
     result = premium.process_stk_callback(db, payload)
     assert result["status"] == "ignored"
+
+
+
+def test_stk_push_is_blocked_when_account_already_has_pending_payment(monkeypatch, tmp_path):
+    db_path = tmp_path / "pending-guard.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(db_path))
+    connection = connect(db_path)
+    premium.initialize_access_store(connection)
+    user = premium.register_user(connection, "pending@example.com", "a-very-strong-password")
+    session = premium.create_session(connection, user["email"], "a-very-strong-password")
+    premium.create_payment(connection, user["user_id"], 499, "254712345678")
+    connection.close()
+
+    with pytest.raises(Exception) as blocked:
+        main.start_premium_mpesa_payment(
+            {"phone_number": "0712345678"},
+            authorization="Bearer " + session["access_token"],
+        )
+    assert getattr(blocked.value, "status_code", None) == 409
+
+
+def test_pending_payment_lookup_is_scoped_to_user(db):
+    first = make_user(db)
+    second = premium.register_user(db, "second@example.com", "another-strong-password")
+    premium.create_payment(db, first["user_id"], 499, "254712345678")
+    assert premium.pending_payment_for_user(db, first["user_id"]) is not None
+    assert premium.pending_payment_for_user(db, second["user_id"]) is None
