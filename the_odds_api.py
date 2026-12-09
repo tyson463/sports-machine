@@ -120,6 +120,43 @@ class TheOddsApi:
             )
         return sorted({market_map[value] for value in provider_markets})
 
+    def fetch_scores(self, *, sport_key, days_from=3):
+        """Fetch completed and in-window event scores for a discovered sport key."""
+        sport_key = str(sport_key).strip()
+        if not sport_key:
+            raise ValueError("sport_key is required")
+        if isinstance(days_from, bool) or not isinstance(days_from, int) or not 1 <= days_from <= 3:
+            raise ValueError("days_from must be an integer between 1 and 3")
+        params = {
+            "apiKey": self._api_key,
+            "daysFrom": days_from,
+            "dateFormat": "iso",
+        }
+        url = f"{self._base_url}/sports/{sport_key}/scores/"
+        try:
+            if self._client is None:
+                response = httpx.get(url, params=params, timeout=20.0)
+            else:
+                response = self._client.get(url, params=params, timeout=20.0)
+            response.raise_for_status()
+            self.last_requests_remaining = _remaining_credits(response)
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            status_code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            detail = f" (HTTP {status_code})" if status_code is not None else ""
+            raise ProviderRequestError(f"The Odds API score request failed{detail}") from exc
+        if not isinstance(payload, list):
+            raise ProviderRequestError("The Odds API returned an unexpected scores payload")
+        return {
+            "provider": self.provider_id,
+            "sport_key": sport_key,
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "events": payload,
+            "event_count": len(payload),
+            "completed_count": sum(1 for item in payload if isinstance(item, dict) and item.get("completed") is True),
+            "requests_remaining": self.last_requests_remaining,
+        }
+
     def fetch_events(self, *, sport_key, competition_id, sport):
         """Fetch fixture events without requiring odds to be available.
 
