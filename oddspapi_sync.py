@@ -274,9 +274,17 @@ def _get(client, path, params, api_key):
 
 
 def _selected_sports(now, limit=2):
-    day_index = now.date().toordinal() % len(SPORT_ROTATION)
-    rotated = SPORT_ROTATION[day_index:] + SPORT_ROTATION[:day_index]
-    return rotated[:max(1, min(int(limit), len(rotated)))]
+    """Rotate the sport window on each 8-hour refresh slot, not just each day.
+
+    The provider workflow runs at 06:17, 14:17 and 22:17 UTC. Multiplying the
+    slot by the requested window size avoids repeating the same sports within
+    one UTC day while keeping deterministic selections for retries in a slot.
+    """
+    window = max(1, min(int(limit), len(SPORT_ROTATION)))
+    slot = now.date().toordinal() * 3 + (now.hour // 8)
+    start = (slot * window) % len(SPORT_ROTATION)
+    rotated = SPORT_ROTATION[start:] + SPORT_ROTATION[:start]
+    return rotated[:window]
 
 
 def _catalogue_index(markets):
