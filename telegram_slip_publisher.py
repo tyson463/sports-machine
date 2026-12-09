@@ -119,7 +119,7 @@ def _format_slip(slip, generated_at, booking=None):
             code_label = "VERIFIED BOOKING CODE (" + provider + "): "
         lines.extend([
             code_label + str(booking["code"]),
-            "Bookmaker: " + bookmaker + " | Code verified by load-back.",
+            "Bookmaker: " + bookmaker + " | Code verified by bookmaker slip load-back.",
             *([str(bookmaker) + " combined odds: " + str(booking["total_odds"])] if booking.get("total_odds") else []),
             "",
         ])
