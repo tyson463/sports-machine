@@ -1,5 +1,7 @@
+import json
 from datetime import datetime, timedelta, timezone
 import pytest
+import telegram_slip_publisher as publisher
 from telegram_slip_publisher import (
     _format_slip, _validate_slip_for_publish,
     _slip_fingerprint, _load_ledger, _save_ledger,
@@ -126,3 +128,32 @@ def test_corrupt_publication_ledger_fails_closed(tmp_path):
     path.write_text("{broken", encoding="utf-8")
     with pytest.raises(ValueError):
         _load_ledger(path)
+
+
+def test_main_sends_once_and_skips_same_fixture_set_on_rerun(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=1)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    source = tmp_path / "automatic_multi_sport_slips.json"
+    source.write_text(json.dumps({
+        "generated_at": now.isoformat(),
+        "slips": [slip],
+    }), encoding="utf-8")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    sent = []
+    monkeypatch.setattr(publisher, "_send", lambda token, chat, message: sent.append(message) or 99)
+
+    first = publisher.main()
+    second = publisher.main()
+
+    assert first["status"] == "sent"
+    assert first["messages_sent"] == 1
+    assert second["messages_sent"] == 0
+    assert second["slips_skipped_duplicate"] == 1
+    assert len(sent) == 1
+    assert (tmp_path / "telegram_published_slips.json").exists()
