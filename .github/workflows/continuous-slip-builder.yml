@@ -58,15 +58,14 @@ jobs:
             echo "Telegram credentials are missing; no publication will be attempted."
           fi
 
-      - name: Generate proposals from already-ingested market data
-        if: steps.credentials.outputs.configured == 'true'
+      - name: Generate and archive proposals from already-ingested market data
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
             --retry 3 --retry-all-errors --retry-delay 5 \
             -H "Cache-Control: no-cache" \
-            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&markets=1x2%2Cdouble_chance&preview=false&run=${GITHUB_RUN_ID}" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.00&preview=true&run=${GITHUB_RUN_ID}" \
             -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
@@ -76,7 +75,7 @@ jobs:
           invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
           if invalid:
               raise SystemExit(f"Generator returned {len(invalid)} slip(s) that do not contain exactly three legs.")
-          print(f"Generated {len(slips)} exact-three-leg proposal(s) from stored market data.")
+          print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible exact-three-leg proposal(s); public preview contains {len(slips)}.")
           PY
 
       - name: Publish fresh, non-duplicate three-leg slips
@@ -107,7 +106,7 @@ jobs:
           fi
 
       - name: Write run summary
-        if: always() && steps.credentials.outputs.configured == 'true'
+        if: always()
         run: |
           python - <<'PY'
           import json
@@ -119,7 +118,9 @@ jobs:
           lines = [
               "## Continuous Sports Machine slip builder",
               f"- Candidate fixtures: {data.get('candidate_count', 0)}",
-              f"- Generated proposals: {data.get('eligible_slip_count', 0)}",
+              f"- Generated and archived proposals: {data.get('total_eligible_slip_count', data.get('eligible_slip_count', 0))}",
+              f"- Public preview proposals: {data.get('eligible_slip_count', 0)}",
+              f"- Telegram credentials configured: {'yes' if __import__('os').environ.get('TELEGRAM_BOT_TOKEN') and __import__('os').environ.get('TELEGRAM_CHAT_ID') else 'no'}",
               f"- Telegram messages sent: {report.get('messages_sent', 0)}",
               f"- Stale/missing-price proposals rejected: {report.get('slips_rejected_stale_price', 0)}",
               f"- Invalid kickoff proposals rejected: {report.get('slips_rejected_invalid_timing', 0)}",
