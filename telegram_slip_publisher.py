@@ -230,6 +230,10 @@ def main():
                         "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
                         "message_id": message_id,
                         "published_at": datetime.now(timezone.utc).isoformat(),
+                        "slip": slip,
+                        "result_notified": False,
+                        "leg_results": [],
+                        "settlement_status": "PENDING",
                     })
                     _save_ledger(ledger_path, ledger)
                 report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
