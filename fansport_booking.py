@@ -70,7 +70,7 @@ def _desired_outcome(leg):
     # Slip display labels append the selected handicap (e.g. "Team (+1.5)").
     # Remove that suffix before resolving the bookmaker's home/away outcome;
     # the exact line is validated separately against the market point below.
-    raw_selection = re.sub(r"\\s*\\([+-]?\\s*\\d+(?:\\.\\d+)?\\)\\s*$", "", raw_selection)
+    raw_selection = re.sub(r"\s*\([+-]?\s*\d+(?:\.\d+)?\)\s*$", "", raw_selection)
     selection = _normal(raw_selection)
     a = _normal(leg.get("participant_a"))
     b = _normal(leg.get("participant_b"))
