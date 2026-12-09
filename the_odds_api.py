@@ -12,6 +12,15 @@ import httpx
 from sports_data_contracts import validate_event_payload, validate_market_quote
 
 BASE_URL = "https://api.the-odds-api.com/v4"
+
+
+def _remaining_credits(response):
+    """Return the provider quota header as an integer, or None if absent."""
+    value = response.headers.get("x-requests-remaining")
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 _MARKET_MAP = {
     "football": {"h2h": "1x2", "totals": "totals", "btts": "both_teams_to_score"},
     "basketball": {"h2h": "moneyline", "spreads": "spread", "totals": "game_totals"},
@@ -47,6 +56,7 @@ class TheOddsApi:
         self._api_key = api_key or os.getenv("THE_ODDS_API_KEY")
         self._client = client
         self._base_url = base_url.rstrip("/")
+        self.last_requests_remaining = None
         if not self._api_key:
             raise ProviderConfigurationError("THE_ODDS_API_KEY is not configured")
 
@@ -70,6 +80,7 @@ class TheOddsApi:
             else:
                 response = self._client.get(url, params=params, timeout=20.0)
             response.raise_for_status()
+            self.last_requests_remaining = _remaining_credits(response)
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderRequestError("The Odds API sport discovery failed") from exc
@@ -199,6 +210,7 @@ class TheOddsApi:
             else:
                 response = self._client.get(url, params=params, timeout=20.0)
             response.raise_for_status()
+            self.last_requests_remaining = _remaining_credits(response)
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             # Do not propagate the request URL: it contains the API key.
