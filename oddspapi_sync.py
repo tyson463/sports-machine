@@ -385,7 +385,7 @@ def _extract_quotes(fixture, market_catalogue, competition_id, sport):
 def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
          sports_per_run=DEFAULT_SPORTS_PER_RUN,
          max_odds_requests=DEFAULT_MAX_ODDS_REQUESTS,
-         fixtures_per_sport=DEFAULT_FIXTURES_PER_SPORT, client=None):
+         fixtures_per_sport=DEFAULT_FIXTURES_PER_SPORT, fixture_offset=0, client=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
@@ -399,6 +399,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         "quotes_received": 0, "quotes_inserted": 0, "unknown_competitions": 0,
         "odds_requests_made": 0, "requests_made": 0, "request_budget": int(request_budget),
         "odds_requested": False,
+        "fixture_offset": max(0, int(fixture_offset)),
     }
     own_client = client is None
     client = client or httpx.Client(timeout=45)
@@ -490,7 +491,9 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 eligible.append((start, fixture, competition_id, mapped_sport))
             eligible.sort(key=lambda item: item[0])
             report["fixtures_seen"] += len(eligible)
-            for _, fixture, competition_id, mapped_sport in eligible[:odds_per_sport]:
+            offset = max(0, int(fixture_offset))
+            selected_fixtures = eligible[offset:offset + odds_per_sport]
+            for _, fixture, competition_id, mapped_sport in selected_fixtures:
                 report["odds_requested"] = True
                 report["odds_requests_made"] += 1
                 calls_made += 1
@@ -544,6 +547,7 @@ if __name__ == "__main__":
         max_odds_requests=int(os.getenv("ODDSPAPI_MAX_ODDS_REQUESTS", DEFAULT_MAX_ODDS_REQUESTS)),
         sports_per_run=int(os.getenv("ODDSPAPI_SPORTS_PER_RUN", DEFAULT_SPORTS_PER_RUN)),
         fixtures_per_sport=int(os.getenv("ODDSPAPI_FIXTURES_PER_SPORT", DEFAULT_FIXTURES_PER_SPORT)),
+        fixture_offset=int(os.getenv("ODDSPAPI_FIXTURE_OFFSET", "0")),
     )
     print("OddsPapi sync status:", result.get("status"))
     print("Sports selected:", len(result.get("sports_selected", [])))
