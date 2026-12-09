@@ -104,7 +104,7 @@ def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_pa
     )
     assert result["status"] == "skipped_quota_guard"
     assert [call[0] for call in client.calls] == ["account"]
-    assert result["requests_made"] == 0
+    assert result["requests_made"] == 1
 
 
 def test_rotation_selects_two_distinct_sports():
