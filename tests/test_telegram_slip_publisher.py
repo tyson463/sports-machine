@@ -174,6 +174,39 @@ def test_formats_verified_fansport_booking_code():
     assert "FanSport combined odds: 7.18" in message
 
 
+def test_send_attaches_tappable_copy_button_for_verified_booking_code(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "ok": True,
+                "result": {"message_id": 77},
+            }).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(publisher.urllib.request, "urlopen", fake_urlopen)
+    message = publisher._TelegramMessage(
+        "SPORTS MACHINE | 3-LEG SLIP",
+        booking={"verified": True, "code": "A1B2C"},
+    )
+
+    assert publisher._send("test-token", "@test-channel", message) == 77
+    button = captured["payload"]["reply_markup"]["inline_keyboard"][0][0]
+    assert button["text"] == "📋 Copy booking code"
+    assert button["copy_text"]["text"] == "A1B2C"
+
+
 def test_required_fansport_code_blocks_publication_when_api_key_missing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     now = datetime.now(timezone.utc)
