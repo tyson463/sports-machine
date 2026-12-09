@@ -152,3 +152,22 @@ def test_none_market_request_uses_supported_defaults():
 def test_provider_winner_market_is_mapped_for_each_additional_sport(sport, expected):
     adapter = TheOddsApi(api_key="secret")
     assert adapter.map_provider_markets(sport, ["h2h"]) == [expected]
+
+def test_invalid_provider_outcome_does_not_discard_valid_market_quotes():
+    def handler(request):
+        payload = _response()
+        payload[0]["bookmakers"][0]["markets"][0]["outcomes"][0]["price"] = 1.0
+        return httpx.Response(200, json=payload)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret-test-key", client=client)
+    result = adapter.fetch_odds(
+        sport_key="basketball_nba",
+        competition_id="nba",
+        sport="basketball",
+        markets=["h2h"],
+    )
+    assert result["quote_count"] == 1
+    assert result["rejected_quote_count"] == 1
+    assert result["quotes"][0]["selection"] == "New York"
+    client.close()
