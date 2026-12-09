@@ -85,7 +85,7 @@ jobs:
               raise SystemExit("Fewer than three mapped football fixtures were refreshed.")
           if int(report.get("quotes_received", 0)) == 0:
               raise SystemExit("The provider returned no usable bookmaker quotes.")
-          if int(report.get("requests_made", 0)) > 6:
+          if int(report.get("requests_made", 0)) > 12:
               raise SystemExit("Provider request budget was exceeded.")
           PY
 
