@@ -141,6 +141,10 @@ def _market_name(sport, market_type, period=""):
         return preferred if preferred in SPORTS.get(sport, {}).get("markets", []) else None
     if kind in {"bothteamsscore", "bothteamstoscore"}:
         return "both_teams_to_score" if sport == "football" else None
+    if kind == "doublechance":
+        return "double_chance" if sport == "football" else None
+    if kind == "drawnobet":
+        return "draw_no_bet" if sport == "football" else None
     if kind.startswith("spread") or kind in {"asianhandicap", "handicap", "puckline", "runline", "gamehandicap", "pointspread"}:
         preferred = {
             "football": "asian_handicap",
@@ -192,6 +196,13 @@ def _selection(outcome_name, market, participant_a, participant_b):
             return participant_b
         if value in {"x", "draw", "tie"}:
             return "Draw"
+    if market == "double_chance":
+        if value in {"1x", "1 x", "home or draw", "home/draw"}:
+            return "1X"
+        if value in {"12", "1 2", "home or away", "home/away"}:
+            return "12"
+        if value in {"x2", "x 2", "draw or away", "draw/away"}:
+            return "X2"
     if market in {"asian_handicap", "spread", "point_spread", "run_line", "puck_line", "game_handicap", "handicap"}:
         if value in {"1", "home", "home team", "team 1", "participant 1", _norm(participant_a)} or value.startswith(("home ", "team 1 ", "participant 1 ", _norm(participant_a) + " ")):
             return participant_a
