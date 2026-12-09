@@ -95,6 +95,23 @@ jobs:
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
 
+      - name: Record The Odds API skip in secondary refresh windows
+        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'schedule' && github.event.schedule != '17 6 * * *'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("provider_discovery.json").write_text(json.dumps({
+              "provider": "the_odds_api",
+              "status": "scheduled_quota_preserving_skip",
+              "sports_discovered": 0,
+              "mappings_configured": 0,
+              "events_inserted": 0,
+              "quotes_inserted": 0,
+              "message": "The Odds API refresh runs once daily. This secondary window is reserved for quota-aware OddsPapi rotation."
+          }, indent=2, sort_keys=True))
+          PY
+
       - name: Check OddsPapi credential
         id: oddspapi_credentials
         env:
