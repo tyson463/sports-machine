@@ -164,24 +164,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Publish fresh all-sports OddsPapi prices to business Telegram
-        if: success() && steps.oddspapi_credentials.outputs.configured == 'true'
-        env:
-          ODDSPAPI_TELEGRAM_FRESH_HOURS: "48"
-          SPORTS_MARKET_DB: sports_market_data.sqlite3
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python telegram_odds_feed.py
-
-      - name: Upload Telegram odds delivery report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: telegram-odds-delivery-report
-          path: telegram_odds_delivery.json
-          if-no-files-found: warn
-          retention-days: 30
-
       - name: Check API-Sports credentials and dedicated egress
         id: api_sports_credentials
         env:
@@ -376,7 +358,7 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
-            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?horizon_hours=72&run=${GITHUB_RUN_ID}" \
+            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
             -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
@@ -401,6 +383,25 @@ jobs:
               summary.write("\\n".join(lines) + "\\n")
           print(f"Automatic slip generation: {data.get('status')}; {data.get('eligible_slip_count', 0)} proposals.")
           PY
+
+      - name: Publish exactly-three-leg multi-sport slips to business Telegram
+        if: success() && steps.credentials.outputs.configured == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLIPS_JSON: automatic_multi_sport_slips.json
+          TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python telegram_slip_publisher.py
+
+      - name: Upload Telegram slip delivery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-slip-delivery-report
+          path: telegram_slip_delivery.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload automatic multi-sport proposals
         if: always()
