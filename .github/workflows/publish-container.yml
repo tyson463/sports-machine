@@ -59,7 +59,7 @@ jobs:
         run: |
           {
             echo "## Sports Machine container image"
-            echo "- Rolling image: `ghcr.io/tyson463/sports-machine:latest`"
-            echo "- Immutable image: `ghcr.io/tyson463/sports-machine:${GITHUB_SHA}`"
+            echo '- Rolling image: `ghcr.io/tyson463/sports-machine:latest`'
+            echo "- Immutable image: ghcr.io/tyson463/sports-machine:${GITHUB_SHA}"
             echo "- Built by GitHub Actions; Render does not compile the application."
           } >> "$GITHUB_STEP_SUMMARY"
