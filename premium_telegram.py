@@ -250,3 +250,50 @@ def deliver_to_active_subscribers(connection, message, delivery_key, *, sender=_
 def verify_delivery_token(supplied):
     expected = os.getenv("SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN", "").strip()
     return bool(expected and isinstance(supplied, str) and hmac.compare_digest(expected, supplied))
+
+
+def build_premium_slip_message(result, *, max_slips=5):
+    """Render Sports Machine's own concise proposal summary, never raw provider payloads."""
+    if not isinstance(result, dict):
+        raise ValueError("A generated proposal result is required.")
+    slips = result.get("slips")
+    if not isinstance(slips, list) or not slips:
+        return None
+    generated = str(result.get("generated_at", ""))
+    lines = [
+        "SPORTS MACHINE PREMIUM",
+        "Multi-sport proposal update",
+        "Generated: " + (generated[:19].replace("T", " ") + " UTC" if generated else "time unavailable"),
+        "Proposals: " + str(len(slips)) + " | Candidates: " + str(result.get("candidate_count", 0)),
+        "",
+    ]
+    for slip in slips[:max_slips]:
+        lines.append(
+            "SLIP " + str(slip.get("slip_number", "?"))
+            + " · " + str(slip.get("leg_count", len(slip.get("legs", [])))) + " legs"
+            + " · combined odds " + str(slip.get("combined_odds", "n/a"))
+        )
+        probability = slip.get("estimated_probability")
+        if isinstance(probability, (int, float)):
+            lines.append("Market-consensus product: " + format(probability * 100, ".1f") + "%")
+        for leg in slip.get("legs", []):
+            event = str(leg.get("participant_a", "?")) + " vs " + str(leg.get("participant_b", "?"))
+            lines.append(
+                "• " + str(leg.get("sport_name", leg.get("sport", "Sport")))
+                + " | " + event
+                + " | " + str(leg.get("selection", "?"))
+                + " (" + str(leg.get("market", "market")) + ")"
+                + " @ " + str(leg.get("odds", "n/a"))
+                + " | " + str(leg.get("bookmaker_count", "?")) + " books"
+            )
+        lines.append("")
+    if len(slips) > max_slips:
+        lines.append("Additional proposals are available in your Premium account.")
+    lines.extend([
+        "Human review required. No bets are placed.",
+        "Consensus is not a validated prediction; combined probability assumes independence.",
+    ])
+    message = "\\n".join(lines)
+    if len(message) > 3900:
+        message = message[:3880].rsplit("\\n", 1)[0] + "\\n… Open your account for details."
+    return message
