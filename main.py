@@ -884,6 +884,19 @@ def premium_payment_status(payment_id: str, authorization: str = Header(default=
         connection.close()
 
 
+@app.post("/billing/payments/{payment_id}/verify")
+def verify_premium_payment(payment_id: str, authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        result = premium.verify_pending_payment(connection, payment_id, user["user_id"])
+        if result is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+        return result
+    finally:
+        connection.close()
+
+
 @app.get("/premium/me")
 def premium_entitlement(authorization: str = Header(default="")):
     connection = _premium_connection()
