@@ -12,6 +12,15 @@ from telegram_slip_publisher import _load_ledger, _save_ledger, _send
 from the_odds_api import ProviderConfigurationError, ProviderRequestError, TheOddsApi
 
 
+MAX_SCORE_SPORT_REQUESTS_PER_RUN = 5
+RESULT_CHECK_AFTER_MINUTES = {
+    "football": 120, "basketball": 150, "ice_hockey": 180,
+    "baseball": 240, "american_football": 240, "cricket": 300,
+    "tennis": 180, "mma": 240, "boxing": 240,
+    "rugby_league": 150, "rugby_union": 150, "handball": 120,
+}
+
+
 def _parse_time(value):
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
@@ -59,7 +68,7 @@ def _find_score_event(leg, events):
 
 
 def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
-    """Update per-leg results and send one result post after all three legs settle."""
+    """Poll only likely-finished fixtures, rotating a bounded number of score feeds."""
     now = now or datetime.now(timezone.utc)
     competition_keys = {
         str(item.get("competition_id")): str(item.get("provider_sport_key"))
@@ -71,17 +80,40 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
         if isinstance(entry, dict) and entry.get("slip")
         and not entry.get("result_notified")
     ]
-    needed_keys = sorted({
-        competition_keys.get(str(leg.get("competition_id")))
-        for entry in active
-        for leg in entry["slip"].get("legs", [])
-        if leg.get("competition_id") and leg.get("sport")
-        and leg.get("event_id")
-        and competition_keys.get(str(leg.get("competition_id")))
-    })
+    due_by_key = {}
+    for entry in active:
+        for index, leg in enumerate(entry["slip"].get("legs", [])):
+            previous = entry.get("leg_results", [])
+            old = previous[index] if index < len(previous) and isinstance(previous[index], dict) else {}
+            if old.get("status") in {"WON", "LOST", "VOID"}:
+                continue
+            sport_key = competition_keys.get(str(leg.get("competition_id")))
+            kickoff = _parse_time(leg.get("kickoff"))
+            if not sport_key or kickoff is None:
+                continue
+            sport = str(leg.get("sport") or "").lower()
+            wait_minutes = RESULT_CHECK_AFTER_MINUTES.get(sport, 180)
+            if (now - kickoff).total_seconds() < wait_minutes * 60:
+                continue
+            last_checked = _parse_time(old.get("checked_at"))
+            if last_checked and (now - last_checked).total_seconds() < 30 * 60:
+                continue
+            due_by_key.setdefault(sport_key, set()).add(sport_key)
+
+    needed_keys = sorted(due_by_key)
+    cursor = int(ledger.get("score_poll_cursor", 0) or 0)
+    if needed_keys:
+        cursor %= len(needed_keys)
+        ordered_keys = needed_keys[cursor:] + needed_keys[:cursor]
+    else:
+        ordered_keys = []
+    selected_keys = ordered_keys[:MAX_SCORE_SPORT_REQUESTS_PER_RUN]
+    if needed_keys and len(needed_keys) > len(selected_keys):
+        ledger["score_poll_cursor"] = (cursor + len(selected_keys)) % len(needed_keys)
+
     score_events = {}
     fetch_errors = {}
-    for sport_key in needed_keys:
+    for sport_key in selected_keys:
         try:
             response = adapter.fetch_scores(sport_key=sport_key, days_from=3)
             score_events[sport_key] = response.get("events", [])
@@ -91,14 +123,15 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
     report = {
         "status": "completed",
         "active_slips": len(active),
-        "score_sport_requests": len(needed_keys),
+        "score_sport_requests": len(selected_keys),
+        "score_request_limit": MAX_SCORE_SPORT_REQUESTS_PER_RUN,
         "score_request_errors": fetch_errors,
         "result_messages_sent": 0,
         "slips_pending": 0,
         "slips_completed": 0,
         "legacy_entries_skipped": 0,
     }
-    changed = False
+    changed = bool(needed_keys and len(needed_keys) > len(selected_keys))
     for entry in active:
         slip = entry["slip"]
         legs = slip.get("legs", [])
@@ -116,15 +149,35 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                 results.append(old)
                 continue
             sport_key = competition_keys.get(str(leg.get("competition_id")))
+            kickoff = _parse_time(leg.get("kickoff"))
+            sport = str(leg.get("sport") or "").lower()
+            wait_minutes = RESULT_CHECK_AFTER_MINUTES.get(sport, 180)
+            not_due = kickoff is None or (now - kickoff).total_seconds() < wait_minutes * 60
+            if not_due:
+                results.append(old or {
+                    "status": "PENDING",
+                    "reason": "Waiting for the expected event duration before requesting final scores.",
+                })
+                continue
             if not sport_key or sport_key not in score_events:
-                results.append({"status": "PENDING", "reason": "No score feed available for this competition."})
+                results.append(old or {
+                    "status": "PENDING",
+                    "reason": fetch_errors.get(sport_key, "Score feed queued for a later poll."),
+                })
+                continue
+            last_checked = _parse_time(old.get("checked_at"))
+            if last_checked and (now - last_checked).total_seconds() < 30 * 60:
+                results.append(old)
                 continue
             event, match_error = _find_score_event(leg, score_events[sport_key])
             if match_error:
-                results.append({"status": "REVIEW", "reason": match_error})
+                result = {"status": "REVIEW", "reason": match_error, "checked_at": now.isoformat()}
+                results.append(result)
+                changed = True
                 continue
             score = parse_final_score(event) if event else None
             result = settle_leg(leg, score)
+            result["checked_at"] = now.isoformat()
             if score is not None and event:
                 result.update({
                     "score_event_id": event.get("id"),
@@ -132,6 +185,7 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                     "score_observed_at": now.isoformat(),
                 })
             results.append(result)
+            changed = True
 
         entry["leg_results"] = results
         overall = summarize_slip(results)
@@ -157,7 +211,6 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
     elif report["slips_pending"]:
         report["status"] = "waiting_for_final_scores"
     return report
-
 
 def main():
     ledger_path = Path(os.getenv("TELEGRAM_PUBLISHED_LEDGER", "telegram_published_slips.json"))
