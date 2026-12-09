@@ -220,3 +220,17 @@ def test_market_quotes_can_omit_wide_payload_for_internal_aggregation(tmp_path):
         assert full_rows[0]["payload_json"]
     finally:
         connection.close()
+
+
+
+def test_market_store_indexes_quotes_for_fresh_sport_scans(tmp_path):
+    connection = connect(tmp_path / "quote-scan-index.sqlite3")
+    try:
+        indexes = {
+            row["name"] for row in connection.execute(
+                "PRAGMA index_list(sport_market_quotes)"
+            ).fetchall()
+        }
+        assert "idx_sport_quotes_sport_captured_at" in indexes
+    finally:
+        connection.close()
