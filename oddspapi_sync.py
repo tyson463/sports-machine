@@ -196,6 +196,8 @@ def _get(client, path, params, api_key):
             detail = error.get("code") or error.get("message")
         except ValueError:
             pass
+        if path == "fixtures" and response.status_code == 404 and detail == "FIXTURE_NOT_FOUND":
+            return []
         raise RuntimeError(f"OddsPapi {path} failed (HTTP {response.status_code}; {detail or 'provider error'})")
     return response.json()
 
@@ -319,11 +321,15 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
     own_client = client is None
     client = client or httpx.Client(timeout=45)
     connection = None
+    calls_made = 0
     try:
         account = _get(client, "account", {}, api_key)
+        calls_made += 1
+        report["requests_made"] = calls_made
         subscription = _active_subscription(account)
         if not subscription:
             report.update(status="inactive_subscription", message="No active OddsPapi subscription.")
+            report["requests_made"] = calls_made
             Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
         limit = int(subscription.get("request_limit") or 0)
@@ -338,6 +344,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             return report
 
         markets = _get(client, "markets", {"language": "en"}, api_key)
+        calls_made += 1
+        report["requests_made"] = calls_made
         market_catalogue = _catalogue_index(markets if isinstance(markets, list) else [])
         report["markets_catalogue_size"] = len(market_catalogue)
         selected = _selected_sports(now, limit=2)
@@ -368,6 +376,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 "statusId": 0,
                 "hasOdds": "true",
             }, api_key)
+            calls_made += 1
+            report["requests_made"] = calls_made
             if not isinstance(fixtures, list):
                 continue
             eligible = []
@@ -395,10 +405,12 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             report["fixtures_seen"] += len(eligible)
             for _, fixture, competition_id, mapped_sport in eligible[:odds_per_sport]:
                 report["odds_requested"] = True
+                report["odds_requests_made"] += 1
                 odds = _get(client, "odds", {
                     "fixtureId": fixture["fixtureId"], "language": "en", "verbosity": 3,
                 }, api_key)
-                report["odds_requests_made"] += 1
+                calls_made += 1
+                report["requests_made"] = calls_made
                 if not isinstance(odds, dict):
                     continue
                 event = {
@@ -432,7 +444,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             connection.close()
         if own_client:
             client.close()
-    report["requests_made"] = 2 + len(report["sports_selected"]) + report["odds_requests_made"]
+    report["requests_made"] = calls_made
     Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
     return report
 
