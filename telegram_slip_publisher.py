@@ -63,7 +63,7 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
         raise ValueError("A slip must contain three distinct fixtures.")
 
 
-def _format_slip(slip, generated_at):
+def _format_slip(slip, generated_at, booking=None):
     legs = slip.get("legs")
     if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
         raise ValueError("Only slips containing exactly three legs may be published.")
