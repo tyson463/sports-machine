@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/provider-sync.yml"
       - "oddspapi_discovery.py"
-      - "oddspapi_sync.py"
       - "api_sports_sync.py"
       - "api_sports_football.py"
       - "provider_sync.py"
