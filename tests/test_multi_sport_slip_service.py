@@ -31,27 +31,48 @@ def db():
     connection.close()
 
 
-def test_builds_one_cross_sport_slip_from_multiple_registered_sports(db):
+def test_builds_exactly_three_leg_cross_sport_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-1", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
-         outcomes=[("Boston", 1.6, None), ("New York", 2.4, None)])
+         outcomes=[("Boston", 1.4, None), ("New York", 2.8, None)])
     seed(db, now, event_id="atp-1", sport="tennis", competition="atp_tour",
          a="Player A", b="Player B", market="match_winner",
-         outcomes=[("Player A", 1.6, None), ("Player B", 2.4, None)])
+         outcomes=[("Player A", 1.4, None), ("Player B", 2.8, None)])
+    seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
+         a="Arsenal", b="Chelsea", market="1x2",
+         outcomes=[("Arsenal", 1.4, None), ("Chelsea", 3.2, None), ("Draw", 4.0, None)])
 
     result = build_multi_sport_slips(db, now=now)
 
     assert result["status"] == "proposed"
     assert result["sports_considered"] == 14
-    assert result["sports_with_candidates"] == 2
-    assert result["sports_used_in_proposals"] == 2
-    assert result["candidate_count"] == 2
+    assert result["sports_with_candidates"] == 3
+    assert result["sports_used_in_proposals"] == 3
+    assert result["candidate_count"] == 3
     assert result["eligible_slip_count"] == 1
     slip = result["slips"][0]
-    assert {leg["sport"] for leg in slip["legs"]} == {"basketball", "tennis"}
+    assert slip["leg_count"] == 3
+    assert len(slip["legs"]) == 3
+    assert {leg["sport"] for leg in slip["legs"]} == {"basketball", "tennis", "football"}
     assert slip["automated_bet_placement"] is False
     assert slip["approval_required"] is True
+
+
+def test_two_distinct_qualified_fixtures_do_not_produce_a_short_slip(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.4, None), ("New York", 2.8, None)])
+    seed(db, now, event_id="atp-only", sport="tennis", competition="atp_tour",
+         a="Player A", b="Player B", market="match_winner",
+         outcomes=[("Player A", 1.4, None), ("Player B", 2.8, None)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["candidate_count"] == 2
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
 
 
 def test_supports_over_under_totals_with_matching_line(db):
