@@ -28,9 +28,9 @@ SPORT_ROTATION = [
     (15, "ice_hockey"),
 ]
 DEFAULT_REQUEST_BUDGET = 8
-DEFAULT_MAX_ODDS_REQUESTS = 3
-DEFAULT_SPORTS_PER_RUN = 3
-DEFAULT_FIXTURES_PER_SPORT = 1
+DEFAULT_MAX_ODDS_REQUESTS = 2
+DEFAULT_SPORTS_PER_RUN = 2
+DEFAULT_FIXTURES_PER_SPORT = 2
 ALIASES = {
     "eng_premier_league": {"premier league", "english premier league"},
     "eng_championship": {"championship", "efl championship"},
@@ -274,17 +274,16 @@ def _get(client, path, params, api_key):
 
 
 def _selected_sports(now, limit=2):
-    """Rotate the sport window on each 8-hour refresh slot, not just each day.
-
-    The provider workflow runs at 06:17, 14:17 and 22:17 UTC. Multiplying the
-    slot by the requested window size avoids repeating the same sports within
-    one UTC day while keeping deterministic selections for retries in a slot.
-    """
+    """Always refresh football, then rotate other sports across 8-hour slots."""
     window = max(1, min(int(limit), len(SPORT_ROTATION)))
+    football = next(item for item in SPORT_ROTATION if item[1] == "football")
+    others = [item for item in SPORT_ROTATION if item != football]
+    if window == 1:
+        return [football]
     slot = now.date().toordinal() * 3 + (now.hour // 8)
-    start = (slot * window) % len(SPORT_ROTATION)
-    rotated = SPORT_ROTATION[start:] + SPORT_ROTATION[:start]
-    return rotated[:window]
+    start = (slot * (window - 1)) % len(others)
+    rotated = others[start:] + others[:start]
+    return [football, *rotated[:window - 1]]
 
 
 def _catalogue_index(markets):
