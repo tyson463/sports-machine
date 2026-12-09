@@ -20,6 +20,7 @@ from market_movement import summarize_market_movement
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
+from premium_dashboard import premium_account_page
 import premium_access as premium
 from sports_market_store import (
     connect as connect_sports_market_db,
@@ -749,6 +750,20 @@ def login_premium_account(request: dict):
         connection.close()
 
 
+@app.post("/auth/logout")
+def logout_premium_account(authorization: str = Header(default="")):
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="A valid bearer session is required.")
+    connection = _premium_connection()
+    try:
+        if not premium.revoke_session(connection, token):
+            raise HTTPException(status_code=401, detail="Session is invalid or already signed out.")
+        return {"status": "signed_out"}
+    finally:
+        connection.close()
+
+
 @app.get("/auth/me")
 def premium_account_me(authorization: str = Header(default="")):
     connection = _premium_connection()
@@ -925,6 +940,12 @@ def premium_slip_snapshot(snapshot_id: str, authorization: str = Header(default=
         return snapshot
     finally:
         connection.close()
+
+
+@app.get("/account", include_in_schema=False)
+def premium_account_page_route():
+    """Serve the same-origin account, sign-in and Premium checkout page."""
+    return premium_account_page()
 
 
 @app.get("/dashboard", include_in_schema=False)
