@@ -246,3 +246,49 @@ def test_reports_expanded_supported_market_families(db):
         "spread", "asian_handicap", "double_chance", "draw_no_bet",
         "both_teams_to_score", "totals", "corners", "cards",
     }.issubset(set(result["filters"]["supported_markets"]))
+
+
+
+def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(1, 4):
+        seed(
+            db, now, event_id=f"football-high-{index}", sport="football",
+            competition="eng_premier_league", a=f"Home {index}", b=f"Away {index}",
+            market="1x2",
+            outcomes=[
+                (f"Home {index}", 2.1, None),
+                (f"Away {index}", 2.1, None),
+                ("Draw", 4.0, None),
+            ],
+        )
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["candidate_count"] == 3
+    assert result["eligible_slip_count"] == 1
+    slip = result["slips"][0]
+    assert slip["leg_count"] == 3
+    assert slip["combined_odds"] > 9.0
+    assert slip["odds_tier"] == "HIGH_ODDS"
+    assert slip["market_estimate_band"] == "LOWER"
+    assert slip["match_intensity_status"] == "PARTIAL_OR_NOT_ASSESSED"
+    assert all(leg["match_intensity_status"] == "NOT_ASSESSED" for leg in slip["legs"])
+    assert all(leg["market_consensus_band"] == "LOWER" for leg in slip["legs"])
+    assert all(leg["probability_source"] == "mean_no_vig_bookmaker_consensus" for leg in slip["legs"])
+
+
+def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="price-edge", sport="basketball", competition="nba",
+        a="Boston", b="New York", market="moneyline",
+        outcomes=[("Boston", 1.7, None), ("New York", 2.2, None)],
+    )
+    result = build_multi_sport_slips(db, now=now)
+    candidate = result["candidate_pool"][0]
+    assert candidate["odds"] == 1.7
+    assert candidate["median_market_odds"] == 1.7
+    assert candidate["best_price_bookmaker"] in {"book_a", "book_b", "book_c"}
+    assert isinstance(candidate["market_price_edge"], float)
+    assert candidate["price_value_signal"] in {"POSITIVE_PRICE_EDGE", "NO_CLEAR_PRICE_EDGE"}
