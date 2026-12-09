@@ -300,3 +300,50 @@ def test_login_rate_limit_uses_hashed_email_and_ip_keys(db):
     assert row["ip_key"] != "203.0.113.11"
     assert len(row["email_key"]) == 64
     assert len(row["ip_key"]) == 64
+
+
+def test_renewal_opens_only_in_final_seven_days(db):
+    user = make_user(db)
+    now = datetime.now(timezone.utc)
+    assert premium.renewal_window_open(db, user["user_id"], now=now)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-future", user["user_id"], "premium_monthly", "active",
+          premium._stamp(now - timedelta(days=25)),
+          premium._stamp(now + timedelta(days=5)), "payment-future", premium._stamp(now)))
+    db.commit()
+    assert premium.renewal_window_open(db, user["user_id"], now=now)
+    db.execute(
+        "UPDATE premium_subscriptions SET ends_at = ? WHERE subscription_id = ?",
+        (premium._stamp(now + timedelta(days=20)), "sub-future"),
+    )
+    db.commit()
+    assert not premium.renewal_window_open(db, user["user_id"], now=now)
+
+
+def test_early_renewal_starts_after_existing_paid_days(db):
+    user = make_user(db)
+    now = datetime.now(timezone.utc)
+    paid_until = now + timedelta(days=4)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-current", user["user_id"], "premium_monthly", "active",
+          premium._stamp(now - timedelta(days=26)),
+          premium._stamp(paid_until), "payment-current", premium._stamp(now)))
+    db.commit()
+    starts = premium.subscription_start_after_payment(db, user["user_id"], now=now)
+    assert starts == datetime.fromisoformat(premium._stamp(paid_until))
+    assert starts > now
+
+
+def test_renewal_after_expiry_starts_immediately(db):
+    user = make_user(db)
+    now = datetime.now(timezone.utc)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-expired", user["user_id"], "premium_monthly", "active",
+          premium._stamp(now - timedelta(days=40)),
+          premium._stamp(now - timedelta(days=10)), "payment-expired", premium._stamp(now)))
+    db.commit()
+    starts = premium.subscription_start_after_payment(db, user["user_id"], now=now)
+    assert starts == now
