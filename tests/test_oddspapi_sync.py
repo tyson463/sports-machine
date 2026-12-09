@@ -180,3 +180,11 @@ def test_rotation_changes_secondary_sport_daily_and_is_stable_within_day():
     assert morning_set == afternoon_set
     assert morning_set[0][1] == next_day_set[0][1] == "football"
     assert morning_set[1] != next_day_set[1]
+
+
+def test_fixture_window_selects_next_non_overlapping_batch():
+    fixtures = list(range(8))
+    assert sync_module._fixture_window(fixtures, offset=0, limit=3) == [0, 1, 2]
+    assert sync_module._fixture_window(fixtures, offset=3, limit=3) == [3, 4, 5]
+    assert sync_module._fixture_window(fixtures, offset=20, limit=3) == []
+    assert sync_module._fixture_window(fixtures, offset=-2, limit=2) == [0, 1]
