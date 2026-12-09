@@ -22,6 +22,20 @@ Implementation sequence:
 5. Add provider-specific quota tracking, bounded requests, retry/backoff, duplicate-event reconciliation and freshness tests.
 6. Run shadow ingestion beside The Odds API when its quota resets; compare event matching, bookmaker breadth, market coverage and timestamp freshness before enabling fallback proposals.
 
+## OddsPapi integration status (9 December 2026)
+
+The credential probe is authenticated. The catalogue returned 75 sports and 74,475 market records; the active free subscription reports 250 monthly requests. The first live ingestion transferred 2 events and 3,379 bookmaker quotes into the deployed PostgreSQL store. A country/category mismatch was then found in a generic "Premier League" tournament label. The affected fixture is quarantined from proposal generation, and new mappings now require the provider category to match the registered competition region. Source tournament and category names are retained for audit.
+
+The scheduled sync is deliberately quota-limited:
+- One account check and one market-catalogue request per run.
+- Three rotating sports per run, with one fixture-level odds lookup per selected sport at most.
+- Maximum planned footprint: 8 requests per daily run (about 240 in a 30-day month); actual usage is lower when a sport has no mapped fixtures.
+- The provider schedule is daily, not continuous. A higher provider tier or additional licensed feed is required for frequent refreshes and broader fixture depth.
+- The importer currently normalizes supported winner, totals, BTTS, corners and cards markets where complete active prices are present. Spread/handicap and player-prop ingestion are not enabled yet.
+- Unknown or region-mismatched tournaments are skipped. Provider quotes are not treated as independent model predictions; clone-like identical bookmaker price vectors are conservatively deduplicated.
+
+The live Sports Machine API confirmed PostgreSQL storage and the slip engine generated 10 proposals from 72 candidates after the initial provider transfer. These proposals remain bookmaker-consensus research outputs, not validated predictions. The provider integration and competition mapping continue to be tested before commercial rollout.
+
 ## Safety gates
 
 - Never manufacture odds from fixture or score feeds.
