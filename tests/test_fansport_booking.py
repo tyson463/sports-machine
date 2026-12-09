@@ -161,3 +161,7 @@ def test_exact_fixture_match_accepts_common_club_suffix_differences(monkeypatch)
     result = fb.create_fansport_booking_code(slip, "test-key")
     assert result["verified"] is True
     assert result["code"] == "XYZ123"
+
+
+def test_team_key_maps_al_faisaly_harmah_to_al_faisaly():
+    assert fb._team_key("Al-Faisaly Harmah") == fb._team_key("Al-Faisaly FC")
