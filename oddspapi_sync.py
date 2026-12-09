@@ -7,6 +7,7 @@ markets. Unknown competitions and unsupported market shapes are skipped.
 import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -189,6 +190,24 @@ def _get(client, path, params, api_key):
         f"{BASE_URL}/{path}",
         params={**params, "apiKey": api_key},
     )
+    if isinstance(client, httpx.Client):
+        cooldown = 2.1 if path == "fixtures" else (0.6 if path == "odds" else 1.1)
+        time.sleep(cooldown)
+    if response.status_code == 429:
+        retry_ms = 2500
+        try:
+            body = response.json()
+            error = body.get("error", {}) if isinstance(body, dict) else {}
+            retry_ms = int(error.get("retryMs") or retry_ms)
+        except (ValueError, TypeError):
+            pass
+        if isinstance(client, httpx.Client):
+            time.sleep(max(2.1, retry_ms / 1000 + 0.25))
+            response = client.get(
+                f"{BASE_URL}/{path}",
+                params={**params, "apiKey": api_key},
+            )
+            time.sleep(2.1 if path == "fixtures" else (0.6 if path == "odds" else 1.1))
     if response.status_code >= 400:
         detail = None
         try:
