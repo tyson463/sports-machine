@@ -29,6 +29,10 @@ MAX_SLIPS = 10
 MAX_COMBINATIONS = 20000
 
 WINNER_MARKETS = {"1x2", "moneyline", "match_winner", "fight_winner"}
+SPREAD_MARKETS = {
+    "asian_handicap", "spread", "point_spread", "run_line",
+    "puck_line", "game_handicap", "handicap",
+}
 TOTAL_MARKETS = {
     "totals", "game_totals", "match_totals", "total_games",
     "quarter_totals", "period_totals", "corners", "cards",
@@ -77,12 +81,12 @@ def _payload(row):
 def _outcome(market, selection, event):
     value = _norm(selection)
     a, b = _norm(event.get("participant_a")), _norm(event.get("participant_b"))
-    if market in WINNER_MARKETS:
-        if value in {a, "home", "1", "home_win", "player_a", "side_a"}:
+    if market in WINNER_MARKETS | SPREAD_MARKETS:
+        if value in {a, "home", "home team", "1", "home_win", "player_a", "side_a"}:
             return "a"
-        if value in {b, "away", "2", "away_win", "player_b", "side_b"}:
+        if value in {b, "away", "away team", "2", "away_win", "player_b", "side_b"}:
             return "b"
-        if value in {"draw", "tie", "x"}:
+        if market in WINNER_MARKETS and value in {"draw", "tie", "x"}:
             return "draw"
     elif market in TOTAL_MARKETS:
         if value in {"over", "o"}:
@@ -116,7 +120,7 @@ def _market_groups(connection, now, max_age_minutes):
                 continue
             if market not in set(SPORTS[sport]["markets"]):
                 continue
-            if market not in WINNER_MARKETS | TOTAL_MARKETS | BINARY_MARKETS:
+            if market not in WINNER_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS:
                 continue
             bookmaker = _norm(quote.get("bookmaker"))
             if not bookmaker:
@@ -151,6 +155,16 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         )
         if has_draw:
             required.add("draw")
+    elif market in SPREAD_MARKETS:
+        required = {"a", "b"}
+        try:
+            line = float(point)
+        except (TypeError, ValueError):
+            return None
+        # Quarter/whole-number handicap lines can settle partially or push.
+        # Keep only half-point lines so the two-way consensus is interpretable.
+        if not math.isfinite(line) or abs(line * 2 - round(line * 2)) > 1e-8 or abs(line - round(line)) < 1e-8:
+            return None
     elif market in TOTAL_MARKETS:
         required = {"over", "under"}
     else:
@@ -193,7 +207,13 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
     if probability < MIN_MARKET_PROBABILITY or not MIN_LEG_ODDS <= odds <= MAX_LEG_ODDS:
         return None
 
-    if chosen == "a":
+    if market in SPREAD_MARKETS:
+        line = float(point)
+        if chosen == "a":
+            selection = f"{event['participant_a']} ({line:+g})"
+        else:
+            selection = f"{event['participant_b']} ({-line:+g})"
+    elif chosen == "a":
         selection = event["participant_a"]
     elif chosen == "b":
         selection = event["participant_b"]
