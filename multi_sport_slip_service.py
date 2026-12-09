@@ -28,7 +28,8 @@ MAX_LEGS = 4
 MAX_SLIPS = 10
 MAX_COMBINATIONS = 20000
 
-WINNER_MARKETS = {"1x2", "moneyline", "match_winner", "fight_winner"}
+WINNER_MARKETS = {"1x2", "moneyline", "match_winner", "fight_winner", "draw_no_bet"}
+DOUBLE_CHANCE_MARKETS = {"double_chance"}
 SPREAD_MARKETS = {
     "asian_handicap", "spread", "point_spread", "run_line",
     "puck_line", "game_handicap", "handicap",
@@ -81,6 +82,13 @@ def _payload(row):
 def _outcome(market, selection, event):
     value = _norm(selection)
     a, b = _norm(event.get("participant_a")), _norm(event.get("participant_b"))
+    if market == "double_chance":
+        if value in {"1x", "1 x", "home or draw"}:
+            return "1X"
+        if value in {"12", "1 2", "home or away"}:
+            return "12"
+        if value in {"x2", "x 2", "draw or away"}:
+            return "X2"
     if market in WINNER_MARKETS | SPREAD_MARKETS:
         if value in {a, "home", "home team", "1", "home_win", "player_a", "side_a"}:
             return "a"
@@ -120,7 +128,7 @@ def _market_groups(connection, now, max_age_minutes):
                 continue
             if market not in set(SPORTS[sport]["markets"]):
                 continue
-            if market not in WINNER_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS:
+            if market not in WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS:
                 continue
             bookmaker = _norm(quote.get("bookmaker"))
             if not bookmaker:
@@ -146,7 +154,9 @@ def _market_groups(connection, now, max_age_minutes):
 
 
 def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
-    if market in WINNER_MARKETS:
+    if market in DOUBLE_CHANCE_MARKETS:
+        required = {"1X", "12", "X2"}
+    elif market in WINNER_MARKETS:
         required = {"a", "b"}
         has_draw = market == "1x2" or any(
             _outcome(market, quote[2].get("selection"), event) == "draw"
@@ -213,6 +223,12 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
             selection = f"{event['participant_a']} ({line:+g})"
         else:
             selection = f"{event['participant_b']} ({-line:+g})"
+    elif market in DOUBLE_CHANCE_MARKETS:
+        selection = {
+            "1X": f"{event['participant_a']} or Draw",
+            "12": f"{event['participant_a']} or {event['participant_b']}",
+            "X2": f"Draw or {event['participant_b']}",
+        }[chosen]
     elif chosen == "a":
         selection = event["participant_a"]
     elif chosen == "b":
