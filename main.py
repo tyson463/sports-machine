@@ -614,7 +614,12 @@ def get_multi_sport_slip_snapshot(snapshot_id: str):
         snapshot = get_slip_snapshot(connection, snapshot_id)
         if snapshot is None:
             raise HTTPException(status_code=404, detail="Slip snapshot not found")
-        return snapshot
+        payload = snapshot.get("payload", {})
+        payload["slips"] = payload.get("slips", [])[:1]
+        payload["candidate_pool"] = payload.get("candidate_pool", [])[:3]
+        payload["preview"] = True
+        payload["premium_access_required_for_full_feed"] = True
+        return {**snapshot, "payload": payload}
     finally:
         connection.close()
 
@@ -651,6 +656,18 @@ def build_automatic_multi_sport_slip_proposals(
                 "saved": True,
                 "new_snapshot": archive["inserted"],
             }
+            # Public desk is a deliberately small preview. Full feed and history
+            # require an authenticated, active Premium entitlement.
+            preview_slips = result.get("slips", [])[:1]
+            preview_candidates = result.get("candidate_pool", [])[:3]
+            result["total_eligible_slip_count"] = result.get("eligible_slip_count", 0)
+            result["total_candidate_count"] = result.get("candidate_count", 0)
+            result["slips"] = preview_slips
+            result["candidate_pool"] = preview_candidates
+            result["eligible_slip_count"] = len(preview_slips)
+            result["candidate_count"] = len(preview_candidates)
+            result["preview"] = True
+            result["premium_access_required_for_full_feed"] = True
             return result
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error))
@@ -762,7 +779,7 @@ def billing_plans():
             "billing_period_days": 30,
             "currency": "KES",
             "price": price,
-            "purchase_enabled": configured and bool(os.getenv("DARAJA_CONSUMER_KEY")),
+            "purchase_enabled": configured and premium.daraja_is_configured(),
         }],
         "payment_method": "M-Pesa STK Push",
         "note": "Payment activation requires server-side Daraja status verification.",
