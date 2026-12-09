@@ -67,6 +67,14 @@ def _team_key(value):
         parts = ["nec"]
     if parts == ["az", "alkmaar"]:
         parts = ["az"]
+    if parts == ["al", "draih"]:
+        parts = ["diriyah"]
+    if parts == ["al", "feiha"]:
+        parts = ["al", "fayha"]
+    if parts == ["ac", "omonia", "nicosia"]:
+        parts = ["ac", "omonia"]
+    if parts == ["celtic", "glasgow"]:
+        parts = ["celtic"]
     return " ".join(parts)
 
 
@@ -125,9 +133,17 @@ def _find_market(leg, event):
         if name not in aliases:
             continue
         line = market.get("line")
-        if leg.get("point") is not None:
+        market_key = _normal(leg.get("market"))
+        line_markets = {
+            "totals", "over under", "game totals", "match totals",
+            "period totals", "quarter totals", "spread", "spreads",
+            "handicap", "asian handicap", "point spread", "run line",
+            "puck line", "total games", "game handicap",
+        }
+        point = leg.get("point") if market_key in line_markets else None
+        if point is not None:
             try:
-                if float(line) != float(leg.get("point")):
+                if float(line) != float(point):
                     continue
             except (TypeError, ValueError):
                 continue
