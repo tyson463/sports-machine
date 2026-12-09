@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sports-machine-provider-sync
+  group: sports-machine-pipeline-ledger
   cancel-in-progress: false
 
 jobs:
