@@ -890,7 +890,7 @@ def premium_payment_status(payment_id: str, authorization: str = Header(default=
         connection.close()
 
 
-@app.get("/billing/payments/pending")
+@app.get("/billing/pending-payment")
 def current_pending_premium_payment(authorization: str = Header(default="")):
     connection = _premium_connection()
     try:
