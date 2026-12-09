@@ -1040,6 +1040,39 @@ def deliver_premium_telegram_message(
         connection.close()
 
 
+@app.post("/internal/telegram/publish-latest")
+def publish_latest_premium_telegram_update(
+    authorization: str = Header(default=""),
+):
+    scheme, _, supplied = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not premium_telegram.verify_delivery_token(supplied):
+        raise HTTPException(status_code=401, detail="Invalid delivery credentials.")
+    result = build_automatic_multi_sport_slip_proposals(preview=False)
+    if not result.get("slips"):
+        return {
+            "status": "no_qualifying_slips",
+            "generated_at": result.get("generated_at"),
+            "snapshot_id": result.get("archive", {}).get("snapshot_id"),
+            "delivery": {"eligible": 0, "sent": 0, "failed": 0, "duplicate": 0},
+        }
+    message = premium_telegram.build_premium_slip_message(result)
+    delivery_key = "premium-daily-proposals:" + str(result.get("date_utc", "unknown-date"))
+    connection = _premium_connection()
+    try:
+        delivery = premium_telegram.deliver_to_active_subscribers(
+            connection, message, delivery_key,
+        )
+    finally:
+        connection.close()
+    return {
+        "status": "published",
+        "generated_at": result.get("generated_at"),
+        "snapshot_id": result.get("archive", {}).get("snapshot_id"),
+        "delivery_key": delivery_key,
+        "delivery": delivery,
+    }
+
+
 @app.get("/premium/slips/automatic")
 def premium_automatic_slips(
     max_quote_age_minutes: int = 360,
