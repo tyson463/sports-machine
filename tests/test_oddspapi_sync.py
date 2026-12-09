@@ -144,3 +144,20 @@ def test_fixture_not_found_is_treated_as_an_empty_window():
             return NotFound()
 
     assert sync_module._get(Client(), "fixtures", {"sportId": 38}, "test-only") == []
+
+
+
+def test_rotation_changes_each_eight_hour_refresh_slot_and_is_stable_within_slot():
+    morning = datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc)
+    afternoon = datetime(2026, 12, 9, 14, 17, tzinfo=timezone.utc)
+    evening = datetime(2026, 12, 9, 22, 17, tzinfo=timezone.utc)
+    morning_repeat = datetime(2026, 12, 9, 7, 59, tzinfo=timezone.utc)
+
+    morning_set = sync_module._selected_sports(morning, limit=3)
+    afternoon_set = sync_module._selected_sports(afternoon, limit=3)
+    evening_set = sync_module._selected_sports(evening, limit=3)
+
+    assert morning_set == sync_module._selected_sports(morning_repeat, limit=3)
+    assert len(set(morning_set + afternoon_set + evening_set)) == 9
+    assert morning_set != afternoon_set
+    assert afternoon_set != evening_set
