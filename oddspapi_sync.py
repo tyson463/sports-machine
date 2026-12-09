@@ -355,7 +355,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         connection = connect()
         for sport_id, sport in selected:
             from_time = now
-            to_time = now + timedelta(hours=48)
+            to_time = now + timedelta(hours=47, minutes=55)
             fixtures = _get(client, "fixtures", {
                 "sportId": sport_id,
                 "from": from_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -432,7 +432,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
 
 
 if __name__ == "__main__":
-    result = sync()
+    result = sync(\n        request_budget=int(os.getenv("ODDSPAPI_REQUEST_BUDGET", DEFAULT_REQUEST_BUDGET)),\n        max_odds_requests=int(os.getenv("ODDSPAPI_MAX_ODDS_REQUESTS", DEFAULT_MAX_ODDS_REQUESTS)),\n        fixtures_per_sport=int(os.getenv("ODDSPAPI_FIXTURES_PER_SPORT", DEFAULT_FIXTURES_PER_SPORT)),\n    )
     print("OddsPapi sync status:", result.get("status"))
     print("Sports selected:", len(result.get("sports_selected", [])))
     print("Events inserted:", result.get("events_inserted", 0))
