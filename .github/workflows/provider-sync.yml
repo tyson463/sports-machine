@@ -141,8 +141,9 @@ jobs:
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           ODDSPAPI_REQUEST_BUDGET: "8"
-          ODDSPAPI_MAX_ODDS_REQUESTS: "4"
-          ODDSPAPI_FIXTURES_PER_SPORT: "2"
+          ODDSPAPI_MAX_ODDS_REQUESTS: "3"
+          ODDSPAPI_SPORTS_PER_RUN: "3"
+          ODDSPAPI_FIXTURES_PER_SPORT: "1"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python oddspapi_sync.py
 
