@@ -136,9 +136,21 @@ def _find_market(leg, event):
                     "odds": str(outcome.get("odds") or leg.get("odds")),
                     "key": outcome["key"],
                 }
+    available = []
+    for market in event.get("markets", [])[:10]:
+        outcomes = [
+            _normal(outcome.get("canonical_outcome") or outcome.get("name"))
+            for outcome in market.get("outcomes", [])[:5]
+        ]
+        available.append(
+            f"{market.get('canonical_market') or market.get('name')}@{market.get('line')}:"
+            + ",".join(outcomes)
+        )
     raise FanSportBookingError(
-        f"FanSport does not expose the requested market/selection for "
-        f"{leg.get('participant_a')} vs {leg.get('participant_b')}."
+        f"FanSport does not expose requested market/selection for "
+        f"{leg.get('participant_a')} vs {leg.get('participant_b')} "
+        f"(market={leg.get('market')}, point={leg.get('point')}, "
+        f"selection={leg.get('selection')}; available={available})."
     )
 
 
