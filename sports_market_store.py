@@ -3,6 +3,7 @@
 Uses PostgreSQL when SPORTS_MARKET_DATABASE_URL or DATABASE_URL is configured;
 otherwise retains the local SQLite backend for development and existing tests.
 """
+import hashlib
 import json
 import os
 import re
@@ -108,6 +109,19 @@ def initialize(connection):
             CREATE INDEX IF NOT EXISTS idx_sport_quotes_event_market_time
             ON sport_market_quotes(event_id, market, captured_at)
         """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS multi_sport_slip_snapshots (
+                snapshot_id TEXT PRIMARY KEY,
+                generated_at TEXT NOT NULL,
+                status TEXT NOT NULL,
+                slip_count INTEGER NOT NULL,
+                payload_json TEXT NOT NULL
+            )
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_slip_snapshots_generated
+            ON multi_sport_slip_snapshots(generated_at)
+        """)
         connection.commit()
         return
 
@@ -185,6 +199,19 @@ def initialize(connection):
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_sport_quotes_event_market_time
         ON sport_market_quotes(event_id, market, captured_at)
+    """)
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS multi_sport_slip_snapshots (
+            snapshot_id TEXT PRIMARY KEY,
+            generated_at TEXT NOT NULL,
+            status TEXT NOT NULL,
+            slip_count INTEGER NOT NULL,
+            payload_json TEXT NOT NULL
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_slip_snapshots_generated
+        ON multi_sport_slip_snapshots(generated_at)
     """)
     connection.commit()
 
@@ -354,3 +381,73 @@ def provider_coverage_report(connection):
             "warning": "Observed data does not establish model validation or live feed health.",
         })
     return report
+
+
+
+def record_slip_snapshot(connection, payload, *, commit=True):
+    """Persist an immutable proposal snapshot; identical slip sets are deduplicated."""
+    if not isinstance(payload, dict):
+        raise ValueError("slip snapshot payload must be an object")
+    generated_at = payload.get("generated_at")
+    if not isinstance(generated_at, str) or not generated_at.strip():
+        raise ValueError("slip snapshot requires generated_at")
+    slips = payload.get("slips")
+    if not isinstance(slips, list):
+        raise ValueError("slip snapshot requires a slips list")
+    identity = json.dumps(
+        {"slips": slips, "filters": payload.get("filters", {})},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    snapshot_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    cursor = connection.execute("""
+        INSERT OR IGNORE INTO multi_sport_slip_snapshots
+        (snapshot_id, generated_at, status, slip_count, payload_json)
+        VALUES (?, ?, ?, ?, ?)
+    """, (
+        snapshot_id, generated_at, str(payload.get("status", "unknown")),
+        len(slips), encoded,
+    ))
+    if commit:
+        connection.commit()
+    return {"snapshot_id": snapshot_id, "inserted": cursor.rowcount == 1}
+
+
+def list_slip_snapshots(connection, limit=20):
+    """Return recent immutable proposal snapshots, newest first."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise ValueError("limit must be an integer between 1 and 100")
+    rows = connection.execute("""
+        SELECT snapshot_id, generated_at, status, slip_count, payload_json
+        FROM multi_sport_slip_snapshots
+        ORDER BY generated_at DESC, snapshot_id DESC
+        LIMIT ?
+    """, (limit,)).fetchall()
+    return [
+        {
+            "snapshot_id": row["snapshot_id"],
+            "generated_at": row["generated_at"],
+            "status": row["status"],
+            "slip_count": row["slip_count"],
+            "payload": json.loads(row["payload_json"]),
+        }
+        for row in rows
+    ]
+
+
+def get_slip_snapshot(connection, snapshot_id):
+    """Return one stored snapshot, or None when it is not present."""
+    row = connection.execute("""
+        SELECT snapshot_id, generated_at, status, slip_count, payload_json
+        FROM multi_sport_slip_snapshots
+        WHERE snapshot_id = ?
+    """, (str(snapshot_id),)).fetchone()
+    if row is None:
+        return None
+    return {
+        "snapshot_id": row["snapshot_id"],
+        "generated_at": row["generated_at"],
+        "status": row["status"],
+        "slip_count": row["slip_count"],
+        "payload": json.loads(row["payload_json"]),
+    }
