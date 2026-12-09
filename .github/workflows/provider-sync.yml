@@ -358,8 +358,61 @@ jobs:
           print(f"Verified deployed storage: {events} event observations, {quotes} market quotes.")
           PY
 
-      - name: Generate automatic multi-sport slips from deployed live data
+      - name: Verify deployed quote freshness before generation
+        id: quote_freshness
         if: success() && steps.any_provider_credentials.outputs.configured == 'true'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          health = json.loads(Path("deployed_storage_health.json").read_text())
+          stamp = health.get("latest_quote_captured_at")
+          age_minutes = None
+          fresh = False
+          if stamp:
+              captured = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+              if captured.tzinfo is None:
+                  captured = captured.replace(tzinfo=timezone.utc)
+              age_minutes = max(0.0, (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds() / 60)
+              fresh = age_minutes <= 15
+
+          report = {
+              "status": "fresh" if fresh else "stale_or_missing",
+              "latest_quote_captured_at": stamp,
+              "latest_quote_age_minutes": round(age_minutes, 2) if age_minutes is not None else None,
+              "maximum_quote_age_minutes": 15,
+              "generation_allowed": fresh,
+          }
+          Path("provider_freshness_report.json").write_text(json.dumps(report, indent=2, sort_keys=True))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"fresh={'true' if fresh else 'false'}\\n")
+          lines = [
+              "## Live quote freshness gate",
+              f"- Status: **{report['status']}**",
+              f"- Latest quote age: **{report['latest_quote_age_minutes'] if age_minutes is not None else 'not available'} minutes**",
+              "- Maximum allowed age: **15 minutes**",
+              f"- Slip generation allowed: **{'yes' if fresh else 'no'}**",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\\n".join(lines) + "\\n")
+          print(json.dumps(report, sort_keys=True))
+          PY
+
+      - name: Upload quote freshness report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provider-quote-freshness
+          path: provider_freshness_report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Generate automatic multi-sport slips from deployed live data
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true' && steps.quote_freshness.outputs.fresh == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
@@ -392,7 +445,7 @@ jobs:
 
       - name: Publish exactly-three-leg multi-sport slips to business Telegram
         id: telegram_publish
-        if: success() && steps.any_provider_credentials.outputs.configured == 'true'
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true' && steps.quote_freshness.outputs.fresh == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
