@@ -107,8 +107,8 @@ def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_pa
     assert result["requests_made"] == 1
 
 
-def test_rotation_selects_two_distinct_sports():
-    selected = sync_module._selected_sports(datetime(2026, 12, 9, tzinfo=timezone.utc))
+def test_rotation_selects_three_distinct_sports():
+    selected = sync_module._selected_sports(datetime(2026, 12, 9, tzinfo=timezone.utc), limit=3)
     assert len(selected) == 3
     assert selected[0] != selected[1]
     assert selected[0][0] in {item[0] for item in sync_module.SPORT_ROTATION}
