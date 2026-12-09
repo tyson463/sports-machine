@@ -645,8 +645,9 @@ def build_automatic_multi_sport_slip_proposals(
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 3.00,
     sports: str = None,
+    preview: bool = True,
 ):
-    """Build proposals across every registered sport with qualifying stored data."""
+    """Build proposals across registered sports; public callers receive a limited preview."""
     connection = connect_sports_market_db()
     try:
         try:
@@ -669,18 +670,20 @@ def build_automatic_multi_sport_slip_proposals(
                 "saved": True,
                 "new_snapshot": archive["inserted"],
             }
-            # Public desk is a deliberately small preview. Full feed and history
-            # require an authenticated, active Premium entitlement.
-            preview_slips = result.get("slips", [])[:1]
-            preview_candidates = result.get("candidate_pool", [])[:3]
+            # Public desk is a deliberately small preview. Authenticated
+            # Premium callers may request the full result after entitlement checks.
             result["total_eligible_slip_count"] = result.get("eligible_slip_count", 0)
             result["total_candidate_count"] = result.get("candidate_count", 0)
-            result["slips"] = preview_slips
-            result["candidate_pool"] = preview_candidates
-            result["eligible_slip_count"] = len(preview_slips)
-            result["candidate_count"] = len(preview_candidates)
-            result["preview"] = True
-            result["premium_access_required_for_full_feed"] = True
+            if preview:
+                result["slips"] = result.get("slips", [])[:1]
+                result["candidate_pool"] = result.get("candidate_pool", [])[:3]
+                result["eligible_slip_count"] = len(result["slips"])
+                result["candidate_count"] = len(result["candidate_pool"])
+                result["preview"] = True
+                result["premium_access_required_for_full_feed"] = True
+            else:
+                result["preview"] = False
+                result["premium_access_required_for_full_feed"] = False
             return result
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error))
@@ -1060,6 +1063,7 @@ def premium_automatic_slips(
         min_combined_odds=min_combined_odds,
         max_combined_odds=max_combined_odds,
         sports=sports,
+        preview=False,
     )
 
 
