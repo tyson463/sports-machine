@@ -297,8 +297,8 @@ def initiate_stk_push(phone_number, amount_kes, payment_id):
                 "PartyB": shortcode,
                 "PhoneNumber": phone_number,
                 "CallBackURL": callback_url,
-                "AccountReference": "SPORTSMACHINE",
-                "TransactionDesc": "Premium access",
+                "AccountReference": "SPORTSMACH",
+                "TransactionDesc": "SM Premium",
             },
             timeout=25,
         )
