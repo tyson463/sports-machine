@@ -20,13 +20,12 @@ def test_multi_sport_endpoint_can_filter_sports(monkeypatch):
     assert set(result["sport_coverage"]) == {"basketball", "tennis"}
 
 
-def test_multi_sport_endpoint_archives_generated_snapshot(monkeypatch):
-    connection = connect(":memory:")
-    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connection)
+def test_multi_sport_endpoint_archives_generated_snapshot(monkeypatch, tmp_path):
+    database_path = tmp_path / "api-slip-history.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
     result = main.build_automatic_multi_sport_slip_proposals()
     assert result["archive"]["saved"] is True
     assert result["archive"]["new_snapshot"] is True
     history = main.get_multi_sport_slip_history()
     assert history["count"] == 1
     assert history["snapshots"][0]["snapshot_id"] == result["archive"]["snapshot_id"]
-    connection.close()
