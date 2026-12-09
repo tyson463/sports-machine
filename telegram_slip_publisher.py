@@ -113,8 +113,12 @@ def _format_slip(slip, generated_at, booking=None):
     if booking and booking.get("verified") and booking.get("code"):
         provider = str(booking.get("provider") or "Manage Bet Codes")
         bookmaker = str(booking.get("bookmaker") or "FanSport")
+        if bookmaker.casefold() == "fansport":
+            code_label = "FANSPORT BOOKING CODE: "
+        else:
+            code_label = "VERIFIED BOOKING CODE (" + provider + "): "
         lines.extend([
-            "VERIFIED BOOKING CODE (" + provider + "): " + str(booking["code"]),
+            code_label + str(booking["code"]),
             "Bookmaker: " + bookmaker + " | Code verified by load-back.",
             *([str(bookmaker) + " combined odds: " + str(booking["total_odds"])] if booking.get("total_odds") else []),
             "",
