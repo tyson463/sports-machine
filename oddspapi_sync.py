@@ -141,6 +141,20 @@ def _market_name(sport, market_type, period=""):
         return preferred if preferred in SPORTS.get(sport, {}).get("markets", []) else None
     if kind in {"bothteamsscore", "bothteamstoscore"}:
         return "both_teams_to_score" if sport == "football" else None
+    if kind.startswith("spread") or kind in {"asianhandicap", "handicap", "puckline", "runline", "gamehandicap", "pointspread"}:
+        preferred = {
+            "football": "asian_handicap",
+            "basketball": "spread",
+            "baseball": "run_line",
+            "ice_hockey": "puck_line",
+            "american_football": "point_spread",
+            "tennis": "game_handicap",
+            "rugby_league": "handicap",
+            "rugby_union": "handicap",
+            "handball": "handicap",
+            "aussie_rules": "handicap",
+        }.get(sport)
+        return preferred if preferred in SPORTS.get(sport, {}).get("markets", []) else None
     if kind.startswith("totals"):
         if "corner" in kind:
             return "corners" if sport == "football" else None
@@ -178,6 +192,11 @@ def _selection(outcome_name, market, participant_a, participant_b):
             return participant_b
         if value in {"x", "draw", "tie"}:
             return "Draw"
+    if market in {"asian_handicap", "spread", "point_spread", "run_line", "puck_line", "game_handicap", "handicap"}:
+        if value in {"1", "home", "home team", _norm(participant_a)}:
+            return participant_a
+        if value in {"2", "away", "away team", _norm(participant_b)}:
+            return participant_b
     if market in {"totals", "game_totals", "match_totals", "total_games", "quarter_totals", "period_totals", "corners", "cards"}:
         if value.startswith("over") or value == "o":
             return "Over"
