@@ -6,7 +6,9 @@ on:
   schedule:
     # Three quota-guarded refresh windows per UTC day. OddsPapi rotates
     # sports by window; The Odds API remains a once-daily refresh.
-    - cron: "17 6,14,22 * * *"
+    - cron: "17 6 * * *"
+    - cron: "17 14 * * *"
+    - cron: "17 22 * * *"
   workflow_dispatch:
 
 permissions:
@@ -33,19 +35,24 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
- 
-      - name: Select primary daily provider refresh window
-        id: refresh_window
+
+      - name: Check whether any provider can supply market data
+        id: any_provider_credentials
+        env:
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+          API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
+          API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
         shell: bash
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$(date -u +%H)" = "06" ]; then
-            echo "primary=true" >> "$GITHUB_OUTPUT"
-            echo "The Odds API daily refresh is enabled for this run."
+          if [ -n "$THE_ODDS_API_KEY" ] || [ -n "$ODDSPAPI_API_KEY" ] || { [ -n "$API_SPORTS_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; }; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "At least one provider can supply or transfer market data."
           else
-            echo "primary=false" >> "$GITHUB_OUTPUT"
-            echo "Secondary refresh window: The Odds API is skipped; quota-aware OddsPapi rotation may run."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "No usable market-data provider is configured."
           fi
-
+ 
       - name: Check provider credential
         id: credentials
         env:
@@ -311,7 +318,7 @@ jobs:
           retention-days: 30
 
       - name: Wait for the deployed API to become ready
-        if: always() && steps.credentials.outputs.configured == 'true'
+        if: always() && steps.any_provider_credentials.outputs.configured == 'true'
         continue-on-error: true
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
@@ -319,7 +326,7 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 3 --retry-all-errors --retry-delay 5 -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/health?ready=${GITHUB_RUN_ID}" -o /dev/null
 
       - name: Push provider events and odds quotes to deployed Sports Machine API
-        if: always() && steps.credentials.outputs.configured == 'true'
+        if: always() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
@@ -328,7 +335,7 @@ jobs:
         run: python push_provider_data.py
 
       - name: Verify deployed storage after provider transfer
-        if: success() && steps.credentials.outputs.configured == 'true'
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
@@ -352,7 +359,7 @@ jobs:
           PY
 
       - name: Generate automatic multi-sport slips from deployed live data
-        if: success() && steps.credentials.outputs.configured == 'true'
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
@@ -385,7 +392,7 @@ jobs:
 
       - name: Publish exactly-three-leg multi-sport slips to business Telegram
         id: telegram_publish
-        if: success() && steps.credentials.outputs.configured == 'true'
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
