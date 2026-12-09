@@ -25,8 +25,9 @@ SPORT_ROTATION = [
     (38, "lacrosse"),
 ]
 DEFAULT_REQUEST_BUDGET = 8
-DEFAULT_MAX_ODDS_REQUESTS = 4
-DEFAULT_FIXTURES_PER_SPORT = 2
+DEFAULT_MAX_ODDS_REQUESTS = 3
+DEFAULT_SPORTS_PER_RUN = 3
+DEFAULT_FIXTURES_PER_SPORT = 1
 ALIASES = {
     "eng_premier_league": {"premier league", "english premier league"},
     "eng_championship": {"championship", "efl championship"},
@@ -302,6 +303,7 @@ def _extract_quotes(fixture, market_catalogue, competition_id, sport):
 
 
 def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
+         sports_per_run=DEFAULT_SPORTS_PER_RUN,
          max_odds_requests=DEFAULT_MAX_ODDS_REQUESTS,
          fixtures_per_sport=DEFAULT_FIXTURES_PER_SPORT, client=None):
     now = now or datetime.now(timezone.utc)
@@ -348,7 +350,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         report["requests_made"] = calls_made
         market_catalogue = _catalogue_index(markets if isinstance(markets, list) else [])
         report["markets_catalogue_size"] = len(market_catalogue)
-        selected = _selected_sports(now, limit=2)
+        selected = _selected_sports(now, limit=sports_per_run)
         report["sports_selected"] = [
             {"sport_id": sport_id, "sport": sport}
             for sport_id, sport in selected
@@ -369,6 +371,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         for sport_id, sport in selected:
             from_time = now
             to_time = now + timedelta(hours=47, minutes=55)
+            calls_made += 1
+            report["requests_made"] = calls_made
             fixtures = _get(client, "fixtures", {
                 "sportId": sport_id,
                 "from": from_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -376,8 +380,6 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 "statusId": 0,
                 "hasOdds": "true",
             }, api_key)
-            calls_made += 1
-            report["requests_made"] = calls_made
             if not isinstance(fixtures, list):
                 continue
             eligible = []
@@ -406,11 +408,11 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             for _, fixture, competition_id, mapped_sport in eligible[:odds_per_sport]:
                 report["odds_requested"] = True
                 report["odds_requests_made"] += 1
+                calls_made += 1
+                report["requests_made"] = calls_made
                 odds = _get(client, "odds", {
                     "fixtureId": fixture["fixtureId"], "language": "en", "verbosity": 3,
                 }, api_key)
-                calls_made += 1
-                report["requests_made"] = calls_made
                 if not isinstance(odds, dict):
                     continue
                 event = {
@@ -453,6 +455,7 @@ if __name__ == "__main__":
     result = sync(
         request_budget=int(os.getenv("ODDSPAPI_REQUEST_BUDGET", DEFAULT_REQUEST_BUDGET)),
         max_odds_requests=int(os.getenv("ODDSPAPI_MAX_ODDS_REQUESTS", DEFAULT_MAX_ODDS_REQUESTS)),
+        sports_per_run=int(os.getenv("ODDSPAPI_SPORTS_PER_RUN", DEFAULT_SPORTS_PER_RUN)),
         fixtures_per_sport=int(os.getenv("ODDSPAPI_FIXTURES_PER_SPORT", DEFAULT_FIXTURES_PER_SPORT)),
     )
     print("OddsPapi sync status:", result.get("status"))
