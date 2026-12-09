@@ -82,6 +82,7 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None, regi
                 "events_inserted": 0,
                 "quotes_received": 0,
                 "quotes_inserted": 0,
+                "rejected_quote_count": 0,
             })
             continue
         allowed_markets = set(mapping["markets"])
@@ -121,6 +122,7 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None, regi
             "quality": quality,
             "events_received": len(snapshot["events"]),
             "quotes_received": len(snapshot["quotes"]),
+            "rejected_quote_count": snapshot.get("rejected_quote_count", 0),
             "events_inserted": sum(row["inserted"] for row in event_results),
             "quotes_inserted": sum(row["inserted"] for row in quote_results),
         })
