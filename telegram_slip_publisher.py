@@ -193,6 +193,7 @@ def main():
         "slips_rejected_not_three_legs": 0,
         "slips_rejected_stale_or_invalid": 0,
         "slips_skipped_duplicate": 0,
+        "slips_skipped_fansport_unavailable": 0,
         "message_ids": [],
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
     }
@@ -243,6 +244,7 @@ def main():
                 for slip, fingerprint in publishable:
                     booking = None
                     fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
+                    require_code = os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false").strip().lower() == "true"
                     if fansport_key:
                         try:
                             from fansport_booking import create_fansport_booking_code
@@ -251,6 +253,9 @@ def main():
                             booking = {"verified": False, "error": str(booking_error)[:500]}
                     else:
                         booking = {"verified": False, "error": "FANSPORT_MBC_API_KEY is not configured."}
+                    if require_code and not (booking.get("verified") and booking.get("code")):
+                        report["slips_skipped_fansport_unavailable"] += 1
+                        continue
                     message = _format_slip(slip, data.get("generated_at"), booking=booking)
                     message_id = _send(token, chat_id, message)
                     report["messages_sent"] += 1
