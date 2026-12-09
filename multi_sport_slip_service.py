@@ -118,26 +118,45 @@ def _outcome(market, selection, event):
     return None
 
 
-def _market_groups(connection, now, max_age_minutes):
+def _market_groups(connection, now, max_age_minutes, selected_sports):
     cutoff = now - timedelta(minutes=max_age_minutes)
-    rows = connection.execute(
-        "SELECT payload_json FROM sport_market_quotes"
-    ).fetchall()
     grouped = defaultdict(lambda: defaultdict(dict))
     sports_with_quotes = set()
+    sport_values = sorted(selected_sports)
+    if not sport_values:
+        return grouped, sports_with_quotes
+
+    supported_markets = sorted(
+        WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS
+        | TOTAL_MARKETS | BINARY_MARKETS
+    )
+    sport_slots = ",".join("?" for _ in sport_values)
+    market_slots = ",".join("?" for _ in supported_markets)
+    # Filter at the database before transferring rows to the application.
+    # captured_at is normalized to UTC by the ingestion contract.
+    rows = connection.execute(
+        f"""
+        SELECT event_id, sport, market, selection, odds, bookmaker, point, captured_at
+        FROM sport_market_quotes
+        WHERE captured_at >= ?
+          AND sport IN ({sport_slots})
+          AND market IN ({market_slots})
+          AND bookmaker <> ''
+        """,
+        (cutoff.isoformat(), *sport_values, *supported_markets),
+    ).fetchall()
+
     for row in rows:
         try:
-            quote = _payload(row)
+            quote = dict(row)
             captured = _time(quote["captured_at"])
-            if captured > now or captured < cutoff:
+            if captured > now:
                 continue
             sport = str(quote["sport"]).strip().lower()
             market = str(quote["market"]).strip().lower()
             if sport not in SPORTS:
                 continue
             if market not in set(SPORTS[sport]["markets"]):
-                continue
-            if market not in WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS:
                 continue
             bookmaker = _norm(quote.get("bookmaker"))
             if not bookmaker or bookmaker in NON_SPORTSBOOK_SOURCES:
@@ -373,7 +392,9 @@ def build_multi_sport_slips(
             continue
     event_map = {key: pair[1] for key, pair in events.items()}
 
-    grouped, sports_with_quotes = _market_groups(connection, now, max_quote_age_minutes)
+    grouped, sports_with_quotes = _market_groups(
+        connection, now, max_quote_age_minutes, selected_sports
+    )
     allowed = None
     if allowed_markets is not None:
         allowed = {str(item).strip().lower() for item in allowed_markets if str(item).strip()}
