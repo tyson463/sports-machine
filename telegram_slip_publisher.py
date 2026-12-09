@@ -1,0 +1,147 @@
+"""Publish curated, exactly-three-leg Sports Machine proposals to Telegram.
+
+This publisher deliberately rejects any proposal that is not exactly three legs.
+It never publishes raw provider odds and never places bets.
+"""
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import urllib.error
+import urllib.request
+
+
+def _utc(value):
+    if not value:
+        return "Not supplied"
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return "Not supplied"
+        return parsed.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    except (TypeError, ValueError):
+        return "Not supplied"
+
+
+def _format_slip(slip, generated_at):
+    legs = slip.get("legs")
+    if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
+        raise ValueError("Only slips containing exactly three legs may be published.")
+    lines = [
+        "SPORTS MACHINE | 3-LEG SLIP",
+        f"Slip #{slip.get('slip_number', '?')}  •  Combined odds: {slip.get('combined_odds', 'n/a')}",
+        f"Generated: {_utc(generated_at)}",
+        "",
+    ]
+    for index, leg in enumerate(legs, 1):
+        required = ("sport_name", "competition", "participant_a", "participant_b",
+                    "market", "selection", "odds", "kickoff")
+        if any(leg.get(key) in (None, "") for key in required):
+            raise ValueError("A leg is missing required fixture, market, odds, or kickoff data.")
+        books = leg.get("bookmakers")
+        if not isinstance(books, list) or not books:
+            books_text = f"{leg.get('bookmaker_count', 0)} bookmaker(s); names unavailable"
+        else:
+            books_text = ", ".join(str(book) for book in books)
+        lines.extend([
+            f"{index}. {leg['sport_name']} | {leg['competition']}",
+            f"   {leg['participant_a']} vs {leg['participant_b']}",
+            f"   {leg['market']}: {leg['selection']} @ {leg['odds']}",
+            f"   Kickoff: {_utc(leg['kickoff'])}",
+            f"   Price sources: {books_text}",
+            "",
+        ])
+    lines.extend([
+        "Research proposal only • Human review required • No bets are placed.",
+        "Odds are a multi-bookmaker snapshot, not a guarantee or validated prediction.",
+    ])
+    message = "\n".join(lines)
+    if len(message) > 3900:
+        raise ValueError("Slip message exceeds Telegram's safe message limit.")
+    return message
+
+
+def _send(token, chat_id, message):
+    payload = json.dumps({
+        "chat_id": chat_id,
+        "text": message,
+        "disable_web_page_preview": True,
+    }).encode()
+    request = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            result = json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Telegram rejected the message (HTTP {error.code}).") from None
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        raise RuntimeError("Telegram did not confirm message delivery.")
+    return result.get("result", {}).get("message_id")
+
+
+def main():
+    report = {
+        "destination": "business_telegram",
+        "status": "not_configured",
+        "messages_sent": 0,
+        "slips_available": 0,
+        "slips_rejected_not_three_legs": 0,
+        "message_ids": [],
+        "run_id": os.getenv("GITHUB_RUN_ID", ""),
+    }
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    source = Path(os.getenv("SLIPS_JSON", "automatic_multi_sport_slips.json"))
+    report_path = Path(os.getenv("TELEGRAM_DELIVERY_REPORT", "telegram_slip_delivery.json"))
+    try:
+        if not token or not chat_id:
+            report["message"] = "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured."
+        elif not source.exists():
+            report.update(status="missing_slip_data", message="Automatic slip JSON was not produced.")
+            raise RuntimeError(report["message"])
+        else:
+            data = json.loads(source.read_text(encoding="utf-8"))
+            slips = data.get("slips", [])
+            if not isinstance(slips, list):
+                raise ValueError("Slip response has an invalid slips collection.")
+            report["slips_available"] = len(slips)
+            publishable = []
+            for slip in slips:
+                legs = slip.get("legs") if isinstance(slip, dict) else None
+                if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
+                    report["slips_rejected_not_three_legs"] += 1
+                    continue
+                publishable.append(slip)
+            if not publishable:
+                report.update(
+                    status="no_qualifying_three_leg_slips",
+                    message="No generated proposal contained exactly three legs; nothing was published.",
+                )
+            else:
+                for slip in publishable:
+                    message = _format_slip(slip, data.get("generated_at"))
+                    message_id = _send(token, chat_id, message)
+                    report["messages_sent"] += 1
+                    if message_id is not None:
+                        report["message_ids"].append(message_id)
+                report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
+    except Exception as error:
+        report.update(status="failed", message=str(error))
+        report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+        raise
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+    print("Telegram slip delivery:", report["status"])
+    print("Available:", report["slips_available"],
+          "| rejected:", report["slips_rejected_not_three_legs"],
+          "| sent:", report["messages_sent"])
+    if report["status"] == "not_configured":
+        raise SystemExit(report["message"])
+    return report
+
+
+if __name__ == "__main__":
+    main()
