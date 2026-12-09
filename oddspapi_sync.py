@@ -193,9 +193,9 @@ def _selection(outcome_name, market, participant_a, participant_b):
         if value in {"x", "draw", "tie"}:
             return "Draw"
     if market in {"asian_handicap", "spread", "point_spread", "run_line", "puck_line", "game_handicap", "handicap"}:
-        if value in {"1", "home", "home team", "team 1", "participant 1", _norm(participant_a)} or value.startswith(_norm(participant_a) + " "):
+        if value in {"1", "home", "home team", "team 1", "participant 1", _norm(participant_a)} or value.startswith(("home ", "team 1 ", "participant 1 ", _norm(participant_a) + " ")):
             return participant_a
-        if value in {"2", "away", "away team", "team 2", "participant 2", _norm(participant_b)} or value.startswith(_norm(participant_b) + " "):
+        if value in {"2", "away", "away team", "team 2", "participant 2", _norm(participant_b)} or value.startswith(("away ", "team 2 ", "participant 2 ", _norm(participant_b) + " ")):
             return participant_b
     if market in {"totals", "game_totals", "match_totals", "total_games", "quarter_totals", "period_totals", "corners", "cards"}:
         if value.startswith("over") or value == "o":
