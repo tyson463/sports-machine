@@ -1,0 +1,197 @@
+name: Retry FanSport Booking Code from Fresh Candidate Snapshot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/retry-booking-from-candidate-artifact.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: sports-machine-pipeline-ledger
+  cancel-in-progress: false
+
+jobs:
+  verify-book-and-send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Download the latest verified provider snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: one-shot-booking-code-delivery
+          run-id: 48414548455
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./source
+
+      - name: Compose exact-three-leg slips from fresh sportsbook candidates
+        run: |
+          python - <<'PY'
+          import hashlib
+          import itertools
+          import json
+          import math
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+
+          source = json.loads(Path("source/automatic_multi_sport_slips.json").read_text())
+          now = datetime.now(timezone.utc)
+          excluded = {
+              "4casters", "betdex", "betfair-ex", "duel", "fanaticsmarkets",
+              "kalshi", "matchbook", "novig.us", "overtime.io", "polymarket",
+              "polymarket.us", "prophetx", "sx.bet",
+          }
+
+          def parse_time(value):
+              if not value:
+                  return None
+              try:
+                  result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                  if result.tzinfo is None:
+                      return None
+                  return result.astimezone(timezone.utc)
+              except ValueError:
+                  return None
+
+          candidates = []
+          seen_events = set()
+          for item in source.get("candidate_pool", []):
+              if item.get("market") not in {"1x2", "double_chance"}:
+                  continue
+              if int(item.get("bookmaker_count", 0)) < 3:
+                  continue
+              books = [str(x).casefold() for x in item.get("bookmakers", [])]
+              if len([x for x in books if x not in excluded]) < 3:
+                  continue
+              best = str(item.get("best_price_bookmaker") or "").casefold()
+              if best in excluded:
+                  continue
+              checked = parse_time(item.get("price_checked_at"))
+              kickoff = parse_time(item.get("kickoff"))
+              if checked is None or checked < now - timedelta(minutes=15) or checked > now:
+                  continue
+              if kickoff is None or kickoff <= now + timedelta(minutes=5):
+                  continue
+              if item.get("event_id") in seen_events:
+                  continue
+              try:
+                  odds = float(item["odds"])
+              except (KeyError, TypeError, ValueError):
+                  continue
+              if not math.isfinite(odds) or odds <= 1.0:
+                  continue
+              seen_events.add(item["event_id"])
+              candidates.append(item)
+
+          combinations = []
+          for legs in itertools.combinations(candidates, 3):
+              if len({str(x["event_id"]) for x in legs}) != 3:
+                  continue
+              combined = math.prod(float(x["odds"]) for x in legs)
+              if not 2.5 <= combined <= 6.0:
+                  continue
+              edge = sum(float(x.get("market_price_edge") or 0) for x in legs)
+              combinations.append((edge, abs(combined - 4.5), combined, legs))
+
+          combinations.sort(key=lambda x: (-x[0], x[1], x[2]))
+          slips = []
+          for index, (_, _, combined, legs) in enumerate(combinations[:6], 1):
+              ordered_legs = sorted(legs, key=lambda x: str(x["event_id"]))
+              fingerprint = "|".join(
+                  f"{x['event_id']}:{x['market']}:{x['selection']}" for x in ordered_legs
+              )
+              slip_id = hashlib.sha256(fingerprint.encode()).hexdigest()[:16]
+              probabilities = [
+                  float(x["market_consensus_probability"])
+                  for x in ordered_legs
+                  if isinstance(x.get("market_consensus_probability"), (int, float))
+              ]
+              slip = {
+                  "slip_id": slip_id,
+                  "slip_number": index,
+                  "leg_count": 3,
+                  "combined_odds": round(combined, 4),
+                  "odds_tier": "STANDARD",
+                  "market_estimate_band": "UNCLASSIFIED",
+                  "generated_at": now.isoformat(),
+                  "legs": ordered_legs,
+              }
+              if len(probabilities) == 3:
+                  slip["estimated_probability"] = math.prod(probabilities)
+              slips.append(slip)
+
+          output = {
+              "generated_at": now.isoformat(),
+              "candidate_count": len(candidates),
+              "eligible_slip_count": len(slips),
+              "filters": {
+                  "markets": ["1x2", "double_chance"],
+                  "minimum_real_sportsbooks": 3,
+                  "maximum_quote_age_minutes": 15,
+                  "combined_odds": [2.5, 6.0],
+              },
+              "candidate_pool": candidates,
+              "slips": slips,
+          }
+          Path("automatic_multi_sport_slips.json").write_text(
+              json.dumps(output, indent=2, ensure_ascii=False)
+          )
+          print("Fresh compatible candidates:", len(candidates))
+          print("Exact-three-leg combinations:", len(slips))
+          for slip in slips:
+              print("Slip", slip["slip_number"], "combined odds", slip["combined_odds"])
+          if not slips:
+              raise SystemExit("No fresh three-leg combination passed the sportsbook and market checks.")
+          PY
+
+      - name: Create verified FanSport booking code and send one Telegram message
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
+          SLIPS_JSON: automatic_multi_sport_slips.json
+          TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python telegram_slip_publisher.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("telegram_slip_delivery.json").read_text())
+          print("Telegram status:", report.get("status"))
+          print("Messages confirmed:", report.get("messages_sent"))
+          if report.get("status") != "sent" or int(report.get("messages_sent", 0)) < 1:
+              raise SystemExit("No verified FanSport booking-code message was confirmed by Telegram.")
+          PY
+
+      - name: Persist Telegram publication ledger
+        if: success()
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add telegram_published_slips.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Record verified FanSport Telegram booking-code delivery"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload booking-code and Telegram confirmation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fansport-booking-code-telegram-delivery
+          path: |
+            automatic_multi_sport_slips.json
+            telegram_slip_delivery.json
+          if-no-files-found: warn
+          retention-days: 30
