@@ -296,22 +296,14 @@ def build_multi_sport_slips(
         if candidate:
             raw_candidates.append(candidate)
 
-    # Keep only the strongest qualifying market per event. Same-event markets
-    # are not combined because a validated joint-probability model is absent.
-    best_by_event = {}
-    for item in raw_candidates:
-        previous = best_by_event.get(item["event_id"])
-        rank = (item["market_consensus_probability"], -item["odds"], item["market"])
-        old_rank = (
-            previous["market_consensus_probability"], -previous["odds"], previous["market"]
-        ) if previous else None
-        if previous is None or rank > old_rank:
-            best_by_event[item["event_id"]] = item
+    # Retain distinct qualifying markets as alternatives in the candidate pool.
+    # A slip may still use only one market per fixture because joint market
+    # probabilities for the same event have not been validated.
     candidates = sorted(
-        best_by_event.values(),
+        raw_candidates,
         key=lambda item: (
             -item["market_consensus_probability"], item["odds"],
-            item["kickoff"], item["sport"], item["event_id"],
+            item["kickoff"], item["sport"], item["event_id"], item["market"],
         ),
     )
 
@@ -322,6 +314,8 @@ def build_multi_sport_slips(
             evaluated += 1
             if evaluated > MAX_COMBINATIONS:
                 break
+            if len({item["event_id"] for item in legs}) != size:
+                continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
