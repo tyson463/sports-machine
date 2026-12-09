@@ -136,3 +136,19 @@ def test_none_market_request_uses_supported_defaults():
     assert adapter.map_provider_markets("basketball", ["h2h", "spreads", "totals"]) == [
         "game_totals", "moneyline", "spread"
     ]
+
+@pytest.mark.parametrize("sport,expected", [
+    ("basketball", "moneyline"),
+    ("american_football", "moneyline"),
+    ("aussie_rules", "match_winner"),
+    ("boxing", "fight_winner"),
+    ("cricket", "match_winner"),
+    ("handball", "match_winner"),
+    ("ice_hockey", "moneyline"),
+    ("mma", "fight_winner"),
+    ("rugby_league", "match_winner"),
+    ("rugby_union", "match_winner"),
+])
+def test_provider_winner_market_is_mapped_for_each_additional_sport(sport, expected):
+    adapter = TheOddsApi(api_key="secret")
+    assert adapter.map_provider_markets(sport, ["h2h"]) == [expected]
