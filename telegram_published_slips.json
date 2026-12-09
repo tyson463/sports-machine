@@ -1,19 +1,152 @@
 {
-  "version": 1,
   "published": [
     {
-      "fingerprint": "3b1d6f56171b29894c816ec13cca4152c09cdc56c852e895cf340c62e78ea274",
       "event_ids": [
         "oddspapi:id1000001872340144",
         "oddspapi:id1100013873263238",
         "oddspapi:id1500023472909834"
       ],
+      "fingerprint": "3b1d6f56171b29894c816ec13cca4152c09cdc56c852e895cf340c62e78ea274",
       "message_ids": [
         2,
         3,
         4
       ],
       "note": "Seeded from three Telegram delivery reports confirmed on 2026-12-09; all three messages used this same distinct-fixture combination."
+    },
+    {
+      "event_ids": [
+        "oddspapi:id1000067974173096",
+        "oddspapi:id1000067974173100",
+        "oddspapi:id1000067974173102"
+      ],
+      "fingerprint": "54b4d7556e413c360a2474bbb17aa8144c9ec4fa76e3618b552501ff2898cfdc",
+      "leg_results": [],
+      "message_id": 6,
+      "published_at": "2026-12-09T22:04:53.659994+00:00",
+      "result_notified": false,
+      "settlement_status": "PENDING",
+      "slip": {
+        "combined_odds": 5.0404,
+        "estimated_probability": 0.22017078879905339,
+        "generated_at": "2026-12-09T22:04:40.964847+00:00",
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "SK Sturm Graz",
+            "best_price_bookmaker": "20bet",
+            "bookmaker_count": 3,
+            "bookmakers": [
+              "20bet",
+              "limitless-ex",
+              "thunderpick.io"
+            ],
+            "candidate_id": "e520411682e978668079fb94",
+            "competition": "UEFA Europa League",
+            "competition_id": "uefa_europa_league",
+            "event_id": "oddspapi:id1000067974173096",
+            "home_team": "AZ Alkmaar",
+            "kickoff": "2026-12-10T17:45:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.58131,
+            "market_price_edge": 0.057985,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.78,
+            "model_validation": "not_claimed",
+            "odds": 1.82,
+            "participant_a": "AZ Alkmaar",
+            "participant_b": "SK Sturm Graz",
+            "point": 0.0,
+            "price_checked_at": "2026-12-09T21:50:09.801000+00:00",
+            "price_value_signal": "POSITIVE_PRICE_EDGE",
+            "probability_source": "mean_no_vig_bookmaker_consensus",
+            "selection": "AZ Alkmaar",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Juventus Turin",
+            "best_price_bookmaker": "coolbet",
+            "bookmaker_count": 6,
+            "bookmakers": [
+              "500.casino",
+              "coolbet",
+              "eurobet.it",
+              "limitless-ex",
+              "marathonbet",
+              "netbet.it"
+            ],
+            "candidate_id": "80329b26b644d28906da232c",
+            "competition": "UEFA Europa League",
+            "competition_id": "uefa_europa_league",
+            "event_id": "oddspapi:id1000067974173100",
+            "home_team": "Hapoel Be`er Sheva FC",
+            "kickoff": "2026-12-10T17:45:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.705628,
+            "market_price_edge": 0.045035,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.277,
+            "model_validation": "not_claimed",
+            "odds": 1.481,
+            "participant_a": "Hapoel Be`er Sheva FC",
+            "participant_b": "Juventus Turin",
+            "point": 0.0,
+            "price_checked_at": "2026-12-09T21:55:28.789000+00:00",
+            "price_value_signal": "POSITIVE_PRICE_EDGE",
+            "probability_source": "mean_no_vig_bookmaker_consensus",
+            "selection": "Juventus Turin",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Crystal Palace",
+            "best_price_bookmaker": "fanatics",
+            "bookmaker_count": 3,
+            "bookmakers": [
+              "fanatics",
+              "limitless-ex",
+              "marathonbet"
+            ],
+            "candidate_id": "5435d88b1be84fd655ba600e",
+            "competition": "UEFA Europa League",
+            "competition_id": "uefa_europa_league",
+            "event_id": "oddspapi:id1000067974173102",
+            "home_team": "Jagiellonia Bialystok",
+            "kickoff": "2026-12-10T17:45:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "LOWER",
+            "market_consensus_probability": 0.536755,
+            "market_price_edge": 0.003732,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.709,
+            "model_validation": "not_claimed",
+            "odds": 1.87,
+            "participant_a": "Jagiellonia Bialystok",
+            "participant_b": "Crystal Palace",
+            "point": 0.0,
+            "price_checked_at": "2026-12-09T21:54:27.792000+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "mean_no_vig_bookmaker_consensus",
+            "selection": "Crystal Palace",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "UNCLASSIFIED",
+        "odds_tier": "STANDARD",
+        "slip_id": "d47299f24b44f6ca",
+        "slip_number": 1
+      }
     }
-  ]
+  ],
+  "version": 1
 }
