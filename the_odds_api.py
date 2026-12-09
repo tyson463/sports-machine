@@ -13,7 +13,7 @@ from sports_data_contracts import validate_event_payload, validate_market_quote
 
 BASE_URL = "https://api.the-odds-api.com/v4"
 _MARKET_MAP = {
-    "football": {"h2h": "1x2", "totals": "totals"},
+    "football": {"h2h": "1x2", "totals": "totals", "btts": "both_teams_to_score"},
     "basketball": {"h2h": "moneyline", "spreads": "spread", "totals": "game_totals"},
     "tennis": {"h2h": "match_winner", "spreads": "game_handicap", "totals": "total_games"},
     "baseball": {"h2h": "moneyline", "spreads": "run_line", "totals": "game_totals"},
