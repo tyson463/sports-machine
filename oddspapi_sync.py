@@ -1,8 +1,9 @@
 """Quota-aware OddsPapi v4 ingestion into Sports Machine's normalized store.
 
-The free-plan scheduler rotates two supported sports per run and requests odds
-for at most four fixtures. Each odds response contains multiple bookmakers and
-markets. Unknown competitions and unsupported market shapes are skipped.
+The free-plan scheduler keeps football in every daily run and rotates one
+additional sport. It requests at most one fixture per sport to preserve quota.
+Each odds response contains multiple bookmakers and markets. Unknown
+competitions and unsupported market shapes are skipped.
 """
 import json
 import os
@@ -26,10 +27,10 @@ SPORT_ROTATION = [
     (26, "rugby"), (27, "cricket"), (31, "aussie_rules"),
     (15, "ice_hockey"),
 ]
-DEFAULT_REQUEST_BUDGET = 8
-DEFAULT_MAX_ODDS_REQUESTS = 2
+DEFAULT_REQUEST_BUDGET = 6
+DEFAULT_MAX_ODDS_REQUESTS = 1
 DEFAULT_SPORTS_PER_RUN = 2
-DEFAULT_FIXTURES_PER_SPORT = 2
+DEFAULT_FIXTURES_PER_SPORT = 1
 ALIASES = {
     "eng_premier_league": {"premier league", "english premier league"},
     "eng_championship": {"championship", "efl championship"},
