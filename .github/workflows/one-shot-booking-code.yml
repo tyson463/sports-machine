@@ -59,13 +59,14 @@ jobs:
             "${SPORTS_MACHINE_API_URL%/}/health?booking_run=${GITHUB_RUN_ID}" -o /dev/null
           echo "Existing production API is responding."
 
-      - name: Refresh three football fixtures within the six-request quota budget
+      - name: Refresh the next three football fixtures within the six-request quota budget
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           ODDSPAPI_REQUEST_BUDGET: "6"
           ODDSPAPI_MAX_ODDS_REQUESTS: "3"
           ODDSPAPI_SPORTS_PER_RUN: "1"
           ODDSPAPI_FIXTURES_PER_SPORT: "3"
+          ODDSPAPI_FIXTURE_OFFSET: "3"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: |
           set -euo pipefail
