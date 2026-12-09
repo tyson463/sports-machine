@@ -957,10 +957,12 @@ def premium_entitlement(authorization: str = Header(default="")):
     try:
         user = _require_premium_user(connection, authorization)
         subscription = premium.active_subscription(connection, user["user_id"])
+        creator = _is_creator_account(user)
         return {
-            "premium_active": subscription is not None,
-            "subscription": subscription,
-            "renewal_available": premium.renewal_window_open(connection, user["user_id"]),
+            "creator": creator,
+            "premium_active": creator or subscription is not None,
+            "subscription": ({"plan_id": "creator", "status": "active", "billing": "complimentary"} if creator else subscription),
+            "renewal_available": False if creator else premium.renewal_window_open(connection, user["user_id"]),
         }
     finally:
         connection.close()
