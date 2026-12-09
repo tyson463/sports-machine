@@ -382,6 +382,8 @@ def build_multi_sport_slips(
         "candidate_count": len(candidates),
         "raw_market_candidate_count": len(raw_candidates),
         "eligible_slip_count": len(slips),
+        "automated_bet_placement": False,
+        "approval_required": True,
         "candidate_pool": candidates,
         "slips": slips,
         "sport_coverage": by_sport,
