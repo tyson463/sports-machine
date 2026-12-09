@@ -1,5 +1,5 @@
 """Poll completed event scores and publish one final Telegram result per slip."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -65,6 +65,11 @@ def _find_score_event(leg, events):
     if len(matches) > 1:
         return None, "Multiple score records matched team names and kickoff."
     return None, None
+
+
+def _manual_review_due(leg, now):
+    kickoff = _parse_time(leg.get("kickoff"))
+    return kickoff is not None and now - kickoff >= timedelta(hours=72)
 
 
 def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
@@ -160,7 +165,15 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                 })
                 continue
             if not sport_key or sport_key not in score_events:
-                if old:
+                if _manual_review_due(leg, now) and (not sport_key or sport_key in fetch_errors):
+                    results.append({
+                        "status": "REVIEW",
+                        "manual_review_due": True,
+                        "reason": "No verifiable score feed result was available within 72 hours; manual verification is required.",
+                        "checked_at": now.isoformat(),
+                    })
+                    changed = True
+                elif old:
                     results.append(old)
                 else:
                     results.append({
@@ -175,7 +188,10 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                 continue
             event, match_error = _find_score_event(leg, score_events[sport_key])
             if match_error:
-                result = {"status": "PENDING", "reason": match_error, "checked_at": now.isoformat()}
+                if _manual_review_due(leg, now):
+                    result = {"status": "REVIEW", "manual_review_due": True, "reason": match_error, "checked_at": now.isoformat()}
+                else:
+                    result = {"status": "PENDING", "reason": match_error, "checked_at": now.isoformat()}
                 results.append(result)
                 changed = True
                 continue
@@ -185,6 +201,12 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                     "status": "REVIEW",
                     "reason": "Provider marked the fixture complete but did not supply a usable final score.",
                     "final_score_confirmed": True,
+                }
+            elif score is None and _manual_review_due(leg, now):
+                result = {
+                    "status": "REVIEW",
+                    "manual_review_due": True,
+                    "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
                 }
             else:
                 result = settle_leg(leg, score)
