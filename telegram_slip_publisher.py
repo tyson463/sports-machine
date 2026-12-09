@@ -70,9 +70,13 @@ def _format_slip(slip, generated_at):
     lines = [
         "SPORTS MACHINE | 3-LEG SLIP",
         f"Slip #{slip.get('slip_number', '?')}  •  Combined odds: {slip.get('combined_odds', 'n/a')}",
+        f"Odds tier: {slip.get('odds_tier', 'STANDARD_OR_UNCLASSIFIED')}",
+        f"Market estimate band: {slip.get('market_estimate_band', 'NOT_CLASSIFIED')} (not independently calibrated)",
         f"Generated: {_utc(generated_at)}",
         "",
     ]
+    if isinstance(slip.get("estimated_probability"), (int, float)):
+        lines.insert(4, f"Combined market estimate: {slip['estimated_probability']:.2%} (assumes leg independence)")
     for index, leg in enumerate(legs, 1):
         required = ("sport_name", "competition", "participant_a", "participant_b",
                     "market", "selection", "odds", "kickoff")
@@ -100,6 +104,10 @@ def _format_slip(slip, generated_at):
             f"   Kickoff: {_utc(leg['kickoff'])}",
             f"   Price checked: {_utc(leg.get('price_checked_at'))}",
             f"   Price sources: {books_text}",
+            *([f"   Best available price: {leg['best_price_bookmaker']}"] if leg.get("best_price_bookmaker") else []),
+            *([f"   Market consensus: {leg['market_consensus_probability']:.1%} ({leg.get('market_consensus_band', 'UNCLASSIFIED')})"] if isinstance(leg.get("market_consensus_probability"), (int, float)) else []),
+            *([f"   Price signal: {leg['market_price_edge']:+.1%} vs market consensus"] if isinstance(leg.get("market_price_edge"), (int, float)) else []),
+            f"   Match intensity: {leg.get('match_intensity_score')} / 100" if leg.get("match_intensity_status") == "ASSESSED" else "   Match intensity: NOT ASSESSED",
             "",
         ])
     lines.extend([
