@@ -96,7 +96,7 @@ def test_callback_activates_subscription_only_after_daraja_query_success(db):
 
     def verified_query(checkout_id):
         calls.append(checkout_id)
-        return {"ResultCode": "0", "ResponseCode": "0"}
+        return {"ResultCode": "0", "ResponseCode": "0", "CheckoutRequestID": checkout_id, "MerchantRequestID": "merchant-1"}
 
     result = premium.process_stk_callback(db, callback(), status_query=verified_query)
     assert result["status"] == "paid"
@@ -111,7 +111,7 @@ def test_callback_is_idempotent_after_payment_is_confirmed(db):
     user = make_user(db)
     make_pending_payment(db, user["user_id"])
     query_calls = []
-    query = lambda checkout: query_calls.append(checkout) or {"ResultCode": "0", "ResponseCode": "0"}
+    query = lambda checkout: query_calls.append(checkout) or {"ResultCode": "0", "ResponseCode": "0", "CheckoutRequestID": checkout, "MerchantRequestID": "merchant-1"}
     assert premium.process_stk_callback(db, callback(), status_query=query)["status"] == "paid"
     assert premium.process_stk_callback(db, callback(), status_query=query)["status"] == "already_processed"
     count = db.execute("SELECT COUNT(*) AS count FROM premium_subscriptions").fetchone()["count"]
@@ -125,7 +125,7 @@ def test_callback_amount_mismatch_never_activates_access(db):
     query_calls = []
     result = premium.process_stk_callback(
         db, callback(amount=1),
-        status_query=lambda checkout: query_calls.append(checkout) or {"ResultCode": "0", "ResponseCode": "0"},
+        status_query=lambda checkout: query_calls.append(checkout) or {"ResultCode": "0", "ResponseCode": "0", "CheckoutRequestID": checkout, "MerchantRequestID": "merchant-1"},
     )
     assert result["status"] == "review"
     assert query_calls == []
