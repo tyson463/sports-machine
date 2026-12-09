@@ -207,7 +207,7 @@ class TheOddsApi:
             raise ProviderRequestError("The Odds API returned an unexpected payload")
 
         fetched_at = datetime.now(timezone.utc).isoformat()
-        events, quotes = [], []
+        events, quotes, quote_validation_errors = [], [], []
         for item in payload:
             try:
                 event = validate_event_payload({
@@ -243,7 +243,13 @@ class TheOddsApi:
                                 "captured_at": captured_at,
                             })
                         except (KeyError, TypeError, ValueError) as exc:
-                            raise ProviderRequestError("Provider quote failed platform validation") from exc
+                            # One malformed provider outcome must not discard
+                            # every valid quote from this sport snapshot.
+                            quote_validation_errors.append({
+                                "market": str(market.get("key", ""))[:40],
+                                "reason": str(exc)[:180],
+                            })
+                            continue
                         quotes.append({
                             **quote,
                             "bookmaker": bookmaker.get("key"),
@@ -256,6 +262,8 @@ class TheOddsApi:
             "quotes": quotes,
             "event_count": len(events),
             "quote_count": len(quotes),
+            "rejected_quote_count": len(quote_validation_errors),
+            "quote_validation_errors": quote_validation_errors[:10],
             "source_status": "provider_response_received",
             "validation_status": "structurally_valid",
         }
