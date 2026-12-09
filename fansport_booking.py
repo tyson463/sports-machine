@@ -94,14 +94,18 @@ def _find_market(leg, event):
         if name not in aliases:
             continue
         line = market.get("line")
-        if leg.get("point") is not None and str(line) != str(leg.get("point")):
-            continue
+        if leg.get("point") is not None:
+            try:
+                if float(line) != float(leg.get("point")):
+                    continue
+            except (TypeError, ValueError):
+                continue
         for outcome in market.get("outcomes", []):
             value = _normal(outcome.get("canonical_outcome") or outcome.get("name"))
             candidates = {value}
-            if value in {"1", "home team"}:
+            if value in {"1", "home team"} or value == _normal(event.get("home")):
                 candidates.add("home")
-            if value in {"2", "away team"}:
+            if value in {"2", "away team"} or value == _normal(event.get("away")):
                 candidates.add("away")
             if value in {"x", "tie"}:
                 candidates.add("draw")
