@@ -55,3 +55,31 @@ This document separates odds-data feeds from bookmaker booking-code providers. A
 - No paid plan, deposit, or subscription should be purchased automatically.
 - No provider may bypass the 15-minute production freshness gate for automatic slip publishing.
 - If every provider for a required market is unavailable, report no_fresh_provider_data and publish nothing.
+
+
+## Production remediation status — 10 December 2026
+
+### Database work completed
+- Enabled and verified `pg_stat_statements` version 1.12 on the production Neon branch.
+- Created and verified `idx_sport_quotes_sport_captured_at` on `sport_market_quotes(sport, captured_at)` in production.
+- Re-ran the representative fresh-quote query plan. PostgreSQL now selects `idx_sport_quotes_sport_captured_at`; the previous plan used `idx_sport_quotes_event_market_time`.
+- The project usage snapshot still reports 4,667,415,875 bytes of proxy data transfer for the current billing period. Index creation does not reverse already-consumed transfer. Re-measure after normal scheduled runs.
+
+### Provider activation blockers
+- The Odds API: adapter exists, but account allowance is exhausted; leave disabled until reset or a plan is deliberately enabled.
+- OddsPapi: adapter exists, but its free monthly quota is exhausted; do not spend additional calls. Commercial redistribution permission also remains unresolved.
+- API-Sports: current integration is fixture-only. It cannot be treated as an odds fallback until an odds endpoint adapter, normalized quote ingestion, timestamp validation and market mapping tests are completed. The scheduled workflow also expects an egress proxy for this integration.
+- Sportmonks: only a read-only free-plan discovery probe exists. An odds add-on entitlement and authenticated token are required before building and validating an odds adapter.
+- SportsGameOdds, Goalserve, iSports, Highlightly, football-data.org and Arbifold: candidates only; no authenticated production adapters or account entitlements have been verified.
+- FanSport: bookmaker booking-code capability is separate from odds feeds. No authorized booking-code API or account-credit API has been verified here.
+
+### Activation gates (must pass per provider)
+1. Credential present in GitHub Actions / Render secrets; never commit or print it.
+2. Authenticated, low-cost metadata probe succeeds and quota is recorded.
+3. Explicit competition, market and bookmaker mapping is approved.
+4. Sample quote passes schema, event identity, bookmaker, line, decimal-price and source-timestamp validation.
+5. Commercial usage/redistribution terms are reviewed.
+6. Shadow ingestion is compared against the existing feed; only then can the source be enabled for automatic selection.
+
+### Important operational limitation
+Provider sync currently runs as a controlled scheduled/manual workflow. Do not claim active-active continuous collection or automatic provider failover until independent provider jobs, a shared durable quota/health ledger, and per-market fallback selection have been deployed and tested. Provider adapters and a candidate list alone do not constitute live failover.
