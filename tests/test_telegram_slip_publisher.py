@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import pytest
-from telegram_slip_publisher import _format_slip, _validate_slip_for_publish
+from telegram_slip_publisher import (_format_slip, _validate_slip_for_publish,\n                                     _slip_fingerprint, _load_ledger, _save_ledger)
 
 def sample_slip():
     return {
@@ -91,3 +91,35 @@ def test_rejects_line_market_without_point():
     slip["legs"][0]["point"] = None
     with pytest.raises(ValueError, match="missing its handicap/total point"):
         _format_slip(slip, "2026-12-09T17:05:00Z")
+
+
+def test_fingerprint_ignores_leg_order_and_uses_distinct_fixtures():
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+    first = _slip_fingerprint(slip)
+    slip["legs"].reverse()
+    assert _slip_fingerprint(slip) == first
+
+
+def test_fingerprint_rejects_duplicate_event_ids():
+    slip = sample_slip()
+    for leg in slip["legs"]:
+        leg["event_id"] = "same-event"
+    with pytest.raises(ValueError, match="three distinct"):
+        _slip_fingerprint(slip)
+
+
+def test_publication_ledger_round_trips(tmp_path):
+    path = tmp_path / "telegram_published_slips.json"
+    ledger = _load_ledger(path)
+    ledger["published"].append({"fingerprint": "abc", "message_id": 12})
+    _save_ledger(path, ledger)
+    assert _load_ledger(path) == ledger
+
+
+def test_corrupt_publication_ledger_fails_closed(tmp_path):
+    path = tmp_path / "telegram_published_slips.json"
+    path.write_text("{broken", encoding="utf-8")
+    with pytest.raises(ValueError):
+        _load_ledger(path)
