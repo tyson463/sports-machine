@@ -36,11 +36,24 @@ jobs:
           context: .
           file: ./Dockerfile
           push: true
+          platforms: linux/amd64
           tags: |
             ghcr.io/tyson463/sports-machine:latest
             ghcr.io/tyson463/sports-machine:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Trigger Render image deploy when hook is configured
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        shell: bash
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Image published. Render deploy hook is not configured yet; first-time service setup is documented in docs/deployment-recovery-ghcr.md."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Render accepted the image deploy-hook request."
 
       - name: Record image reference
         run: |
