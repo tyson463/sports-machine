@@ -4,6 +4,7 @@ This publisher deliberately rejects any proposal that is not exactly three legs.
 It never publishes raw provider odds and never places bets.
 """
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -111,6 +112,35 @@ def _format_slip(slip, generated_at):
     return message
 
 
+def _slip_fingerprint(slip):
+    event_ids = sorted(str(leg["event_id"]) for leg in slip["legs"])
+    if len(event_ids) != 3 or len(set(event_ids)) != 3:
+        raise ValueError("Idempotency requires three distinct provider fixture IDs.")
+    canonical = json.dumps(event_ids, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _load_ledger(path):
+    path = Path(path)
+    if not path.exists():
+        return {"version": 1, "published": []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise ValueError("Telegram publication ledger is unreadable; refusing to risk duplicates.")
+    if (not isinstance(data, dict) or data.get("version") != 1
+            or not isinstance(data.get("published"), list)):
+        raise ValueError("Telegram publication ledger is invalid; refusing to risk duplicates.")
+    return data
+
+
+def _save_ledger(path, ledger):
+    path = Path(path)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(ledger, indent=2, sort_keys=True), encoding="utf-8")
+    temporary.replace(path)
+
+
 def _send(token, chat_id, message):
     payload = json.dumps({
         "chat_id": chat_id,
@@ -141,6 +171,7 @@ def main():
         "slips_available": 0,
         "slips_rejected_not_three_legs": 0,
         "slips_rejected_stale_or_invalid": 0,
+        "slips_skipped_duplicate": 0,
         "message_ids": [],
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
     }
@@ -148,6 +179,7 @@ def main():
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     source = Path(os.getenv("SLIPS_JSON", "automatic_multi_sport_slips.json"))
     report_path = Path(os.getenv("TELEGRAM_DELIVERY_REPORT", "telegram_slip_delivery.json"))
+    ledger_path = Path(os.getenv("TELEGRAM_PUBLISHED_LEDGER", "telegram_published_slips.json"))
     try:
         if not token or not chat_id:
             report["message"] = "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured."
@@ -160,6 +192,11 @@ def main():
             if not isinstance(slips, list):
                 raise ValueError("Slip response has an invalid slips collection.")
             report["slips_available"] = len(slips)
+            ledger = _load_ledger(ledger_path)
+            published_fingerprints = {
+                item.get("fingerprint") for item in ledger["published"]
+                if isinstance(item, dict) and item.get("fingerprint")
+            }
             publishable = []
             for slip in slips:
                 legs = slip.get("legs") if isinstance(slip, dict) else None
@@ -171,19 +208,30 @@ def main():
                 except ValueError:
                     report["slips_rejected_stale_or_invalid"] += 1
                     continue
-                publishable.append(slip)
+                fingerprint = _slip_fingerprint(slip)
+                if fingerprint in published_fingerprints:
+                    report["slips_skipped_duplicate"] += 1
+                    continue
+                publishable.append((slip, fingerprint))
             if not publishable:
                 report.update(
                     status="no_qualifying_three_leg_slips",
                     message="No proposal passed exact-three-leg, distinct-fixture, fresh-price and future-kickoff checks; nothing was published.",
                 )
             else:
-                for slip in publishable:
+                for slip, fingerprint in publishable:
                     message = _format_slip(slip, data.get("generated_at"))
                     message_id = _send(token, chat_id, message)
                     report["messages_sent"] += 1
                     if message_id is not None:
                         report["message_ids"].append(message_id)
+                    ledger["published"].append({
+                        "fingerprint": fingerprint,
+                        "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
+                        "message_id": message_id,
+                        "published_at": datetime.now(timezone.utc).isoformat(),
+                    })
+                    _save_ledger(ledger_path, ledger)
                 report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
     except Exception as error:
         report.update(status="failed", message=str(error))
