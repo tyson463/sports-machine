@@ -45,6 +45,15 @@ def _normal(value):
     return " ".join(str(value or "").casefold().replace("_", " ").replace("-", " ").replace("/", " ").split())
 
 
+def _team_key(value):
+    """Normalize harmless club suffix differences without fuzzy team matching."""
+    parts = _normal(value).split()
+    suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd"}
+    while parts and parts[-1] in suffixes:
+        parts.pop()
+    return " ".join(parts)
+
+
 def _market_aliases(market):
     key = _normal(market)
     aliases = {
@@ -168,13 +177,19 @@ def create_fansport_booking_code(slip, api_key):
             event for event in events
             if event.get("confidence") == "exact"
             and event.get("bookable") is True
-            and _normal(event.get("home")) == _normal(leg["participant_a"])
-            and _normal(event.get("away")) == _normal(leg["participant_b"])
+            and _team_key(event.get("home")) == _team_key(leg["participant_a"])
+            and _team_key(event.get("away")) == _team_key(leg["participant_b"])
         ]
         if len(exact) != 1:
+            candidate_summary = [
+                f"{event.get('home')} vs {event.get('away')} "
+                f"(confidence={event.get('confidence')}, bookable={event.get('bookable')})"
+                for event in events[:3]
+            ]
             raise FanSportBookingError(
                 f"FanSport fixture match is not uniquely exact for "
-                f"{leg['participant_a']} vs {leg['participant_b']}."
+                f"{leg['participant_a']} vs {leg['participant_b']} "
+                f"(matched={len(exact)}; candidates={candidate_summary})."
             )
         picks.append(_find_market(leg, exact[0]))
 
