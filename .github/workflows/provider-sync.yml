@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/provider-sync.yml"
+      - "oddspapi_discovery.py"
       - "api_sports_sync.py"
       - "api_sports_football.py"
       - "provider_sync.py"
@@ -90,6 +91,48 @@ jobs:
           THE_ODDS_API_EVENT_MAPPINGS: ${{ vars.THE_ODDS_API_EVENT_MAPPINGS || '[]' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
+
+      - name: Check OddsPapi credential
+        id: oddspapi_credentials
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        shell: bash
+        run: |
+          if [ -n "$ODDSPAPI_API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "OddsPapi credential is configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "OddsPapi credential is absent."
+          fi
+
+      - name: Verify OddsPapi account and discover sports/markets
+        if: steps.oddspapi_credentials.outputs.configured == 'true'
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: python oddspapi_discovery.py
+
+      - name: Record OddsPapi skipped discovery when credential is absent
+        if: steps.oddspapi_credentials.outputs.configured != 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("oddspapi_discovery.json").write_text(json.dumps({
+              "provider": "oddspapi", "status": "not_configured",
+              "sports_discovered": 0, "markets_discovered": 0,
+              "odds_requested": False
+          }, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload OddsPapi discovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oddspapi-discovery-report
+          path: oddspapi_discovery.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Check API-Sports credentials and dedicated egress
         id: api_sports_credentials
