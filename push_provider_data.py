@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 BATCH_SIZE = 25
 MAX_ATTEMPTS = 4
 EVENT_HORIZON_HOURS = 72
-QUOTE_FRESHNESS_MINUTES = 360
+QUOTE_FRESHNESS_MINUTES = max(1, int(os.getenv("QUOTE_FRESHNESS_MINUTES", "360")))
 
 
 def _parse_time(value):
