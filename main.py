@@ -799,6 +799,7 @@ def premium_account_me(authorization: str = Header(default="")):
             "user": user,
             "premium_active": subscription is not None,
             "subscription": subscription,
+            "renewal_available": premium.renewal_window_open(connection, user["user_id"]),
         }
     finally:
         connection.close()
@@ -835,8 +836,11 @@ def start_premium_mpesa_payment(
     payment_id = None
     try:
         user = _require_premium_user(connection, authorization)
-        if premium.active_subscription(connection, user["user_id"]):
-            raise HTTPException(status_code=409, detail="Premium is already active for this account.")
+        if not premium.renewal_window_open(connection, user["user_id"]):
+            raise HTTPException(
+                status_code=409,
+                detail="Renewal opens during the final seven days of your current paid period.",
+            )
         pending = premium.pending_payment_for_user(connection, user["user_id"])
         if pending:
             raise HTTPException(
@@ -936,6 +940,7 @@ def premium_entitlement(authorization: str = Header(default="")):
         return {
             "premium_active": subscription is not None,
             "subscription": subscription,
+            "renewal_available": premium.renewal_window_open(connection, user["user_id"]),
         }
     finally:
         connection.close()
