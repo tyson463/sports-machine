@@ -160,10 +160,14 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                 })
                 continue
             if not sport_key or sport_key not in score_events:
-                results.append(old or {
-                    "status": "PENDING",
-                    "reason": fetch_errors.get(sport_key, "Score feed queued for a later poll."),
-                })
+                if old:
+                    results.append(old)
+                else:
+                    results.append({
+                        "status": "PENDING",
+                        "reason": fetch_errors.get(sport_key, "Score feed queued for a later poll."),
+                        "checked_at": now.isoformat() if sport_key in fetch_errors else None,
+                    })
                 continue
             last_checked = _parse_time(old.get("checked_at"))
             if last_checked and (now - last_checked).total_seconds() < 30 * 60:
@@ -187,11 +191,12 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
             results.append(result)
             changed = True
 
-        entry["leg_results"] = results
         overall = summarize_slip(results)
-        entry["settlement_status"] = overall
-        entry["settlement_checked_at"] = now.isoformat()
-        changed = True
+        if results != previous or entry.get("settlement_status") != overall:
+            entry["leg_results"] = results
+            entry["settlement_status"] = overall
+            entry["settlement_checked_at"] = now.isoformat()
+            changed = True
         if overall == "PENDING":
             report["slips_pending"] += 1
             continue
