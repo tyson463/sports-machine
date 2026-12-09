@@ -1,4 +1,6 @@
-from telegram_slip_publisher import _format_slip
+from datetime import datetime, timedelta, timezone
+import pytest
+from telegram_slip_publisher import _format_slip, _validate_slip_for_publish
 
 def sample_slip():
     return {
@@ -28,3 +30,46 @@ def test_rejects_non_three_leg_slip():
     slip["leg_count"] = 2
     with pytest.raises(ValueError, match="exactly three"):
         _format_slip(slip, "2026-12-09T17:05:00Z")
+
+
+def test_publish_validation_accepts_three_fresh_distinct_future_fixtures():
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=4)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    _validate_slip_for_publish(slip, now=now)
+
+
+def test_publish_validation_rejects_stale_price():
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+        leg["price_checked_at"] = (now - timedelta(minutes=16)).isoformat()
+    with pytest.raises(ValueError, match="stale"):
+        _validate_slip_for_publish(slip, now=now)
+
+
+def test_publish_validation_rejects_duplicate_fixture():
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    slip = sample_slip()
+    for leg in slip["legs"]:
+        leg["event_id"] = "same-event"
+        leg["price_checked_at"] = (now - timedelta(minutes=2)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=2)).isoformat()
+    with pytest.raises(ValueError, match="distinct fixtures"):
+        _validate_slip_for_publish(slip, now=now)
+
+
+def test_publish_validation_rejects_started_or_near_kickoff_fixture():
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=2)).isoformat()
+        leg["kickoff"] = (now + timedelta(minutes=3)).isoformat()
+    with pytest.raises(ValueError, match="started or is too close"):
+        _validate_slip_for_publish(slip, now=now)
