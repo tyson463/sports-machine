@@ -59,14 +59,14 @@ jobs:
             "${SPORTS_MACHINE_API_URL%/}/health?booking_run=${GITHUB_RUN_ID}" -o /dev/null
           echo "Existing production API is responding."
 
-      - name: Refresh the next three football fixtures within the six-request quota budget
+      - name: Refresh nine football fixtures within the twelve-request quota budget
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
-          ODDSPAPI_REQUEST_BUDGET: "6"
-          ODDSPAPI_MAX_ODDS_REQUESTS: "3"
+          ODDSPAPI_REQUEST_BUDGET: "12"
+          ODDSPAPI_MAX_ODDS_REQUESTS: "9"
           ODDSPAPI_SPORTS_PER_RUN: "1"
-          ODDSPAPI_FIXTURES_PER_SPORT: "3"
-          ODDSPAPI_FIXTURE_OFFSET: "6"
+          ODDSPAPI_FIXTURES_PER_SPORT: "9"
+          ODDSPAPI_FIXTURE_OFFSET: "0"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: |
           set -euo pipefail
@@ -148,20 +148,37 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 60 \
-            --retry 3 --retry-all-errors --retry-delay 5 \
-            -H "Cache-Control: no-cache" \
-            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&markets=1x2%2Cdouble_chance&preview=false&booking_run=${GITHUB_RUN_ID}" \
-            -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
+          from datetime import datetime, timezone
           from pathlib import Path
-          data = json.loads(Path("automatic_multi_sport_slips.json").read_text())
+          from sports_market_store import connect
+          from multi_sport_slip_service import build_multi_sport_slips
+
+          connection = connect("sports_market_data.sqlite3")
+          try:
+              data = build_multi_sport_slips(
+                  connection,
+                  now=datetime.now(timezone.utc),
+                  max_quote_age_minutes=15,
+                  horizon_hours=72,
+                  min_bookmakers=3,
+                  min_combined_odds=2.50,
+                  max_combined_odds=3.00,
+                  sports=["football"],
+                  allowed_markets={"1x2", "double_chance"},
+              )
+          finally:
+              connection.close()
+          data["preview"] = False
+          Path("automatic_multi_sport_slips.json").write_text(
+              json.dumps(data, indent=2, ensure_ascii=False)
+          )
           slips = data.get("slips", [])
-          print("Fresh candidates:", data.get("candidate_count", 0))
+          print("Fresh sportsbook candidates:", data.get("candidate_count", 0))
           print("Eligible exact-three-leg slips:", len(slips))
           if not slips:
-              raise SystemExit("No proposal passed the live market, freshness, and three-distinct-fixture rules.")
+              raise SystemExit("No three-leg slip passed the live sportsbook, market, and freshness rules.")
           if any(s.get("leg_count") != 3 or len(s.get("legs", [])) != 3 for s in slips):
               raise SystemExit("The proposal engine returned a slip that is not exactly three legs.")
           PY
