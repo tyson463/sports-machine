@@ -4,6 +4,7 @@ Creates a bookmaker-side share code only. It never places a wager or accesses a 
 """
 from datetime import datetime, timezone
 import json
+import re
 import os
 import urllib.error
 import urllib.request
@@ -65,7 +66,12 @@ def _market_aliases(market):
 
 def _desired_outcome(leg):
     market = _normal(leg.get("market"))
-    selection = _normal(leg.get("selection"))
+    raw_selection = str(leg.get("selection") or "")
+    # Slip display labels append the selected handicap (e.g. "Team (+1.5)").
+    # Remove that suffix before resolving the bookmaker's home/away outcome;
+    # the exact line is validated separately against the market point below.
+    raw_selection = re.sub(r"\\s*\\([+-]?\\s*\\d+(?:\\.\\d+)?\\)\\s*$", "", raw_selection)
+    selection = _normal(raw_selection)
     a = _normal(leg.get("participant_a"))
     b = _normal(leg.get("participant_b"))
     if market in {"totals", "game totals", "match totals", "period totals"}:
