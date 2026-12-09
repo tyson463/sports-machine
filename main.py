@@ -71,15 +71,24 @@ def configuration_message():
             "rolling next 72 hours."
         ),
         "schedule": {
-            "frequency": "daily",
-            "time_utc": "06:17",
-            "time_kenya": "09:17",
-            "timezone": "Africa/Nairobi",
+            "provider_refresh": {
+                "frequency": "daily",
+                "time_utc": "06:17",
+                "time_kenya": "09:17",
+                "timezone": "Africa/Nairobi",
+                "quota_protected": True,
+            },
+            "slip_generation": {
+                "frequency": "every_30_minutes",
+                "quote_freshness_minutes": 15,
+                "timezone": "UTC",
+            },
         },
         "slip_generation": {
             "horizon_hours": 72,
-            "max_quote_age_minutes": 360,
+            "max_quote_age_minutes": 15,
             "minimum_bookmakers": 3,
+            "markets": ["1x2", "double_chance"],
             "combined_odds_range": [2.50, 3.00],
             "requires_qualifying_live_data": True,
         },
