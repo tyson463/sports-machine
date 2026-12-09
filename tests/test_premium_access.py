@@ -217,3 +217,32 @@ def test_logout_revokes_bearer_session(db):
     assert premium.user_for_token(db, session["access_token"]) is not None
     assert premium.revoke_session(db, session["access_token"]) is True
     assert premium.user_for_token(db, session["access_token"]) is None
+
+
+
+def test_pending_payment_can_be_reconciled_without_callback(db):
+    user = make_user(db)
+    payment_id = make_pending_payment(db, user["user_id"])
+    result = premium.verify_pending_payment(
+        db, payment_id, user["user_id"],
+        status_query=lambda checkout: {
+            "ResponseCode": "0", "ResultCode": "0",
+            "CheckoutRequestID": checkout, "MerchantRequestID": "merchant-1",
+        },
+    )
+    assert result["status"] == "paid"
+    assert premium.active_subscription(db, user["user_id"]) is not None
+
+
+def test_pending_payment_reconciliation_fails_closed_on_wrong_checkout(db):
+    user = make_user(db)
+    payment_id = make_pending_payment(db, user["user_id"])
+    result = premium.verify_pending_payment(
+        db, payment_id, user["user_id"],
+        status_query=lambda checkout: {
+            "ResponseCode": "0", "ResultCode": "0",
+            "CheckoutRequestID": "other-checkout", "MerchantRequestID": "merchant-1",
+        },
+    )
+    assert result["status"] == "pending_verification"
+    assert premium.active_subscription(db, user["user_id"]) is None
