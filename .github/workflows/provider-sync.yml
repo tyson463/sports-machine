@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/provider-sync.yml"
       - "oddspapi_discovery.py"
+      - "oddspapi_sync.py"
       - "api_sports_sync.py"
       - "api_sports_football.py"
       - "provider_sync.py"
@@ -107,19 +108,20 @@ jobs:
           fi
 
       - name: Verify OddsPapi account and discover sports/markets
-        if: steps.oddspapi_credentials.outputs.configured == 'true'
+        if: steps.oddspapi_credentials.outputs.configured == 'true' && github.event_name != 'schedule'
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
         run: python oddspapi_discovery.py
 
-      - name: Record OddsPapi skipped discovery when credential is absent
-        if: steps.oddspapi_credentials.outputs.configured != 'true'
+      - name: Record OddsPapi skipped discovery when credential is absent or run is scheduled
+        if: steps.oddspapi_credentials.outputs.configured != 'true' || github.event_name == 'schedule'
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
           Path("oddspapi_discovery.json").write_text(json.dumps({
-              "provider": "oddspapi", "status": "not_configured",
+              "provider": "oddspapi",
+              "status": "scheduled_catalogue_refresh_skipped" if __import__("os").environ.get("GITHUB_EVENT_NAME") == "schedule" else "not_configured",
               "sports_discovered": 0, "markets_discovered": 0,
               "odds_requested": False
           }, indent=2, sort_keys=True))
@@ -131,6 +133,37 @@ jobs:
         with:
           name: oddspapi-discovery-report
           path: oddspapi_discovery.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Sync quota-aware OddsPapi fixtures and markets
+        if: steps.oddspapi_credentials.outputs.configured == 'true'
+        env:
+          ODDSPAPI_API_KEY: \${{ secrets.ODDSPAPI_API_KEY }}
+          ODDSPAPI_REQUEST_BUDGET: "8"
+          ODDSPAPI_MAX_ODDS_REQUESTS: "4"
+          ODDSPAPI_FIXTURES_PER_SPORT: "2"
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+        run: python oddspapi_sync.py
+
+      - name: Record skipped OddsPapi sync when credential is absent
+        if: steps.oddspapi_credentials.outputs.configured != 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("oddspapi_sync.json").write_text(json.dumps({
+              "provider": "oddspapi", "status": "not_configured",
+              "requests_made": 0, "odds_requested": False
+          }, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload OddsPapi sync report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oddspapi-sync-report
+          path: oddspapi_sync.json
           if-no-files-found: warn
           retention-days: 30
 
