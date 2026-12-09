@@ -6,20 +6,20 @@ from sports_market_store import connect, record_event, record_market_quote
 from multi_sport_slip_service import build_multi_sport_slips
 
 
-def seed(connection, now, *, event_id, sport, competition, a, b, market, outcomes, age=0):
+def seed(connection, now, *, event_id, sport, competition, a, b, market, outcomes, age=0, provider="the_odds_api"):
     observed = (now - timedelta(minutes=age)).isoformat()
     record_event(connection, {
         "event_id": event_id, "competition_id": competition, "sport": sport,
         "start_time": (now + timedelta(hours=5)).isoformat(),
         "home_or_player_a": a, "away_or_player_b": b, "status": "scheduled",
-        "provider": "the_odds_api", "source_observed_at": observed,
+        "provider": provider, "source_observed_at": observed,
     })
     for bookmaker in ("book_a", "book_b", "book_c"):
         for selection, odds, point in outcomes:
             record_market_quote(connection, {
                 "event_id": event_id, "competition_id": competition, "sport": sport,
                 "market": market, "selection": selection, "odds": odds,
-                "provider": "the_odds_api", "bookmaker": bookmaker,
+                "provider": provider, "bookmaker": bookmaker,
                 "point": point, "captured_at": observed,
             })
 
@@ -138,3 +138,17 @@ def test_supports_both_teams_to_score_binary_market(db):
     assert result["candidate_count"] == 1
     assert result["candidate_pool"][0]["market"] == "both_teams_to_score"
     assert result["candidate_pool"][0]["selection"] == "Yes"
+
+
+
+def test_quarantines_known_provider_competition_mismatch(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="oddspapi:id1000238675019760",
+        sport="football", competition="eng_premier_league",
+        a="AL Tadamon Sour", b="Al Hikma", market="totals",
+        outcomes=[("Over", 1.7, 2.5), ("Under", 2.1, 2.5)],
+        provider="oddspapi",
+    )
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_pool"] == []
