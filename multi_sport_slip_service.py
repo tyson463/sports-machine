@@ -343,18 +343,27 @@ def build_multi_sport_slips(
             })
         if evaluated > MAX_COMBINATIONS:
             break
-    possible.sort(key=lambda item: (
-        -len(item["sports"]), -item["estimated_probability"], -item["combined_odds"],
-        [leg["event_id"] for leg in item["legs"]],
-    ))
-    for slip in possible:
-        ids = {leg["event_id"] for leg in slip["legs"]}
-        if ids & used_events:
-            continue
-        slips.append(slip)
-        used_events.update(ids)
-        if len(slips) >= MAX_SLIPS:
+    remaining = list(possible)
+    used_sports = set()
+    while remaining and len(slips) < MAX_SLIPS:
+        eligible = [
+            item for item in remaining
+            if not ({leg["event_id"] for leg in item["legs"]} & used_events)
+        ]
+        if not eligible:
             break
+        eligible.sort(key=lambda item: (
+            -len(set(item["sports"]) - used_sports),
+            -len(item["sports"]),
+            -item["estimated_probability"],
+            -item["combined_odds"],
+            [leg["event_id"] for leg in item["legs"]],
+        ))
+        chosen = eligible[0]
+        slips.append(chosen)
+        used_events.update(leg["event_id"] for leg in chosen["legs"])
+        used_sports.update(chosen["sports"])
+        remaining.remove(chosen)
     for index, slip in enumerate(slips, 1):
         slip["slip_number"] = index
 
