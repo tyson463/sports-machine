@@ -180,3 +180,34 @@ def test_rejects_whole_and_quarter_handicap_lines(db, line):
     )
     result = build_multi_sport_slips(db, now=now)
     assert result["candidate_pool"] == []
+
+
+
+def test_supports_double_chance_three_outcome_market(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="soccer-double-chance", sport="football",
+        competition="eng_premier_league", a="Boston", b="New York",
+        market="double_chance",
+        outcomes=[("1X", 1.3, None), ("12", 4.5, None), ("X2", 5.0, None)],
+    )
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["market"] == "double_chance"
+    assert candidate["selection"] == "Boston or Draw"
+
+
+def test_supports_two_way_draw_no_bet_market(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="soccer-dnb", sport="football",
+        competition="eng_premier_league", a="Boston", b="New York",
+        market="draw_no_bet",
+        outcomes=[("Boston", 1.65, None), ("New York", 2.2, None)],
+    )
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["market"] == "draw_no_bet"
+    assert candidate["selection"] in {"Boston", "New York"}
