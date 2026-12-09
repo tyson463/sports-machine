@@ -114,5 +114,9 @@ def create_mybetcode_booking_code(slip, api_key, bookmakers=None):
                 "selection_count": 3,
             }
         except (MyBetCodeError, TypeError, ValueError, KeyError) as error:
-            failures.append(f"{bookmaker}: {str(error)[:250]}")
+            message = str(error)
+            failures.append(f"{bookmaker}: {message[:250]}")
+            # Do not burn the remaining provider quota after an auth or rate-limit response.
+            if any(marker in message for marker in ("HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded")):
+                break
     raise MyBetCodeError("No MyBetCode destination produced a verified code. " + " | ".join(failures))
