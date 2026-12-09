@@ -203,6 +203,11 @@ def _selection(outcome_name, market, participant_a, participant_b):
             return "12"
         if value in {"x2", "x 2", "draw or away", "draw/away"}:
             return "X2"
+    if market == "draw_no_bet":
+        if value in {"1", "home", "home team", _norm(participant_a)}:
+            return participant_a
+        if value in {"2", "away", "away team", _norm(participant_b)}:
+            return participant_b
     if market in {"asian_handicap", "spread", "point_spread", "run_line", "puck_line", "game_handicap", "handicap"}:
         if value in {"1", "home", "home team", "team 1", "participant 1", _norm(participant_a)} or value.startswith(("home ", "team 1 ", "participant 1 ", _norm(participant_a) + " ")):
             return participant_a
