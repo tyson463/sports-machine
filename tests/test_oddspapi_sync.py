@@ -1,0 +1,114 @@
+import json
+from datetime import datetime, timezone
+
+import oddspapi_sync as sync_module
+
+
+def test_maps_only_known_competitions_and_disambiguates_serie_a():
+    assert sync_module.map_competition("football", "LaLiga", "Spain") == "esp_la_liga"
+    assert sync_module.map_competition("football", "Serie A", "Italy") == "ita_serie_a"
+    assert sync_module.map_competition("football", "Serie A", "Brazil") == "bra_serie_a"
+    assert sync_module.map_competition("football", "Unknown Cup", "Nowhere") is None
+
+
+def test_market_mapping_covers_winner_totals_and_btts():
+    assert sync_module._market_name("football", "1x2") == "1x2"
+    assert sync_module._market_name("football", "bothteamsscore") == "both_teams_to_score"
+    assert sync_module._market_name("football", "totals") == "totals"
+    assert sync_module._market_name("football", "totals-corners") == "corners"
+    assert sync_module._market_name("basketball", "moneyline") == "moneyline"
+    assert sync_module._market_name("basketball", "totals-points", "quarter") == "quarter_totals"
+    assert sync_module._market_name("tennis", "totals-games") == "total_games"
+    assert sync_module._market_name("boxing", "moneyline") == "fight_winner"
+    assert sync_module._market_name("football", "spreads") is None
+
+
+def test_extract_quotes_reads_active_bookmaker_prices_and_deduplicates_clones():
+    fixture = {
+        "fixtureId": "fixture-1",
+        "sportId": 10,
+        "participant1Name": "Arsenal",
+        "participant2Name": "Chelsea",
+        "updatedAt": "2026-12-09T10:00:00Z",
+        "bookmakerOdds": {},
+    }
+    market = {
+        "101": {
+            "sportId": 10,
+            "marketType": "1x2",
+            "period": "fulltime",
+            "handicap": 0,
+            "outcomes": [
+                {"outcomeId": 1, "outcomeName": "1"},
+                {"outcomeId": 2, "outcomeName": "X"},
+                {"outcomeId": 3, "outcomeName": "2"},
+            ],
+        }
+    }
+    for slug in ("book_a", "book_b", "book_c"):
+        fixture["bookmakerOdds"][slug] = {
+            "bookmakerIsActive": True,
+            "suspended": False,
+            "markets": {
+                "101": {
+                    "marketActive": True,
+                    "outcomes": {
+                        str(outcome): {"players": {"0": {
+                            "active": True, "price": price,
+                            "changedAt": "2026-12-09T10:00:00Z",
+                        }}}
+                        for outcome, price in ((1, 2.0), (2, 3.2), (3, 4.0))
+                    },
+                }
+            },
+        }
+    quotes = sync_module._extract_quotes(fixture, market, "eng_premier_league", "football")
+    # The exact same full price vector is conservatively counted once.
+    assert len(quotes) == 3
+    assert {row["selection"] for row in quotes} == {"Arsenal", "Draw", "Chelsea"}
+    assert {row["provider"] for row in quotes} == {"oddspapi"}
+    assert all(row["event_id"] == "oddspapi:fixture-1" for row in quotes)
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.status_code = 200
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+
+class FakeClient:
+    def __init__(self, payloads):
+        self.payloads = payloads
+        self.calls = []
+
+    def get(self, url, params):
+        path = url.rsplit("/", 1)[-1]
+        self.calls.append((path, params))
+        return FakeResponse(self.payloads[path])
+
+
+def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_path):
+    monkeypatch.setenv("ODDSPAPI_API_KEY", "test-only")
+    monkeypatch.setenv("SPORTS_MARKET_DB", str(tmp_path / "sports.sqlite3"))
+    client = FakeClient({
+        "account": {"subscriptions": [{
+            "is_active": True, "request_limit": 250, "request_count": 249,
+        }]}
+    })
+    result = sync_module.sync(
+        now=datetime(2026, 12, 9, tzinfo=timezone.utc),
+        client=client,
+    )
+    assert result["status"] == "skipped_quota_guard"
+    assert [call[0] for call in client.calls] == ["account"]
+    assert result["requests_made"] == 0
+
+
+def test_rotation_selects_two_distinct_sports():
+    selected = sync_module._selected_sports(datetime(2026, 12, 9, tzinfo=timezone.utc))
+    assert len(selected) == 2
+    assert selected[0] != selected[1]
+    assert selected[0][0] in {item[0] for item in sync_module.SPORT_ROTATION}
