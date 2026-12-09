@@ -3,12 +3,53 @@ import json
 import os
 import sqlite3
 import sys
+from datetime import datetime, timedelta, timezone
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 BATCH_SIZE = 25
 MAX_ATTEMPTS = 4
+EVENT_HORIZON_HOURS = 72
+QUOTE_FRESHNESS_MINUTES = 360
+
+
+def _parse_time(value):
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _filter_current_data(events, quotes, *, now=None):
+    """Keep only upcoming events and quotes fresh enough for the slip engine."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    now = now.astimezone(timezone.utc)
+    horizon = now + timedelta(hours=EVENT_HORIZON_HOURS)
+    cutoff = now - timedelta(minutes=QUOTE_FRESHNESS_MINUTES)
+
+    current_events = []
+    event_keys = set()
+    for event in events:
+        start = _parse_time(event.get("start_time"))
+        if start is None or not now < start <= horizon:
+            continue
+        key = (event["event_id"], event["provider"], event["competition_id"], event["sport"])
+        current_events.append(event)
+        event_keys.add(key)
+
+    current_quotes = []
+    for quote in quotes:
+        key = (quote["event_id"], quote["provider"], quote["competition_id"], quote["sport"])
+        captured = _parse_time(quote.get("captured_at"))
+        if key in event_keys and captured is not None and cutoff <= captured <= now:
+            current_quotes.append(quote)
+    return current_events, current_quotes
 
 
 def write_report(report):
@@ -88,8 +129,9 @@ def main():
     finally:
         connection.close()
 
-    events = [json.loads(row[0]) for row in event_rows]
-    quotes = [json.loads(row[0]) for row in quote_rows]
+    all_events = [json.loads(row[0]) for row in event_rows]
+    all_quotes = [json.loads(row[0]) for row in quote_rows]
+    events, quotes = _filter_current_data(all_events, all_quotes)
     event_by_key = {}
     for event in events:
         key = (event["event_id"], event["provider"], event["competition_id"], event["sport"])
