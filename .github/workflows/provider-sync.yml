@@ -343,7 +343,7 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
-            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
+            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
             -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
