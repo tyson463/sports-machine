@@ -64,6 +64,18 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None, regi
                 "provider_markets must map exactly to the configured internal markets"
             )
 
+        if getattr(adapter, "last_requests_remaining", None) == 0:
+            results.append({
+                "competition_id": competition_id,
+                "provider_sport_key": sport_key,
+                "status": "skipped_quota_exhausted",
+                "events_received": 0,
+                "events_inserted": 0,
+                "quotes_received": 0,
+                "quotes_inserted": 0,
+            })
+            continue
+
         try:
             snapshot = adapter.fetch_odds(
                 sport_key=sport_key,
@@ -123,6 +135,7 @@ def sync_mappings(adapter, connection, mappings, *, discovered_sports=None, regi
             "events_received": len(snapshot["events"]),
             "quotes_received": len(snapshot["quotes"]),
             "rejected_quote_count": snapshot.get("rejected_quote_count", 0),
+            "requests_remaining": getattr(adapter, "last_requests_remaining", None),
             "events_inserted": sum(row["inserted"] for row in event_results),
             "quotes_inserted": sum(row["inserted"] for row in quote_results),
         })
@@ -253,6 +266,8 @@ def main():
             "mappings_configured": len(mappings),
             "event_mappings_configured": len(event_mappings),
             "odds_regions": regions,
+            "requests_remaining": getattr(adapter, "last_requests_remaining", None),
+            "quota_exhausted": getattr(adapter, "last_requests_remaining", None) == 0,
             "event_competition_results": event_results,
             "event_only_events_inserted": sum(row.get("events_inserted", 0) for row in event_results),
             "competition_results": results,
