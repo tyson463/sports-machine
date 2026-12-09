@@ -1,0 +1,96 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from sports_market_store import connect, record_event, record_market_quote
+from multi_sport_slip_service import build_multi_sport_slips
+
+
+def seed(connection, now, *, event_id, sport, competition, a, b, market, outcomes, age=0):
+    observed = (now - timedelta(minutes=age)).isoformat()
+    record_event(connection, {
+        "event_id": event_id, "competition_id": competition, "sport": sport,
+        "start_time": (now + timedelta(hours=5)).isoformat(),
+        "home_or_player_a": a, "away_or_player_b": b, "status": "scheduled",
+        "provider": "the_odds_api", "source_observed_at": observed,
+    })
+    for bookmaker in ("book_a", "book_b", "book_c"):
+        for selection, odds, point in outcomes:
+            record_market_quote(connection, {
+                "event_id": event_id, "competition_id": competition, "sport": sport,
+                "market": market, "selection": selection, "odds": odds,
+                "provider": "the_odds_api", "bookmaker": bookmaker,
+                "point": point, "captured_at": observed,
+            })
+
+
+@pytest.fixture
+def db():
+    connection = connect(":memory:")
+    yield connection
+    connection.close()
+
+
+def test_builds_one_cross_sport_slip_from_multiple_registered_sports(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-1", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.6, None), ("New York", 2.4, None)])
+    seed(db, now, event_id="atp-1", sport="tennis", competition="atp_tour",
+         a="Player A", b="Player B", market="match_winner",
+         outcomes=[("Player A", 1.6, None), ("Player B", 2.4, None)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["status"] == "proposed"
+    assert result["sports_considered"] == 14
+    assert result["sports_with_candidates"] == 2
+    assert result["candidate_count"] == 2
+    assert result["eligible_slip_count"] == 1
+    slip = result["slips"][0]
+    assert {leg["sport"] for leg in slip["legs"]} == {"basketball", "tennis"}
+    assert slip["automated_bet_placement"] is False
+    assert slip["approval_required"] is True
+
+
+def test_supports_over_under_totals_with_matching_line(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-total", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="game_totals",
+         outcomes=[("Over", 1.7, 220.5), ("Under", 2.1, 220.5)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["raw_market_candidate_count"] == 1
+    assert result["candidate_pool"][0]["market"] == "game_totals"
+    assert result["candidate_pool"][0]["point"] == 220.5
+
+
+def test_sports_without_fresh_quotes_are_reported_not_fabricated(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-stale", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.6, None), ("New York", 2.4, None)], age=500)
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["status"] == "no_qualifying_slips"
+    assert result["candidate_pool"] == []
+    assert result["sport_coverage"]["basketball"]["status"] == "no_qualifying_live_data"
+    assert result["automated_bet_placement"] if "automated_bet_placement" in result else True
+
+
+def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="ukraine", sport="football", competition="eng_premier_league",
+         a="Shakhtar Donetsk", b="Home Side", market="1x2",
+         outcomes=[("Shakhtar Donetsk", 1.6, None), ("Draw", 4.0, None), ("Home Side", 5.0, None)])
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_pool"] == []
+
+
+def test_unknown_sport_filter_is_rejected(db):
+    with pytest.raises(ValueError, match="unknown sports"):
+        build_multi_sport_slips(
+            db, now=datetime(2026, 12, 9, 10, tzinfo=timezone.utc), sports=["esports"]
+        )
