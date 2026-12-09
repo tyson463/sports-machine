@@ -193,9 +193,9 @@ def _selection(outcome_name, market, participant_a, participant_b):
         if value in {"x", "draw", "tie"}:
             return "Draw"
     if market in {"asian_handicap", "spread", "point_spread", "run_line", "puck_line", "game_handicap", "handicap"}:
-        if value in {"1", "home", "home team", _norm(participant_a)}:
+        if value in {"1", "home", "home team", "team 1", "participant 1", _norm(participant_a)} or value.startswith(_norm(participant_a) + " "):
             return participant_a
-        if value in {"2", "away", "away team", _norm(participant_b)}:
+        if value in {"2", "away", "away team", "team 2", "participant 2", _norm(participant_b)} or value.startswith(_norm(participant_b) + " "):
             return participant_b
     if market in {"totals", "game_totals", "match_totals", "total_games", "quarter_totals", "period_totals", "corners", "cards"}:
         if value.startswith("over") or value == "o":
@@ -296,7 +296,10 @@ def _extract_quotes(fixture, market_catalogue, competition_id, sport):
             if not normalized_market or normalized_market not in SPORTS[sport]["markets"]:
                 continue
             handicap = metadata.get("handicap")
-            point = handicap if isinstance(handicap, (int, float)) and not isinstance(handicap, bool) else None
+            try:
+                point = float(handicap) if handicap is not None else None
+            except (TypeError, ValueError):
+                point = None
             outcomes = market_data.get("outcomes") or {}
             book_prices = []
             for outcome_id, outcome_data in outcomes.items():
