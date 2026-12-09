@@ -201,7 +201,7 @@ def _safe_booking_error(error):
         secret = os.getenv(name, "").strip()
         if secret:
             detail = detail.replace(secret, "[redacted]")
-    return detail[:300]
+    return detail[:700]
 
 
 def main():
