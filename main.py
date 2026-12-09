@@ -823,6 +823,12 @@ def start_premium_mpesa_payment(
         user = _require_premium_user(connection, authorization)
         if premium.active_subscription(connection, user["user_id"]):
             raise HTTPException(status_code=409, detail="Premium is already active for this account.")
+        pending = premium.pending_payment_for_user(connection, user["user_id"])
+        if pending:
+            raise HTTPException(
+                status_code=409,
+                detail="A payment is already pending for this account. Check its status before starting another.",
+            )
         try:
             amount = premium.premium_monthly_price()
             phone = premium.normalize_ke_phone(request.get("phone_number"))
@@ -880,6 +886,16 @@ def premium_payment_status(payment_id: str, authorization: str = Header(default=
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found.")
         return payment
+    finally:
+        connection.close()
+
+
+@app.get("/billing/payments/pending")
+def current_pending_premium_payment(authorization: str = Header(default="")):
+    connection = _premium_connection()
+    try:
+        user = _require_premium_user(connection, authorization)
+        return {"payment": premium.pending_payment_for_user(connection, user["user_id"])}
     finally:
         connection.close()
 
