@@ -432,7 +432,11 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
 
 
 if __name__ == "__main__":
-    result = sync(\n        request_budget=int(os.getenv("ODDSPAPI_REQUEST_BUDGET", DEFAULT_REQUEST_BUDGET)),\n        max_odds_requests=int(os.getenv("ODDSPAPI_MAX_ODDS_REQUESTS", DEFAULT_MAX_ODDS_REQUESTS)),\n        fixtures_per_sport=int(os.getenv("ODDSPAPI_FIXTURES_PER_SPORT", DEFAULT_FIXTURES_PER_SPORT)),\n    )
+    result = sync(
+        request_budget=int(os.getenv("ODDSPAPI_REQUEST_BUDGET", DEFAULT_REQUEST_BUDGET)),
+        max_odds_requests=int(os.getenv("ODDSPAPI_MAX_ODDS_REQUESTS", DEFAULT_MAX_ODDS_REQUESTS)),
+        fixtures_per_sport=int(os.getenv("ODDSPAPI_FIXTURES_PER_SPORT", DEFAULT_FIXTURES_PER_SPORT)),
+    )
     print("OddsPapi sync status:", result.get("status"))
     print("Sports selected:", len(result.get("sports_selected", [])))
     print("Events inserted:", result.get("events_inserted", 0))
