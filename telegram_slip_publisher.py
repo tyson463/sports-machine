@@ -329,6 +329,9 @@ def main():
                         "settlement_status": "PENDING",
                     })
                     _save_ledger(ledger_path, ledger)
+                    max_messages = max(1, int(os.getenv("MAX_TELEGRAM_MESSAGES_PER_RUN", "10")))
+                    if report["messages_sent"] >= max_messages:
+                        break
                 if report["messages_sent"]:
                     report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
                 elif report["slips_skipped_fansport_unavailable"]:
