@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "published": [
+    {
+      "fingerprint": "3b1d6f56171b29894c816ec13cca4152c09cdc56c852e895cf340c62e78ea274",
+      "event_ids": [
+        "oddspapi:id1000001872340144",
+        "oddspapi:id1100013873263238",
+        "oddspapi:id1500023472909834"
+      ],
+      "message_ids": [
+        2,
+        3,
+        4
+      ],
+      "note": "Seeded from three Telegram delivery reports confirmed on 2026-12-09; all three messages used this same distinct-fixture combination."
+    }
+  ]
+}
