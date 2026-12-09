@@ -1,0 +1,30 @@
+name: Premium Telegram Delivery
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: premium-telegram-daily-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish latest Premium proposals
+        env:
+          DELIVERY_TOKEN: ${{ secrets.SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DELIVERY_TOKEN}" ]; then
+            echo "Missing repository secret SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 10 --max-time 90 \
+            -X POST "https://sports-machine-3.onrender.com/internal/telegram/publish-latest" \
+            -H "Authorization: Bearer ${DELIVERY_TOKEN}" \
+            -H "Accept: application/json"
