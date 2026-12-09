@@ -735,7 +735,20 @@ def _require_premium_user(connection, authorization):
     return user
 
 
+def _is_creator_account(user):
+    """Check a server-configured creator allowlist; never trust client-supplied roles."""
+    configured = os.getenv("CREATOR_EMAILS", "")
+    creator_emails = {
+        item.strip().lower()
+        for item in configured.split(",")
+        if item.strip()
+    }
+    return bool(user and user.get("email", "").strip().lower() in creator_emails)
+
+
 def _require_active_premium(connection, user):
+    if _is_creator_account(user):
+        return {"plan_id": "creator", "status": "active", "billing": "complimentary"}
     subscription = premium.active_subscription(connection, user["user_id"])
     if subscription is None:
         raise HTTPException(status_code=403, detail="An active Premium subscription is required.")
@@ -798,11 +811,13 @@ def premium_account_me(authorization: str = Header(default="")):
     try:
         user = _require_premium_user(connection, authorization)
         subscription = premium.active_subscription(connection, user["user_id"])
+        creator = _is_creator_account(user)
         return {
             "user": user,
-            "premium_active": subscription is not None,
-            "subscription": subscription,
-            "renewal_available": premium.renewal_window_open(connection, user["user_id"]),
+            "creator": creator,
+            "premium_active": creator or subscription is not None,
+            "subscription": ({"plan_id": "creator", "status": "active", "billing": "complimentary"} if creator else subscription),
+            "renewal_available": False if creator else premium.renewal_window_open(connection, user["user_id"]),
         }
     finally:
         connection.close()
@@ -839,6 +854,8 @@ def start_premium_mpesa_payment(
     payment_id = None
     try:
         user = _require_premium_user(connection, authorization)
+        if _is_creator_account(user):
+            raise HTTPException(status_code=403, detail="Creator access is complimentary; no payment is required.")
         if not premium.renewal_window_open(connection, user["user_id"]):
             raise HTTPException(
                 status_code=409,
