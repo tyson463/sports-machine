@@ -168,12 +168,24 @@ def _save_ledger(path, ledger):
     temporary.replace(path)
 
 
-def _send(token, chat_id, message):
-    payload = json.dumps({
+def _send(token, chat_id, message, booking=None):
+    payload_data = {
         "chat_id": chat_id,
         "text": message,
         "disable_web_page_preview": True,
-    }).encode()
+    }
+    # Telegram's copy_text inline-keyboard button makes the verified booking
+    # code directly tappable on supported Telegram clients.
+    if isinstance(booking, dict) and booking.get("verified") and booking.get("code"):
+        code = str(booking["code"]).strip()
+        if code:
+            payload_data["reply_markup"] = {
+                "inline_keyboard": [[{
+                    "text": "📋 Copy booking code",
+                    "copy_text": {"text": code},
+                }]]
+            }
+    payload = json.dumps(payload_data).encode()
     request = urllib.request.Request(
         f"https://api.telegram.org/bot{token}/sendMessage",
         data=payload,
@@ -314,7 +326,7 @@ def main():
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
                     message = _format_slip(slip, data.get("generated_at"), booking=booking)
-                    message_id = _send(token, chat_id, message)
+                    message_id = _send(token, chat_id, message, booking=booking)
                     report["messages_sent"] += 1
                     if message_id is not None:
                         report["message_ids"].append(message_id)
