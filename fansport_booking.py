@@ -1,0 +1,199 @@
+"""FanSport booking-code adapter using the Manage Bet Codes API.
+
+Creates a bookmaker-side share code only. It never places a wager or accesses a wallet.
+"""
+from datetime import datetime, timezone
+import json
+import os
+import urllib.error
+import urllib.request
+
+API_BASE = os.getenv("FANSPORT_BOOKING_API_BASE", "https://api.managebetcodes.app/v1").rstrip("/")
+BOOKMAKER = "fansport"
+
+
+class FanSportBookingError(RuntimeError):
+    pass
+
+
+def _request(path, api_key, payload=None, timeout=25):
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    headers = {"Accept": "application/json", "X-API-Key": api_key}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(
+        API_BASE + path, data=body, headers=headers,
+        method="GET" if body is None else "POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")[:500]
+        raise FanSportBookingError(
+            f"Manage Bet Codes API rejected {path} (HTTP {error.code}): {detail}"
+        ) from None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise FanSportBookingError(f"Manage Bet Codes API request failed: {error}") from None
+    if not isinstance(data, dict):
+        raise FanSportBookingError("Manage Bet Codes API returned an invalid response.")
+    return data
+
+
+def _normal(value):
+    return " ".join(str(value or "").casefold().replace("-", " ").split())
+
+
+def _market_aliases(market):
+    key = _normal(market)
+    aliases = {
+        "1x2": {"1x2", "match result", "full time result"},
+        "moneyline": {"moneyline", "match winner", "winner"},
+        "match winner": {"moneyline", "match winner", "winner"},
+        "totals": {"over under", "total", "totals"},
+        "game totals": {"over under", "game totals", "total"},
+        "match totals": {"over under", "match totals", "total"},
+        "period totals": {"over under", "period totals", "total"},
+        "both teams to score": {"both teams to score", "btts"},
+        "spread": {"handicap", "spread", "point spread"},
+        "asian handicap": {"asian handicap", "handicap"},
+        "point spread": {"point spread", "spread", "handicap"},
+        "double chance": {"double chance"},
+    }
+    return aliases.get(key, {key})
+
+
+def _desired_outcome(leg):
+    market = _normal(leg.get("market"))
+    selection = _normal(leg.get("selection"))
+    a = _normal(leg.get("participant_a"))
+    b = _normal(leg.get("participant_b"))
+    if market in {"totals", "game totals", "match totals", "period totals"}:
+        if selection in {"over", "o"}:
+            return "over"
+        if selection in {"under", "u"}:
+            return "under"
+    if market in {"both teams to score"}:
+        return "yes" if selection in {"yes", "y"} else "no" if selection in {"no", "n"} else selection
+    if market in {"double chance"}:
+        return {"1x": "1x", "12": "12", "x2": "x2"}.get(selection, selection)
+    if selection in {a, "home", "home team", "1"}:
+        return "home"
+    if selection in {b, "away", "away team", "2"}:
+        return "away"
+    if selection in {"draw", "tie", "x"}:
+        return "draw"
+    return selection
+
+
+def _find_market(leg, event):
+    aliases = _market_aliases(leg.get("market"))
+    desired = _desired_outcome(leg)
+    for market in event.get("markets", []):
+        name = _normal(market.get("canonical_market") or market.get("name"))
+        if name not in aliases:
+            continue
+        line = market.get("line")
+        if leg.get("point") is not None and str(line) != str(leg.get("point")):
+            continue
+        for outcome in market.get("outcomes", []):
+            value = _normal(outcome.get("canonical_outcome") or outcome.get("name"))
+            candidates = {value}
+            if value in {"1", "home team"}:
+                candidates.add("home")
+            if value in {"2", "away team"}:
+                candidates.add("away")
+            if value in {"x", "tie"}:
+                candidates.add("draw")
+            if desired in candidates and outcome.get("available", True) and outcome.get("key"):
+                return {
+                    "event_id": event["event_id"],
+                    "home_team": event.get("home", leg["participant_a"]),
+                    "away_team": event.get("away", leg["participant_b"]),
+                    "market": market.get("canonical_market") or market.get("name"),
+                    "outcome": outcome.get("canonical_outcome") or outcome.get("name"),
+                    "line": line,
+                    "odds": str(outcome.get("odds") or leg.get("odds")),
+                    "key": outcome["key"],
+                }
+    raise FanSportBookingError(
+        f"FanSport does not expose the requested market/selection for "
+        f"{leg.get('participant_a')} vs {leg.get('participant_b')}."
+    )
+
+
+def create_fansport_booking_code(slip, api_key):
+    """Search exact FanSport fixtures, resolve all 3 picks, and mint a verified code."""
+    if not api_key or not str(api_key).strip():
+        raise FanSportBookingError("FANSPORT_MBC_API_KEY is not configured.")
+    legs = slip.get("legs")
+    if not isinstance(legs, list) or len(legs) != 3:
+        raise FanSportBookingError("FanSport booking requires exactly three slip legs.")
+
+    queries = []
+    for leg in legs:
+        kickoff = datetime.fromisoformat(str(leg["kickoff"]).replace("Z", "+00:00"))
+        if kickoff.tzinfo is None or kickoff.utcoffset() is None:
+            raise FanSportBookingError("A leg has no timezone-aware kickoff.")
+        day = kickoff.astimezone(timezone.utc).date().isoformat()
+        queries.append({
+            "q": f"{leg['participant_a']} vs {leg['participant_b']}",
+            "from": day,
+            "to": day,
+            "limit": 10,
+        })
+
+    search = _request("/events/search", api_key, {
+        "bookmaker": BOOKMAKER,
+        "queries": queries,
+        "include_markets": True,
+        "include_unbookable": False,
+        "detail": "agent",
+    })
+    results = search.get("results")
+    if not isinstance(results, list) or len(results) != 3:
+        raise FanSportBookingError("FanSport fixture search did not return all three queries.")
+
+    picks = []
+    for leg, result in zip(legs, results):
+        events = result.get("events", [])
+        exact = [
+            event for event in events
+            if event.get("confidence") == "exact"
+            and event.get("bookable") is True
+            and _normal(event.get("home")) == _normal(leg["participant_a"])
+            and _normal(event.get("away")) == _normal(leg["participant_b"])
+        ]
+        if len(exact) != 1:
+            raise FanSportBookingError(
+                f"FanSport fixture match is not uniquely exact for "
+                f"{leg['participant_a']} vs {leg['participant_b']}."
+            )
+        picks.append(_find_market(leg, exact[0]))
+
+    resolved = _request("/resolve", api_key, {
+        "bookmaker": BOOKMAKER,
+        "picks": picks,
+        "strict": True,
+        "accept_odds_change": False,
+        "detail": "agent",
+    })
+    if resolved.get("status") != "ready" or resolved.get("summary", {}).get("resolved") != 3:
+        raise FanSportBookingError("FanSport could not resolve all three selections exactly.")
+
+    booked = _request("/book", api_key, {
+        "bookmaker": BOOKMAKER,
+        "plan_id": resolved.get("plan_id"),
+        "strict": True,
+        "accept_odds_change": False,
+    })
+    code = booked.get("code")
+    if booked.get("success") is not True or booked.get("verified") is not True or not code:
+        raise FanSportBookingError("FanSport booking code was not verified by load-back.")
+    return {
+        "bookmaker": "FanSport",
+        "code": str(code),
+        "verified": True,
+        "total_odds": booked.get("total_odds"),
+        "picks": booked.get("picks", []),
+    }
