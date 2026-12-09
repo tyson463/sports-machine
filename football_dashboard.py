@@ -13,7 +13,8 @@ def football_dashboard():
 <main><div class="grid"><div class="stat"><span>Eligible proposals</span><strong id="slip-count">—</strong></div><div class="stat"><span>Candidate fixtures</span><strong id="candidate-count">—</strong></div><div class="stat"><span>Snapshot time (EAT)</span><strong id="snapshot" style="font-size:17px">—</strong></div><div class="stat"><span>Proposal status</span><strong id="state" style="font-size:19px">—</strong></div></div>
 <div class="warning">Market consensus is not an independently validated prediction. Combined probabilities assume independent fixtures. This dashboard never places bets; review fixture details and current team information separately.</div>
 <section><h2>Proposal shortlist</h2><div id="slips" class="slips"><div class="empty">Refresh to load the latest stored market data.</div></div></section>
-<section><h2>Sport coverage</h2><div id="sport-coverage" class="candidate-list"><div class="empty">No coverage loaded yet.</div></div></section>\n<section><h2>Qualified candidate pool</h2><div id="candidates" class="candidate-list"><div class="empty">No data loaded yet.</div></div></section>
+<section><h2>Sport coverage</h2><div id="sport-coverage" class="candidate-list"><div class="empty">No coverage loaded yet.</div></div></section>
+<section><h2>Qualified candidate pool</h2><div id="candidates" class="candidate-list"><div class="empty">No data loaded yet.</div></div></section>
 <section class="panel"><h2>Data filters</h2><div id="filters" class="muted">Awaiting live response.</div></section>
 <footer>Sports Machine · All registered sports · supported winner and over/under markets · No automated bet placement · <a href="/docs">API documentation</a></footer></main>
 <script>
