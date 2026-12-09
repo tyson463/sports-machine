@@ -294,3 +294,48 @@ def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
     assert candidate["best_price_bookmaker"] in {"book_a", "book_b", "book_c"}
     assert isinstance(candidate["market_price_edge"], float)
     assert candidate["price_value_signal"] in {"POSITIVE_PRICE_EDGE", "NO_CLEAR_PRICE_EDGE"}
+
+
+def test_allowed_market_filter_limits_candidate_pool_to_booker_supported_markets(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="market-filter-1", sport="football", competition="eng_premier_league",
+         a="Arsenal", b="Chelsea", market="1x2",
+         outcomes=[("Arsenal", 1.8, None), ("Chelsea", 2.6, None), ("Draw", 3.8, None)])
+    seed(db, now, event_id="market-filter-2", sport="football", competition="eng_premier_league",
+         a="Liverpool", b="Everton", market="totals",
+         outcomes=[("Over", 1.8, 2.5), ("Under", 2.1, 2.5)])
+    result = build_multi_sport_slips(db, now=now, allowed_markets={"1x2"})
+    assert result["candidate_pool"]
+    assert {item["market"] for item in result["candidate_pool"]} == {"1x2"}
+    assert result["filters"]["allowed_markets"] == ["1x2"]
+
+
+def test_prediction_markets_and_exchanges_do_not_count_as_sportsbooks(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    event = {
+        "event_id": "prediction-only",
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+        "start_time": (now + timedelta(hours=5)).isoformat(),
+        "home_or_player_a": "Arsenal",
+        "away_or_player_b": "Chelsea",
+        "status": "scheduled",
+        "provider": "oddspapi",
+        "source_observed_at": now.isoformat(),
+    }
+    record_event(db, event)
+    for bookmaker in ("kalshi", "polymarket", "betfair-ex"):
+        for selection, odds in (("Arsenal", 1.8), ("Chelsea", 2.6), ("Draw", 3.8)):
+            record_market_quote(db, {
+                "event_id": "prediction-only",
+                "competition_id": "eng_premier_league",
+                "sport": "football",
+                "market": "1x2",
+                "selection": selection,
+                "odds": odds,
+                "provider": "oddspapi",
+                "bookmaker": bookmaker,
+                "captured_at": now.isoformat(),
+            })
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_pool"] == []
