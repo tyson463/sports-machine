@@ -212,6 +212,16 @@ def payment_for_user(connection, payment_id, user_id):
     return dict(row) if row else None
 
 
+def pending_payment_for_user(connection, user_id):
+    row = connection.execute("""
+        SELECT payment_id, amount_kes, status, phone_number, created_at
+        FROM premium_payments
+        WHERE user_id = ? AND status IN ('initiating', 'pending', 'pending_verification')
+        ORDER BY created_at DESC LIMIT 1
+    """, (user_id,)).fetchone()
+    return dict(row) if row else None
+
+
 def _update_payment(connection, payment_id, *, status=None, merchant_request_id=None,
                     checkout_request_id=None, mpesa_receipt=None, result_code=None,
                     result_description=None):
