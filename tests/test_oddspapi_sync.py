@@ -24,7 +24,15 @@ def test_market_mapping_covers_winner_totals_and_btts():
     assert sync_module._market_name("basketball", "totals-points", "quarter") == "quarter_totals"
     assert sync_module._market_name("tennis", "totals-games") == "total_games"
     assert sync_module._market_name("boxing", "moneyline") == "fight_winner"
-    assert sync_module._market_name("football", "spreads") is None
+    assert sync_module._market_name("football", "spreads") == "asian_handicap"
+    assert sync_module._market_name("basketball", "spreads-points") == "spread"
+    assert sync_module._market_name("baseball", "runline") == "run_line"
+    assert sync_module._market_name("ice_hockey", "puckline") == "puck_line"
+    assert sync_module._market_name("american_football", "pointspread") == "point_spread"
+    assert sync_module._market_name("tennis", "gamehandicap") == "game_handicap"
+    assert sync_module._market_name("football", "player_props") is None
+    assert sync_module._selection("Boston Celtics -3.5", "spread", "Boston Celtics", "New York Knicks") == "Boston Celtics"
+    assert sync_module._selection("Away +3.5", "spread", "Boston Celtics", "New York Knicks") == "New York Knicks"
 
 
 def test_extract_quotes_reads_active_bookmaker_prices_and_deduplicates_clones():
