@@ -20,8 +20,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${DELIVERY_TOKEN}" ]; then
-            echo "Missing repository secret SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN."
-            exit 1
+            echo "Skipping: repository secret SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN is not configured yet."
+            exit 0
           fi
           curl --fail-with-body --silent --show-error \
             --retry 3 --retry-all-errors --retry-delay 10 --max-time 90 \
