@@ -49,6 +49,22 @@ def initialize_access_store(connection):
         ON premium_sessions(user_id, expires_at)
     """)
     connection.execute("""
+        CREATE TABLE IF NOT EXISTS premium_login_attempts (
+            attempt_id TEXT PRIMARY KEY,
+            email_key TEXT NOT NULL,
+            ip_key TEXT NOT NULL,
+            attempted_at TEXT NOT NULL
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_premium_login_attempts_email
+        ON premium_login_attempts(email_key, attempted_at)
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_premium_login_attempts_ip
+        ON premium_login_attempts(ip_key, attempted_at)
+    """)
+    connection.execute("""
         CREATE TABLE IF NOT EXISTS premium_payments (
             payment_id TEXT PRIMARY KEY,
             user_id TEXT NOT NULL,
@@ -132,6 +148,42 @@ def register_user(connection, email, password):
             raise ValueError("an account with this email already exists")
         raise
     return {"user_id": user_id, "email": normalized}
+
+
+
+def _login_key(value):
+    pepper = os.getenv("LOGIN_RATE_LIMIT_PEPPER") or os.getenv("SPORTS_MACHINE_INGEST_TOKEN") or "sports-machine-login-rate-limit-v1"
+    raw = str(value or "").strip().lower()
+    return hmac.new(pepper.encode(), raw.encode(), hashlib.sha256).hexdigest()
+
+
+def login_is_rate_limited(connection, email, ip_address, *, now=None):
+    cutoff = _stamp((now or _now()) - timedelta(minutes=15))
+    email_count = connection.execute(
+        "SELECT COUNT(*) AS count FROM premium_login_attempts WHERE email_key = ? AND attempted_at > ?",
+        (_login_key(email), cutoff),
+    ).fetchone()["count"]
+    ip_count = connection.execute(
+        "SELECT COUNT(*) AS count FROM premium_login_attempts WHERE ip_key = ? AND attempted_at > ?",
+        (_login_key(ip_address), cutoff),
+    ).fetchone()["count"]
+    return email_count >= 5 or ip_count >= 20
+
+
+def record_login_failure(connection, email, ip_address):
+    now = _stamp()
+    connection.execute("""
+        INSERT INTO premium_login_attempts (attempt_id, email_key, ip_key, attempted_at)
+        VALUES (?, ?, ?, ?)
+    """, (str(uuid.uuid4()), _login_key(email), _login_key(ip_address), now))
+    cutoff = _stamp(_now() - timedelta(days=1))
+    connection.execute("DELETE FROM premium_login_attempts WHERE attempted_at <= ?", (cutoff,))
+    connection.commit()
+
+
+def clear_login_failures(connection, email):
+    connection.execute("DELETE FROM premium_login_attempts WHERE email_key = ?", (_login_key(email),))
+    connection.commit()
 
 
 def create_session(connection, email, password, *, lifetime_days=7):
