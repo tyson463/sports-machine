@@ -104,3 +104,37 @@ def test_cricket_draw_is_included_in_three_way_match_winner_consensus(db):
          outcomes=[("India", 1.7, None), ("Australia", 3.5, None), ("Draw", 3.5, None)])
     result = build_multi_sport_slips(db, now=now)
     assert result["candidate_pool"] == []
+
+
+
+def test_retains_multiple_market_options_for_one_fixture_without_combining_them(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-multi", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.6, None), ("New York", 2.4, None)])
+    seed(db, now, event_id="nba-multi", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="game_totals",
+         outcomes=[("Over", 1.7, 220.5), ("Under", 2.1, 220.5)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["raw_market_candidate_count"] == 2
+    assert result["candidate_count"] == 2
+    assert {item["market"] for item in result["candidate_pool"]} == {
+        "moneyline", "game_totals"
+    }
+    assert result["eligible_slip_count"] == 0
+
+
+def test_supports_both_teams_to_score_binary_market(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="soccer-btts", sport="football",
+         competition="eng_premier_league", a="Home", b="Away",
+         market="both_teams_to_score",
+         outcomes=[("Yes", 1.65, None), ("No", 2.2, None)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["candidate_count"] == 1
+    assert result["candidate_pool"][0]["market"] == "both_teams_to_score"
+    assert result["candidate_pool"][0]["selection"] == "Yes"
