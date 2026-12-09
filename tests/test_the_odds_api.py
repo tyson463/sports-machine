@@ -171,3 +171,11 @@ def test_invalid_provider_outcome_does_not_discard_valid_market_quotes():
     assert result["rejected_quote_count"] == 1
     assert result["quotes"][0]["selection"] == "New York"
     client.close()
+
+
+
+def test_maps_soccer_btts_market():
+    adapter = TheOddsApi(api_key="secret")
+    assert adapter.map_provider_markets("football", ["h2h", "totals", "btts"]) == [
+        "1x2", "both_teams_to_score", "totals"
+    ]
