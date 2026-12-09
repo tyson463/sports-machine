@@ -347,3 +347,31 @@ def test_renewal_after_expiry_starts_immediately(db):
     db.commit()
     starts = premium.subscription_start_after_payment(db, user["user_id"], now=now)
     assert starts == now
+
+
+def test_premium_api_requests_full_feed_after_entitlement_check(monkeypatch, tmp_path):
+    db_path = tmp_path / "premium-full-api.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(db_path))
+    connection = connect(db_path)
+    premium.initialize_access_store(connection)
+    user = premium.register_user(connection, "full@example.com", "a-very-strong-password")
+    session = premium.create_session(connection, user["email"], "a-very-strong-password")
+    now = datetime.now(timezone.utc)
+    connection.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("active-sub", user["user_id"], "premium_monthly", "active",
+          premium._stamp(now - timedelta(days=1)),
+          premium._stamp(now + timedelta(days=29)), "active-payment", premium._stamp(now)))
+    connection.commit()
+    connection.close()
+
+    captured = {}
+    def full_builder(**kwargs):
+        captured.update(kwargs)
+        return {"preview": kwargs["preview"], "slips": [{"slip_number": 1}]}
+
+    monkeypatch.setattr(main, "build_automatic_multi_sport_slip_proposals", full_builder)
+    result = main.premium_automatic_slips(authorization="Bearer " + session["access_token"])
+    assert result["preview"] is False
+    assert len(result["slips"]) == 1
+    assert captured["preview"] is False
