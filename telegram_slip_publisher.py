@@ -168,10 +168,19 @@ def _save_ledger(path, ledger):
     temporary.replace(path)
 
 
-def _send(token, chat_id, message, booking=None):
+class _TelegramMessage(str):
+    """String-compatible Telegram body carrying optional copy-button metadata."""
+    def __new__(cls, value, booking=None):
+        instance = super().__new__(cls, value)
+        instance.booking = booking
+        return instance
+
+
+def _send(token, chat_id, message):
+    booking = getattr(message, "booking", None)
     payload_data = {
         "chat_id": chat_id,
-        "text": message,
+        "text": str(message),
         "disable_web_page_preview": True,
     }
     # Telegram's copy_text inline-keyboard button makes the verified booking
@@ -326,7 +335,7 @@ def main():
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
                     message = _format_slip(slip, data.get("generated_at"), booking=booking)
-                    message_id = _send(token, chat_id, message, booking=booking)
+                    message_id = _send(token, chat_id, _TelegramMessage(message, booking=booking))
                     report["messages_sent"] += 1
                     if message_id is not None:
                         report["message_ids"].append(message_id)
