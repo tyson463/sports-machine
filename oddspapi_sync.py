@@ -419,8 +419,17 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         remaining = max(0, limit - used - 1)  # reserve this account lookup
         report.update(request_limit=limit, request_count=used, requests_remaining_before_sync=remaining)
         budget = min(int(request_budget), remaining + 1)
-        if budget < 4:
-            report.update(status="skipped_quota_guard", message="Insufficient remaining requests for a safe multi-sport snapshot.")
+        selected = _selected_sports(now, limit=sports_per_run)
+        report["sports_selected"] = [
+            {"sport_id": sport_id, "sport": sport}
+            for sport_id, sport in selected
+        ]
+        minimum_calls = 2 + (2 * len(selected))  # account, catalogue, fixtures + one odds lookup per sport
+        if budget < minimum_calls:
+            report.update(
+                status="skipped_quota_guard",
+                message=f"Insufficient remaining requests for the planned snapshot ({minimum_calls} required).",
+            )
             report["requests_made"] = 1
             Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
@@ -430,11 +439,6 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         report["requests_made"] = calls_made
         market_catalogue = _catalogue_index(markets if isinstance(markets, list) else [])
         report["markets_catalogue_size"] = len(market_catalogue)
-        selected = _selected_sports(now, limit=sports_per_run)
-        report["sports_selected"] = [
-            {"sport_id": sport_id, "sport": sport}
-            for sport_id, sport in selected
-        ]
         remaining_calls = max(0, budget - 2)  # account + market catalogue
         per_sport_calls = max(0, remaining_calls // len(selected))
         odds_per_sport = min(
