@@ -64,7 +64,7 @@ def test_falls_back_to_next_bookmaker_after_first_fails(monkeypatch):
             return {"code": "XYZ789"}
         return {"valid": True, "selection_count": 3}
     monkeypatch.setattr(adapter, "_request", fake_request)
-    slip = {"legs": [leg(), leg("Liverpool", "Everton"), leg("Roma", "Lazio")]}
+    slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
     result = adapter.create_mybetcode_booking_code(
         slip, "secret", bookmakers=["sportybet:ke", "bangbet"]
     )
