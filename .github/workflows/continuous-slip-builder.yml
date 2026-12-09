@@ -1,0 +1,129 @@
+name: Sports Machine Continuous Slip Builder
+
+on:
+  # Re-check stored fresh market data independently of the results-settlement job.
+  # This workflow does not call odds providers or spend API credits.
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# The result checker, provider sync and publisher share a persistent Git ledger.
+# Serialize only the short ledger-writing jobs so one pipeline cannot overwrite another.
+concurrency:
+  group: sports-machine-pipeline-ledger
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Telegram credentials
+        id: credentials
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        shell: bash
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Telegram credentials are missing; no publication will be attempted."
+          fi
+
+      - name: Generate proposals from already-ingested market data
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+        run: |
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
+            -o automatic_multi_sport_slips.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("automatic_multi_sport_slips.json").read_text())
+          slips = data.get("slips", [])
+          invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
+          if invalid:
+              raise SystemExit(f"Generator returned {len(invalid)} slip(s) that do not contain exactly three legs.")
+          print(f"Generated {len(slips)} exact-three-leg proposal(s) from stored market data.")
+          PY
+
+      - name: Publish fresh, non-duplicate three-leg slips
+        id: telegram_publish
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLIPS_JSON: automatic_multi_sport_slips.json
+          TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python telegram_slip_publisher.py
+
+      - name: Persist publication ledger
+        if: steps.telegram_publish.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add telegram_published_slips.json
+          if git diff --cached --quiet; then
+            echo "No new publication receipts to persist."
+          else
+            git commit -m "Record continuous Sports Machine slip publications"
+            git push origin HEAD:main
+          fi
+
+      - name: Write run summary
+        if: always() && steps.credentials.outputs.configured == 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("automatic_multi_sport_slips.json")
+          data = json.loads(path.read_text()) if path.exists() else {}
+          report_path = Path("telegram_slip_delivery.json")
+          report = json.loads(report_path.read_text()) if report_path.exists() else {}
+          lines = [
+              "## Continuous Sports Machine slip builder",
+              f"- Candidate fixtures: {data.get('candidate_count', 0)}",
+              f"- Generated proposals: {data.get('eligible_slip_count', 0)}",
+              f"- Telegram messages sent: {report.get('messages_sent', 0)}",
+              f"- Duplicate proposals skipped: {report.get('slips_skipped_duplicate', 0)}",
+              "- Odds-provider requests: 0 (uses already-ingested data)",
+              "- Every published slip must contain exactly three distinct fixtures.",
+              "- Results are settled independently by the Sports Machine Slip Results workflow.",
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload proposal and delivery reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuous-slip-builder-report
+          path: |
+            automatic_multi_sport_slips.json
+            telegram_slip_delivery.json
+          if-no-files-found: warn
+          retention-days: 30
