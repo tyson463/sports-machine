@@ -203,3 +203,45 @@ def test_odds_fetch_updates_remaining_quota_header():
     adapter.fetch_odds(sport_key="basketball_nba", competition_id="nba", sport="basketball", markets=["h2h"])
     assert adapter.last_requests_remaining == 17
     client.close()
+
+
+def test_fetch_scores_returns_completed_provider_events():
+    payload = [{
+        "id": "event-123",
+        "commence_time": "2026-12-09T19:00:00Z",
+        "home_team": "Boston",
+        "away_team": "New York",
+        "completed": True,
+        "scores": [{"name": "Boston", "score": "3"}, {"name": "New York", "score": "1"}],
+    }]
+
+    def handler(request):
+        assert request.url.path.endswith("/sports/basketball_nba/scores/")
+        assert request.url.params["daysFrom"] == "3"
+        return httpx.Response(200, json=payload, headers={"x-requests-remaining": "88"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret-test-key", client=client)
+    result = adapter.fetch_scores(sport_key="basketball_nba", days_from=3)
+    assert result["completed_count"] == 1
+    assert result["events"][0]["scores"][0]["score"] == "3"
+    assert result["requests_remaining"] == 88
+    client.close()
+
+
+def test_fetch_scores_rejects_invalid_days_from():
+    adapter = TheOddsApi(api_key="secret")
+    with pytest.raises(ValueError, match="days_from"):
+        adapter.fetch_scores(sport_key="basketball_nba", days_from=4)
+
+
+def test_fetch_scores_provider_error_does_not_leak_key():
+    def handler(request):
+        return httpx.Response(503, text="temporarily unavailable")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret-test-key", client=client)
+    with pytest.raises(ProviderRequestError) as error:
+        adapter.fetch_scores(sport_key="basketball_nba")
+    assert "secret-test-key" not in str(error.value)
+    client.close()
