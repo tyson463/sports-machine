@@ -150,3 +150,29 @@ def test_unsupported_market_becomes_visible_final_review_not_false_loss():
         result,
         {"status": "WON"},
     ]) == "REVIEW"
+
+
+def test_unverified_slip_gets_manual_review_notice_after_72_hours(tmp_path, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_PUBLISHED_LEDGER", str(tmp_path / "ledger.json"))
+    sent = []
+    monkeypatch.setattr(runner, "_send", lambda token, chat, message: sent.append(message) or 808)
+
+    class NoFeedAdapter:
+        def fetch_scores(self, **kwargs):
+            raise AssertionError("No mapping exists, so no score request should be made.")
+
+    slip = {
+        "slip_number": 11,
+        "combined_odds": 2.8,
+        "legs": [_leg(f"old-{i}", "Alpha FC") for i in range(1, 4)],
+    }
+    for leg in slip["legs"]:
+        leg["kickoff"] = "2026-12-01T18:00:00Z"
+    ledger = {"version": 1, "published": [{"slip": slip, "result_notified": False}]}
+    report = runner.settle_ledger(
+        ledger, [], NoFeedAdapter(), token="token", chat_id="@channel",
+        now=datetime(2026, 12, 9, 20, 0, tzinfo=timezone.utc),
+    )
+    assert report["result_messages_sent"] == 1
+    assert "Result: REVIEW" in sent[0]
+    assert "manual verification is required" in sent[0]
