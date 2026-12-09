@@ -102,7 +102,7 @@ def create_mybetcode_booking_code(slip, api_key, bookmakers=None):
             generated = _request("/generate", api_key, {
                 "bookie": bookmaker, "selections": selections, "skip_unresolved": False,
             })
-            code = generated.get("code")
+            code = generated.get("share_code") or generated.get("code")
             if not code:
                 raise MyBetCodeError("MyBetCode did not return a booking code.")
             checked = _request("/lookup", api_key, params={"bookie": bookmaker, "code": str(code)})
