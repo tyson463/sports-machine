@@ -221,3 +221,36 @@ def test_formats_odds_tier_market_signal_and_intensity_status():
     assert message.count("Market consensus: 60.0% (MODERATE)") == 3
     assert message.count("Price signal: +4.0%") == 3
     assert message.count("Match intensity: NOT ASSESSED") == 3
+
+
+def test_publisher_falls_back_to_verified_mybetcode_when_fansport_unavailable(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=1)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(
+        json.dumps({"generated_at": now.isoformat(), "slips": [slip]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("REQUIRE_VERIFIED_BOOKING_CODE", "true")
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.setenv("MYBETCODE_API_KEY", "test-key")
+    import mybetcode_booking
+    monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", lambda *args: {
+        "provider": "MyBetCode", "bookmaker": "sportybet:ke",
+        "code": "ABC123", "verified": True, "total_odds": 5.7,
+    })
+    sent = []
+    monkeypatch.setattr(publisher, "_send", lambda token, chat, message: sent.append(message) or 202)
+
+    report = publisher.main()
+
+    assert report["status"] == "sent"
+    assert report["messages_sent"] == 1
+    assert "VERIFIED BOOKING CODE (MyBetCode): ABC123" in sent[0]
+    assert "Bookmaker: sportybet:ke | Code verified by load-back." in sent[0]
