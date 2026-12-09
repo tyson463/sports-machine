@@ -190,6 +190,20 @@ def _send(token, chat_id, message):
     return result.get("result", {}).get("message_id")
 
 
+
+def _safe_booking_error(error):
+    """Keep useful provider diagnostics while redacting configured credentials."""
+    detail = str(error)
+    for name in (
+        "FANSPORT_MBC_API_KEY", "MYBETCODE_API_KEY", "TELEGRAM_BOT_TOKEN",
+        "SPORTS_MACHINE_INGEST_TOKEN", "ODDSPAPI_API_KEY",
+    ):
+        secret = os.getenv(name, "").strip()
+        if secret:
+            detail = detail.replace(secret, "[redacted]")
+    return detail[:300]
+
+
 def main():
     report = {
         "destination": "business_telegram",
@@ -202,6 +216,7 @@ def main():
         "slips_rejected_invalid_timing": 0,
         "slips_skipped_duplicate": 0,
         "slips_skipped_fansport_unavailable": 0,
+        "booking_errors": [],
         "message_ids": [],
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
     }
@@ -268,7 +283,12 @@ def main():
                             booking = create_fansport_booking_code(slip, fansport_key)
                             booking["provider"] = "Manage Bet Codes"
                         except Exception as booking_error:
-                            failures.append("FanSport: " + str(booking_error)[:250])
+                            safe_error = _safe_booking_error(booking_error)
+                            failures.append("FanSport: " + safe_error)
+                            report["booking_errors"].append({
+                                "provider": "FanSport",
+                                "error": safe_error,
+                            })
                     else:
                         failures.append("FanSport: API key is not configured.")
                     if not (booking and booking.get("verified") and booking.get("code")):
@@ -278,7 +298,12 @@ def main():
                                 from mybetcode_booking import create_mybetcode_booking_code
                                 booking = create_mybetcode_booking_code(slip, mybetcode_key)
                             except Exception as booking_error:
-                                failures.append("MyBetCode: " + str(booking_error)[:250])
+                                safe_error = _safe_booking_error(booking_error)
+                                failures.append("MyBetCode: " + safe_error)
+                                report["booking_errors"].append({
+                                    "provider": "MyBetCode",
+                                    "error": safe_error,
+                                })
                         else:
                             failures.append("MyBetCode: API key is not configured.")
                     if not (booking and booking.get("verified") and booking.get("code")):
