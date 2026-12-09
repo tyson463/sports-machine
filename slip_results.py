@@ -73,7 +73,7 @@ def settle_leg(leg, score):
         elif selected in {away, "away", "away team", "2", "player b", "side b"}:
             outcome = away_score > home_score
             if home_score == away_score and market == "draw_no_bet":
-                return {"status": "VOID", "reason": "Draw; draw-no-bet selection void."}
+                return {"status": "VOID", "home_score": home_score, "away_score": away_score, "reason": "Draw; draw-no-bet selection void."}
         elif selected in {"draw", "tie", "x"}:
             outcome = home_score == away_score
         else:
