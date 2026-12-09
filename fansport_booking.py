@@ -46,15 +46,25 @@ def _normal(value):
 
 
 def _team_key(value):
-    """Normalize harmless club suffix differences without fuzzy team matching."""
-    parts = _normal(value).split()
-    suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd"}
+    """Normalize verified display-name aliases without fuzzy team matching."""
+    text = str(value or "").casefold()
+    text = text.replace("`", "").replace("'", "").replace("’", "")
+    text = re.sub(r"(?<=\\w)\\.(?=\\w)", "", text)
+    parts = re.sub(r"[^a-z0-9]+", " ", text).split()
+    suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd", "sk"}
     while parts and parts[-1] in suffixes:
         parts.pop()
     # FanSport labels this Saudi club "Al-Faisaly Harmah"; other feeds
     # commonly use "Al-Faisaly FC" or "Al-Faisaly".
     if parts == ["al", "faisaly", "harmah"]:
         parts.pop()
+    # Common official/display variants returned by the bookmaker catalogue.
+    if parts == ["juventus", "turin"]:
+        parts = ["juventus"]
+    if parts == ["nec", "nijmegen"]:
+        parts = ["nec"]
+    if parts == ["az", "alkmaar"]:
+        parts = ["az"]
     return " ".join(parts)
 
 
