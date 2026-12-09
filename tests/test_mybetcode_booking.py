@@ -44,7 +44,7 @@ def test_generates_then_loads_back_and_verifies_code(monkeypatch):
             return {"code": "ABC123"}
         return {"valid": True, "selection_count": 3, "total_odds": 6.2}
     monkeypatch.setattr(adapter, "_request", fake_request)
-    slip = {"legs": [leg(), leg("Liverpool", "Everton"), leg("Roma", "Lazio")]}
+    slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
     result = adapter.create_mybetcode_booking_code(slip, "secret", bookmakers=["sportybet:ke"])
     assert result["verified"] is True
     assert result["code"] == "ABC123"
