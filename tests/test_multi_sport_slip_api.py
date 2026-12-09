@@ -29,6 +29,7 @@ def test_multi_sport_endpoint_archives_generated_snapshot(monkeypatch, tmp_path)
     history = main.get_multi_sport_slip_history()
     assert history["count"] == 1
     assert history["snapshots"][0]["snapshot_id"] == result["archive"]["snapshot_id"]
+    assert "payload" not in history["snapshots"][0]
 
 
 
