@@ -164,6 +164,16 @@ def test_main_sends_once_and_skips_same_fixture_set_on_rerun(tmp_path, monkeypat
 
 
 
+def test_formats_verified_fansport_booking_code():
+    message = _format_slip(
+        sample_slip(), "2026-12-09T17:05:00Z",
+        booking={"verified": True, "code": "A1B2C", "total_odds": "7.18"},
+    )
+    assert "FANSPORT BOOKING CODE: A1B2C" in message
+    assert "verified by bookmaker slip load-back" in message
+    assert "FanSport combined odds: 7.18" in message
+
+
 def test_formats_odds_tier_market_signal_and_intensity_status():
     slip = sample_slip()
     slip.update({
