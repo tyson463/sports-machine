@@ -400,6 +400,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ ! -f telegram_published_slips.json ]; then
+            echo "No Telegram publications to record."
+            exit 0
+          fi
           git add telegram_published_slips.json
           if git diff --cached --quiet; then
             echo "No new Telegram publications to record."
