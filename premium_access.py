@@ -428,6 +428,47 @@ def daraja_is_configured():
         return False
 
 
+def verify_pending_payment(connection, payment_id, user_id, *, status_query=query_stk_status):
+    """Reconcile a pending checkout directly with Daraja after a missed callback."""
+    row = connection.execute("""
+        SELECT payment_id, user_id, status, checkout_request_id, merchant_request_id
+        FROM premium_payments WHERE payment_id = ? AND user_id = ?
+    """, (payment_id, user_id)).fetchone()
+    if row is None:
+        return None
+    if row["status"] == "paid":
+        return {"status": "paid", "payment_id": payment_id}
+    if row["status"] not in {"pending", "pending_verification"} or not row["checkout_request_id"]:
+        return {"status": row["status"], "payment_id": payment_id}
+    try:
+        result = status_query(row["checkout_request_id"])
+    except Exception:
+        return {"status": "pending_verification", "payment_id": payment_id}
+    identifiers_match = (
+        result.get("CheckoutRequestID") == row["checkout_request_id"]
+        and (not row["merchant_request_id"] or result.get("MerchantRequestID") == row["merchant_request_id"])
+    )
+    if (
+        str(result.get("ResponseCode")) != "0"
+        or str(result.get("ResultCode")) != "0"
+        or not identifiers_match
+    ):
+        return {"status": "pending_verification", "payment_id": payment_id}
+    now = _now()
+    start = _stamp(now)
+    end = _stamp(now + timedelta(days=30))
+    connection.execute("""
+        INSERT OR IGNORE INTO premium_subscriptions
+        (subscription_id, user_id, plan_id, status, starts_at, ends_at, payment_id, created_at)
+        VALUES (?, ?, 'premium_monthly', 'active', ?, ?, ?, ?)
+    """, (str(uuid.uuid4()), row["user_id"], start, end, payment_id, start))
+    _update_payment(
+        connection, payment_id, status="paid", result_code="0",
+        result_description="Daraja status query confirmed payment.",
+    )
+    return {"status": "paid", "payment_id": payment_id, "subscription_days": 30}
+
+
 def premium_monthly_price():
     raw = os.getenv("PREMIUM_MONTHLY_PRICE_KES", "").strip()
     if not raw:
