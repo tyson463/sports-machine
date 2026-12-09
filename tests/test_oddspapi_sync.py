@@ -18,6 +18,8 @@ def test_maps_only_known_competitions_and_disambiguates_serie_a():
 def test_market_mapping_covers_winner_totals_and_btts():
     assert sync_module._market_name("football", "1x2") == "1x2"
     assert sync_module._market_name("football", "bothteamsscore") == "both_teams_to_score"
+    assert sync_module._market_name("football", "doublechance") == "double_chance"
+    assert sync_module._market_name("football", "drawnobet") == "draw_no_bet"
     assert sync_module._market_name("football", "totals") == "totals"
     assert sync_module._market_name("football", "totals-corners") == "corners"
     assert sync_module._market_name("basketball", "moneyline") == "moneyline"
@@ -33,6 +35,8 @@ def test_market_mapping_covers_winner_totals_and_btts():
     assert sync_module._market_name("football", "player_props") is None
     assert sync_module._selection("Boston Celtics -3.5", "spread", "Boston Celtics", "New York Knicks") == "Boston Celtics"
     assert sync_module._selection("Away +3.5", "spread", "Boston Celtics", "New York Knicks") == "New York Knicks"
+    assert sync_module._selection("1X", "double_chance", "Boston", "New York") == "1X"
+    assert sync_module._selection("Home", "draw_no_bet", "Boston", "New York") == "Boston"
 
 
 def test_extract_quotes_reads_active_bookmaker_prices_and_deduplicates_clones():
