@@ -265,8 +265,8 @@ def main():
             adapter = TheOddsApi(api_key=api_key)
             report = settle_ledger(ledger, mappings, adapter, token=token, chat_id=chat_id)
             report["status"] = report.get("status", "completed")
-    except (ValueError, ProviderConfigurationError, OSError) as error:
-        report.update(status="failed", message=str(error))
+    except (ValueError, ProviderConfigurationError, OSError, RuntimeError) as error:
+        report.update(status="failed", result_messages_sent=report.get("result_messages_sent", 0), message=str(error))
         report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
         raise
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
