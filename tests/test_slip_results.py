@@ -1,4 +1,5 @@
 import json
+import pytest
 from datetime import datetime, timezone
 
 import settle_telegram_slips as runner
@@ -176,3 +177,28 @@ def test_unverified_slip_gets_manual_review_notice_after_72_hours(tmp_path, monk
     assert report["result_messages_sent"] == 1
     assert "Result: REVIEW" in sent[0]
     assert "manual verification is required" in sent[0]
+
+
+
+def test_main_writes_failure_report_when_telegram_delivery_fails(tmp_path, monkeypatch):
+    report_path = tmp_path / "results-report.json"
+    monkeypatch.setenv("TELEGRAM_PUBLISHED_LEDGER", str(tmp_path / "ledger.json"))
+    monkeypatch.setenv("TELEGRAM_RESULTS_REPORT", str(report_path))
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("THE_ODDS_API_KEY", "test-api-key")
+    monkeypatch.setenv("THE_ODDS_API_MAPPINGS", "[]")
+    monkeypatch.setattr(runner, "_load_ledger", lambda path: {"version": 1, "published": []})
+    monkeypatch.setattr(runner, "TheOddsApi", lambda api_key: object())
+
+    def fail_delivery(*args, **kwargs):
+        raise RuntimeError("Telegram rejected the message (HTTP 429).")
+
+    monkeypatch.setattr(runner, "settle_ledger", fail_delivery)
+    with pytest.raises(RuntimeError, match="HTTP 429"):
+        runner.main()
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["status"] == "failed"
+    assert report["result_messages_sent"] == 0
+    assert "HTTP 429" in report["message"]
