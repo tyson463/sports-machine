@@ -18,11 +18,11 @@ MAX_QUOTE_AGE_MINUTES = 360
 MAX_EVENT_HORIZON_HOURS = 72
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
-MIN_MARKET_PROBABILITY = 0.55
+MIN_MARKET_PROBABILITY = 0.40
 MIN_LEG_ODDS = 1.20
-MAX_LEG_ODDS = 2.20
+MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
-MAX_COMBINED_ODDS = 3.00
+MAX_COMBINED_ODDS = 20.00
 MIN_LEGS = 3
 MAX_LEGS = 3
 MAX_SLIPS = 10
@@ -215,9 +215,29 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
     }
     chosen = max(consensus, key=consensus.get)
     probability = consensus[chosen]
-    odds = statistics.median(prices[chosen])
+    median_odds = statistics.median(prices[chosen])
+    best_price = max(
+        (
+            (quote[1], quote[2].get("bookmaker", ""))
+            for outcomes in bookmaker_quotes.values()
+            for raw_name, quote in outcomes.items()
+            if _outcome(market, quote[2].get("selection"), event) == chosen
+        ),
+        key=lambda item: item[0],
+        default=(median_odds, ""),
+    )
+    # Use the best currently observed bookmaker price for the customer-facing
+    # quote, while retaining the median market price for comparison.
+    odds, best_bookmaker = best_price
     if probability < MIN_MARKET_PROBABILITY or not MIN_LEG_ODDS <= odds <= MAX_LEG_ODDS:
         return None
+    market_price_edge = probability * odds - 1.0
+    if probability >= 0.70:
+        market_consensus_band = "HIGH"
+    elif probability >= 0.55:
+        market_consensus_band = "MODERATE"
+    else:
+        market_consensus_band = "LOWER"
 
     if market in SPREAD_MARKETS:
         line = float(point)
@@ -256,7 +276,32 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         "point": float(point) if point else None,
         "selection": selection,
         "odds": round(odds, 4),
+        "median_market_odds": round(median_odds, 4),
+        "best_price_bookmaker": best_bookmaker,
+        "market_price_edge": round(market_price_edge, 6),
+        "price_value_signal": "POSITIVE_PRICE_EDGE" if market_price_edge >= 0.02 else "NO_CLEAR_PRICE_EDGE",
+        "market_consensus_band": market_consensus_band,
         "price_checked_at": max(price_timestamps[chosen]).isoformat(),
+        "match_intensity_score": (
+            event.get("match_intensity_score")
+            if isinstance(event.get("match_intensity_score"), (int, float))
+            and not isinstance(event.get("match_intensity_score"), bool)
+            and 0 <= event.get("match_intensity_score") <= 100
+            and event.get("match_intensity_factors")
+            else None
+        ),
+        "match_intensity_factors": (
+            list(event.get("match_intensity_factors", []))
+            if isinstance(event.get("match_intensity_factors"), list)
+            else []
+        ),
+        "match_intensity_status": (
+            "ASSESSED" if isinstance(event.get("match_intensity_score"), (int, float))
+            and not isinstance(event.get("match_intensity_score"), bool)
+            and 0 <= event.get("match_intensity_score") <= 100
+            and event.get("match_intensity_factors)
+            else "NOT_ASSESSED"
+        ),
         "market_consensus_probability": round(probability, 6),
         "bookmaker_count": len(accepted),
         "bookmakers": sorted(accepted),
@@ -367,8 +412,39 @@ def build_multi_sport_slips(
             slip_sports = sorted({item["sport"] for item in legs})
             if len(selected_sports) > 1 and len({item["sport"] for item in candidates}) > 1 and len(slip_sports) < 2:
                 continue
+            if combined_odds < 3.50:
+                odds_tier = "LOWER_ODDS"
+            elif combined_odds < 6.00:
+                odds_tier = "MID_ODDS"
+            elif combined_odds < 10.00:
+                odds_tier = "HIGH_ODDS"
+            else:
+                odds_tier = "VERY_HIGH_ODDS"
+            if probability >= 0.35:
+                market_estimate_band = "HIGHER"
+            elif probability >= 0.22:
+                market_estimate_band = "MID"
+            else:
+                market_estimate_band = "LOWER"
+            positive_price_edges = sum(
+                leg.get("price_value_signal") == "POSITIVE_PRICE_EDGE" for leg in legs
+            )
+            assessed_intensity = [
+                leg["match_intensity_score"] for leg in legs
+                if leg.get("match_intensity_status") == "ASSESSED"
+            ]
             possible.append({
                 "slip_number": 0,
+                "odds_tier": odds_tier,
+                "market_estimate_band": market_estimate_band,
+                "positive_price_edge_legs": positive_price_edges,
+                "match_intensity_status": (
+                    "ASSESSED" if len(assessed_intensity) == len(legs) else "PARTIAL_OR_NOT_ASSESSED"
+                ),
+                "average_match_intensity_score": (
+                    round(statistics.mean(assessed_intensity), 1)
+                    if len(assessed_intensity) == len(legs) else None
+                ),
                 "leg_count": size,
                 "combined_odds": round(combined_odds, 4),
                 "estimated_probability": round(probability, 6),
@@ -454,6 +530,14 @@ def build_multi_sport_slips(
             "event_horizon_hours": horizon_hours,
             "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
+            "combined_odds_tiers": {
+                "LOWER_ODDS": [2.50, 3.49],
+                "MID_ODDS": [3.50, 5.99],
+                "HIGH_ODDS": [6.00, 9.99],
+                "VERY_HIGH_ODDS": [10.00, MAX_COMBINED_ODDS],
+            },
+            "price_value_signal": "best_bookmaker_price compared with mean no-vig bookmaker consensus; not an independently validated model edge",
+            "match_intensity": "only scored when explicit evidence fields are present; otherwise NOT_ASSESSED",
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
             "unique_fixtures_across_slips": True,
