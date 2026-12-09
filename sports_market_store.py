@@ -282,17 +282,21 @@ def list_event_observations(connection, event_id, limit=100):
     return [dict(row) for row in rows]
 
 
-def list_market_quotes(connection, event_id, market=None, limit=500):
+def list_market_quotes(connection, event_id, market=None, limit=500, *, include_payload=True):
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
         raise ValueError("limit must be an integer between 1 and 5000")
+    columns = "*" if include_payload else (
+        "id, event_id, competition_id, sport, market, selection, odds, "
+        "provider, bookmaker, point, captured_at"
+    )
     if market is None:
-        rows = connection.execute("""
-            SELECT * FROM sport_market_quotes
+        rows = connection.execute(f"""
+            SELECT {columns} FROM sport_market_quotes
             WHERE event_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?
         """, (str(event_id), limit)).fetchall()
     else:
-        rows = connection.execute("""
-            SELECT * FROM sport_market_quotes
+        rows = connection.execute(f"""
+            SELECT {columns} FROM sport_market_quotes
             WHERE event_id = ? AND market = ?
             ORDER BY captured_at DESC, id DESC LIMIT ?
         """, (str(event_id), str(market).strip().lower(), limit)).fetchall()
