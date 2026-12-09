@@ -147,16 +147,15 @@ def test_fixture_not_found_is_treated_as_an_empty_window():
 
 
 
-def test_rotation_changes_secondary_sport_each_eight_hour_slot():
+def test_rotation_changes_secondary_sport_daily_and_is_stable_within_day():
     morning = datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc)
     afternoon = datetime(2026, 12, 9, 14, 17, tzinfo=timezone.utc)
-    evening = datetime(2026, 12, 9, 22, 17, tzinfo=timezone.utc)
-    morning_repeat = datetime(2026, 12, 9, 7, 59, tzinfo=timezone.utc)
+    next_day = datetime(2026, 12, 10, 6, 17, tzinfo=timezone.utc)
 
     morning_set = sync_module._selected_sports(morning, limit=2)
     afternoon_set = sync_module._selected_sports(afternoon, limit=2)
-    evening_set = sync_module._selected_sports(evening, limit=2)
+    next_day_set = sync_module._selected_sports(next_day, limit=2)
 
-    assert morning_set == sync_module._selected_sports(morning_repeat, limit=2)
-    assert all(items[0][1] == "football" for items in (morning_set, afternoon_set, evening_set))
-    assert len({items[1] for items in (morning_set, afternoon_set, evening_set)}) == 3
+    assert morning_set == afternoon_set
+    assert morning_set[0][1] == next_day_set[0][1] == "football"
+    assert morning_set[1] != next_day_set[1]
