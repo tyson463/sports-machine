@@ -335,7 +335,10 @@ def query_stk_status(checkout_request_id):
 
 
 def _callback_metadata(callback):
-    items = callback.get("CallbackMetadata", {}).get("Item", [])
+    metadata = callback.get("CallbackMetadata")
+    if not isinstance(metadata, dict):
+        return {}
+    items = metadata.get("Item", [])
     if not isinstance(items, list):
         return {}
     return {
@@ -346,7 +349,10 @@ def _callback_metadata(callback):
 
 def process_stk_callback(connection, payload, *, status_query=query_stk_status):
     """Handle a callback; query Daraja before changing payment or entitlement state."""
-    callback = (payload or {}).get("Body", {}).get("stkCallback", {})
+    body = payload.get("Body") if isinstance(payload, dict) else None
+    callback = body.get("stkCallback") if isinstance(body, dict) else None
+    if not isinstance(callback, dict):
+        return {"status": "ignored", "reason": "invalid_callback_shape"}
     checkout_id = callback.get("CheckoutRequestID")
     if not isinstance(checkout_id, str) or not checkout_id:
         return {"status": "ignored", "reason": "missing_checkout_request_id"}
