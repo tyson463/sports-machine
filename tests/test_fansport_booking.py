@@ -23,7 +23,7 @@ def test_market_matching_uses_market_outcome_and_line():
         "event_id": "event-1", "home": "Arsenal", "away": "Chelsea", **event
     })
     assert pick["key"] == "k1"
-    assert pick["line"] == "2.5"
+    assert pick["odds"] == "1.8"
 
 
 def test_market_matching_rejects_wrong_line():
