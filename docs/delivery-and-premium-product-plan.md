@@ -14,10 +14,11 @@ The provider workflow now supports an optional single Telegram destination. It i
 
 ## Market expansion
 
-### Current expanded provider request scope
-- Football: 1X2, totals, both-teams-to-score (where the provider returns it).
-- Basketball, baseball, ice hockey, American football, cricket, rugby, handball and Aussie rules: winner plus totals (where the provider returns them).
-- Boxing and MMA: winner market only in the current adapter.
+### Provider request status
+- The evaluator can process winner, matched over/under totals and binary yes/no markets when complete quotes exist.
+- The Odds API adapter has mappings for totals across several sports and BTTS for football, but the first expanded provider request returned HTTP errors for all 32 competition mappings.
+- To protect the live feed, the scheduled provider configuration has been rolled back to the previously working h2h/winner-only requests while HTTP status diagnostics are added. Totals and BTTS remain supported by the evaluator but are not claimed as live-connected until a successful provider sync confirms them.
+- Spreads/handicaps, team totals, player props, corners and cards remain future adapters; each needs exact line/outcome matching and provider availability checks.
 
 ### Next market adapters
 - Point spreads / handicaps with signed-line normalization and matched opposite sides.
