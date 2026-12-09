@@ -48,6 +48,7 @@ def _format_slip(slip, generated_at):
             f"   {leg['participant_a']} vs {leg['participant_b']}",
             f"   {leg['market']}: {leg['selection']} @ {leg['odds']}",
             f"   Kickoff: {_utc(leg['kickoff'])}",
+            f"   Price checked: {_utc(leg.get('price_checked_at'))}",
             f"   Price sources: {books_text}",
             "",
         ])
