@@ -123,6 +123,27 @@ def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_pa
     assert result["requests_made"] == 1
 
 
+def test_quota_guard_preserves_remaining_credits_before_catalogue_request(monkeypatch, tmp_path):
+    monkeypatch.setenv("ODDSPAPI_API_KEY", "test-only")
+    monkeypatch.setenv("SPORTS_MARKET_DB", str(tmp_path / "sports.sqlite3"))
+    client = FakeClient({
+        "account": {"subscriptions": [{
+            "is_active": True, "request_limit": 250, "request_count": 245,
+        }]}
+    })
+    result = sync_module.sync(
+        now=datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc),
+        request_budget=6,
+        sports_per_run=2,
+        max_odds_requests=1,
+        fixtures_per_sport=1,
+        client=client,
+    )
+    assert result["status"] == "skipped_quota_guard"
+    assert [call[0] for call in client.calls] == ["account"]
+    assert result["requests_made"] == 1
+
+
 def test_rotation_keeps_football_first_and_rotates_secondary_sport():
     selected = sync_module._selected_sports(datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc), limit=2)
     assert len(selected) == 2
