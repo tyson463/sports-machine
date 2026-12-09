@@ -30,7 +30,7 @@ The scheduled sync is deliberately quota-limited:
 - One account check and one market-catalogue request per run.
 - Three rotating sports per run, with one fixture-level odds lookup per selected sport at most.
 - Maximum planned footprint: 8 requests per daily run (about 240 in a 30-day month); actual usage is lower when a sport has no mapped fixtures.
-- The provider schedule is daily, not continuous. The free plan is pre-match and limited to 250 requests/month; live odds and player props are described as custom-plan features. A higher provider tier or additional licensed feed is required for frequent refreshes and broader fixture depth.
+- The provider schedule is daily, not continuous. The free plan allows 250 REST requests/month; the API returns the latest available prices when called, while WebSocket push is part of the business API. Our daily cadence is a quota-protection choice, not a claim that the provider data itself is only daily. A higher quota or licensed streaming plan is required for frequent broad refreshes.
 - The importer now normalizes supported winner, totals, BTTS, corners, cards, double-chance, draw-no-bet, and spread/handicap markets where complete active prices are present. The slip engine only accepts half-point handicap lines; whole-number and quarter lines are rejected to avoid push/partial-settlement ambiguity. Team totals and player props are not enabled yet.
 - Unknown or region-mismatched tournaments are skipped. Provider quotes are not treated as independent model predictions; clone-like identical bookmaker price vectors are conservatively deduplicated.
 
