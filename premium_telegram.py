@@ -216,8 +216,16 @@ def deliver_to_active_subscribers(connection, message, delivery_key, *, sender=_
             counts["failed"] += 1
             continue
         if cursor.rowcount == 0:
-            counts["duplicate"] += 1
-            continue
+            # A known failed delivery is retryable; sent or in-flight rows are not.
+            retry = connection.execute("""
+                UPDATE premium_telegram_deliveries
+                SET status = 'sending', error_code = NULL, updated_at = ?
+                WHERE user_id = ? AND delivery_key = ? AND status = 'failed'
+            """, (_stamp(), user_id, delivery_key))
+            connection.commit()
+            if retry.rowcount != 1:
+                counts["duplicate"] += 1
+                continue
         try:
             sender(chat_id, message)
             connection.execute("""
