@@ -139,3 +139,25 @@ def test_delivery_message_limits_are_enforced(db):
         telegram.deliver_to_active_subscribers(db, "", "key")
     with pytest.raises(ValueError):
         telegram.deliver_to_active_subscribers(db, "x" * 4000, "key")
+
+
+def test_failed_delivery_can_be_retried_with_same_key(db):
+    link = telegram.create_link_token(db, "user-1")
+    telegram.link_chat_with_token(db, link["token"], 111)
+    now = datetime.now(timezone.utc)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-1", "user-1", "premium_monthly", "active",
+          (now - timedelta(days=1)).isoformat(),
+          (now + timedelta(days=29)).isoformat(), "payment-1", now.isoformat()))
+    db.commit()
+    first = telegram.deliver_to_active_subscribers(
+        db, "Retry me", "retry-key", sender=lambda *_: (_ for _ in ()).throw(RuntimeError("temporary"))
+    )
+    sent = []
+    second = telegram.deliver_to_active_subscribers(
+        db, "Retry me", "retry-key", sender=lambda chat, message: sent.append((chat, message))
+    )
+    assert first["failed"] == 1
+    assert second["sent"] == 1
+    assert sent == [("111", "Retry me")]
