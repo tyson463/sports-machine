@@ -244,6 +244,40 @@ def active_subscription(connection, user_id):
     return dict(row) if row else None
 
 
+def renewal_window_open(connection, user_id, *, now=None):
+    """Allow manual renewal during the final seven days of the latest paid term."""
+    row = connection.execute("""
+        SELECT ends_at FROM premium_subscriptions
+        WHERE user_id = ? AND status = 'active'
+        ORDER BY ends_at DESC LIMIT 1
+    """, (user_id,)).fetchone()
+    if row is None:
+        return True
+    try:
+        ends_at = datetime.fromisoformat(row["ends_at"])
+    except (TypeError, ValueError):
+        return False
+    current = now or _now()
+    return ends_at <= current + timedelta(days=7)
+
+
+def subscription_start_after_payment(connection, user_id, *, now=None):
+    """Start renewal after any currently paid future term, never overlap days."""
+    current = now or _now()
+    row = connection.execute("""
+        SELECT ends_at FROM premium_subscriptions
+        WHERE user_id = ? AND status = 'active'
+        ORDER BY ends_at DESC LIMIT 1
+    """, (user_id,)).fetchone()
+    if row is None:
+        return current
+    try:
+        existing_end = datetime.fromisoformat(row["ends_at"])
+    except (TypeError, ValueError):
+        return current
+    return max(current, existing_end)
+
+
 def create_payment(connection, user_id, amount_kes, phone_number):
     payment_id = str(uuid.uuid4())
     now = _stamp()
@@ -481,13 +515,14 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
         )
         return {"status": "pending_verification", "payment_id": row["payment_id"]}
     now = _now()
-    start = _stamp(now)
-    end = _stamp(now + timedelta(days=30))
+    start_time = subscription_start_after_payment(connection, row["user_id"], now=now)
+    start = _stamp(start_time)
+    end = _stamp(start_time + timedelta(days=30))
     connection.execute("""
         INSERT OR IGNORE INTO premium_subscriptions
         (subscription_id, user_id, plan_id, status, starts_at, ends_at, payment_id, created_at)
         VALUES (?, ?, 'premium_monthly', 'active', ?, ?, ?, ?)
-    """, (str(uuid.uuid4()), row["user_id"], start, end, row["payment_id"], start))
+    """, (str(uuid.uuid4()), row["user_id"], start, end, row["payment_id"], _stamp(now)))
     _update_payment(
         connection, row["payment_id"], status="paid", mpesa_receipt=receipt.strip(),
         result_code="0", result_description="Daraja status query confirmed payment.",
@@ -530,13 +565,14 @@ def verify_pending_payment(connection, payment_id, user_id, *, status_query=quer
     ):
         return {"status": "pending_verification", "payment_id": payment_id}
     now = _now()
-    start = _stamp(now)
-    end = _stamp(now + timedelta(days=30))
+    start_time = subscription_start_after_payment(connection, user_id, now=now)
+    start = _stamp(start_time)
+    end = _stamp(start_time + timedelta(days=30))
     connection.execute("""
         INSERT OR IGNORE INTO premium_subscriptions
         (subscription_id, user_id, plan_id, status, starts_at, ends_at, payment_id, created_at)
         VALUES (?, ?, 'premium_monthly', 'active', ?, ?, ?, ?)
-    """, (str(uuid.uuid4()), row["user_id"], start, end, payment_id, start))
+    """, (str(uuid.uuid4()), user_id, start, end, payment_id, _stamp(now)))
     _update_payment(
         connection, payment_id, status="paid", result_code="0",
         result_description="Daraja status query confirmed payment.",
