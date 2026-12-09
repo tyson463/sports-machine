@@ -161,3 +161,27 @@ def test_main_sends_once_and_skips_same_fixture_set_on_rerun(tmp_path, monkeypat
     assert archived["slip"] == slip
     assert archived["result_notified"] is False
     assert archived["settlement_status"] == "PENDING"
+
+
+
+def test_formats_odds_tier_market_signal_and_intensity_status():
+    slip = sample_slip()
+    slip.update({
+        "odds_tier": "HIGH_ODDS",
+        "market_estimate_band": "LOWER",
+        "estimated_probability": 0.18,
+    })
+    for leg in slip["legs"]:
+        leg.update({
+            "best_price_bookmaker": "Book A",
+            "market_consensus_probability": 0.60,
+            "market_consensus_band": "MODERATE",
+            "market_price_edge": 0.04,
+            "match_intensity_status": "NOT_ASSESSED",
+        })
+    message = _format_slip(slip, "2026-12-09T17:05:00Z")
+    assert "Odds tier: HIGH_ODDS" in message
+    assert "Combined market estimate: 18.00%" in message
+    assert message.count("Market consensus: 60.0% (MODERATE)") == 3
+    assert message.count("Price signal: +4.0%") == 3
+    assert message.count("Match intensity: NOT ASSESSED") == 3
