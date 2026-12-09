@@ -240,6 +240,8 @@ class TheOddsApi:
                                 "selection": outcome["name"],
                                 "odds": outcome["price"],
                                 "provider": self.provider_id,
+                                "bookmaker": bookmaker.get("key"),
+                                "point": outcome.get("point"),
                                 "captured_at": captured_at,
                             })
                         except (KeyError, TypeError, ValueError) as exc:
@@ -250,11 +252,7 @@ class TheOddsApi:
                                 "reason": str(exc)[:180],
                             })
                             continue
-                        quotes.append({
-                            **quote,
-                            "bookmaker": bookmaker.get("key"),
-                            "point": outcome.get("point"),
-                        })
+                        quotes.append(quote)
         return {
             "provider": self.provider_id,
             "fetched_at": fetched_at,
