@@ -1011,6 +1011,14 @@ def receive_telegram_webhook(
             )
         elif chat_id is not None and result["status"] == "opted_out":
             premium_telegram._telegram_send(chat_id, "Sports Machine: Telegram delivery has been stopped.")
+        elif chat_id is not None and result["status"] == "ignored":
+            command_text = message.get("text", "").strip().split()
+            command = command_text[0].split("@", 1)[0] if command_text else ""
+            if command in {"/start", "/help"}:
+                premium_telegram._telegram_send(
+                    chat_id,
+                    "Welcome to Sports Machine Premium! To connect Telegram, sign in to your Sports Machine account, open the Telegram connection option in your account, and create a one-time linking link. Open that link and press Start here. An active Premium subscription is required. Send /stop at any time to opt out.",
+                )
         return {"ok": True, "status": result["status"]}
     finally:
         connection.close()
