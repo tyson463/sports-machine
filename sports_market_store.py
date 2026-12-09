@@ -110,6 +110,10 @@ def initialize(connection):
             ON sport_market_quotes(event_id, market, captured_at)
         """)
         connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_quotes_sport_captured_at
+            ON sport_market_quotes(sport, captured_at)
+        """)
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS multi_sport_slip_snapshots (
                 snapshot_id TEXT PRIMARY KEY,
                 generated_at TEXT NOT NULL,
@@ -199,6 +203,10 @@ def initialize(connection):
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_sport_quotes_event_market_time
         ON sport_market_quotes(event_id, market, captured_at)
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_quotes_sport_captured_at
+        ON sport_market_quotes(sport, captured_at)
     """)
     connection.execute("""
         CREATE TABLE IF NOT EXISTS multi_sport_slip_snapshots (
