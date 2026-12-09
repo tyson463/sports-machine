@@ -246,3 +246,10 @@ def test_pending_payment_reconciliation_fails_closed_on_wrong_checkout(db):
     )
     assert result["status"] == "pending_verification"
     assert premium.active_subscription(db, user["user_id"]) is None
+
+
+
+@pytest.mark.parametrize("payload", [None, {}, {"Body": None}, {"Body": {"stkCallback": None}}])
+def test_malformed_mpesa_callback_is_ignored(db, payload):
+    result = premium.process_stk_callback(db, payload)
+    assert result["status"] == "ignored"
