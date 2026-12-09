@@ -51,6 +51,8 @@ def _team_key(value):
     text = text.replace("`", "").replace("'", "").replace("’", "")
     text = re.sub(r"(?<=\w)\.(?=\w)", "", text)
     parts = re.sub(r"[^a-z0-9]+", " ", text).split()
+    while parts and parts[0] in {"fc", "cf"}:
+        parts.pop(0)
     suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd", "sk"}
     while parts and parts[-1] in suffixes:
         parts.pop()
