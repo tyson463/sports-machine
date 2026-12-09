@@ -273,13 +273,13 @@ def _get(client, path, params, api_key):
 
 
 def _selected_sports(now, limit=2):
-    """Always refresh football, then rotate other sports across 8-hour slots."""
+    """Always refresh football, then rotate one other sport per daily run."""
     window = max(1, min(int(limit), len(SPORT_ROTATION)))
     football = next(item for item in SPORT_ROTATION if item[1] == "football")
     others = [item for item in SPORT_ROTATION if item != football]
     if window == 1:
         return [football]
-    slot = now.date().toordinal() * 3 + (now.hour // 8)
+    slot = now.date().toordinal()
     start = (slot * (window - 1)) % len(others)
     rotated = others[start:] + others[:start]
     return [football, *rotated[:window - 1]]
