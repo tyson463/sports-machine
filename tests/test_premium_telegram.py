@@ -1,0 +1,141 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+import premium_telegram as telegram
+
+
+@pytest.fixture
+def db(tmp_path):
+    import sqlite3
+    connection = sqlite3.connect(tmp_path / "telegram.sqlite3")
+    connection.row_factory = sqlite3.Row
+    connection.execute("""
+        CREATE TABLE premium_users (
+            user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL, created_at TEXT NOT NULL
+        )
+    """)
+    connection.execute("""
+        CREATE TABLE premium_subscriptions (
+            subscription_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+            plan_id TEXT NOT NULL, status TEXT NOT NULL, starts_at TEXT NOT NULL,
+            ends_at TEXT NOT NULL, payment_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL
+        )
+    """)
+    telegram.initialize_telegram_store(connection)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    connection.execute(
+        "INSERT INTO premium_users VALUES (?, ?, ?, ?)",
+        ("user-1", "one@example.com", "hash", now),
+    )
+    connection.execute(
+        "INSERT INTO premium_users VALUES (?, ?, ?, ?)",
+        ("user-2", "two@example.com", "hash", now),
+    )
+    connection.commit()
+    yield connection
+    connection.close()
+
+
+def test_link_token_is_one_time_and_links_chat(db):
+    link = telegram.create_link_token(db, "user-1")
+    assert telegram.link_chat_with_token(db, link["token"], 123456)
+    assert telegram.link_status(db, "user-1")["linked"] is True
+    assert not telegram.link_chat_with_token(db, link["token"], 987654)
+
+
+def test_expired_link_token_is_rejected(db):
+    link = telegram.create_link_token(db, "user-1")
+    expired = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    db.execute(
+        "UPDATE premium_telegram_links SET link_expires_at = ? WHERE user_id = ?",
+        (expired, "user-1"),
+    )
+    db.commit()
+    assert not telegram.link_chat_with_token(db, link["token"], 123456)
+    assert telegram.link_status(db, "user-1")["linked"] is False
+
+
+def test_telegram_start_and_stop_commands(db):
+    link = telegram.create_link_token(db, "user-1")
+    started = telegram.process_telegram_update(db, {
+        "message": {"chat": {"id": 555}, "text": "/start " + link["token"]}
+    })
+    assert started["status"] == "linked"
+    stopped = telegram.process_telegram_update(db, {
+        "message": {"chat": {"id": 555}, "text": "/stop"}
+    })
+    assert stopped["status"] == "opted_out"
+    assert telegram.link_status(db, "user-1")["linked"] is False
+
+
+def test_unpaid_or_expired_users_are_not_telegram_recipients(db):
+    link = telegram.create_link_token(db, "user-1")
+    telegram.link_chat_with_token(db, link["token"], 111)
+    now = datetime.now(timezone.utc)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-1", "user-1", "premium_monthly", "active",
+          (now - timedelta(days=31)).isoformat(),
+          (now - timedelta(days=1)).isoformat(), "payment-1", now.isoformat()))
+    db.commit()
+    result = telegram.deliver_to_active_subscribers(
+        db, "A Premium update", "snapshot-1",
+        sender=lambda *_: pytest.fail("expired account must not receive messages"),
+    )
+    assert result == {"eligible": 0, "sent": 0, "failed": 0, "duplicate": 0}
+
+
+def test_delivery_is_deduplicated_and_only_active_opted_in_users_receive(db):
+    link = telegram.create_link_token(db, "user-1")
+    telegram.link_chat_with_token(db, link["token"], 111)
+    now = datetime.now(timezone.utc)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-1", "user-1", "premium_monthly", "active",
+          (now - timedelta(days=1)).isoformat(),
+          (now + timedelta(days=29)).isoformat(), "payment-1", now.isoformat()))
+    db.commit()
+    sent = []
+    sender = lambda chat_id, message: sent.append((chat_id, message))
+    first = telegram.deliver_to_active_subscribers(db, "New report", "report-2026-01", sender=sender)
+    second = telegram.deliver_to_active_subscribers(db, "New report", "report-2026-01", sender=sender)
+    assert first["sent"] == 1
+    assert second["duplicate"] == 1
+    assert sent == [("111", "New report")]
+
+
+def test_failed_delivery_is_recorded_without_leaking_provider_error(db):
+    link = telegram.create_link_token(db, "user-1")
+    telegram.link_chat_with_token(db, link["token"], 111)
+    now = datetime.now(timezone.utc)
+    db.execute("""
+        INSERT INTO premium_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("sub-1", "user-1", "premium_monthly", "active",
+          (now - timedelta(days=1)).isoformat(),
+          (now + timedelta(days=29)).isoformat(), "payment-1", now.isoformat()))
+    db.commit()
+
+    def fail(*_):
+        raise RuntimeError("sensitive provider response must not be stored")
+
+    result = telegram.deliver_to_active_subscribers(db, "New report", "report-fail", sender=fail)
+    row = db.execute("SELECT status, error_code FROM premium_telegram_deliveries").fetchone()
+    assert result["failed"] == 1
+    assert row["status"] == "failed"
+    assert row["error_code"] == "RuntimeError"
+
+
+def test_unlink_removes_recipient_and_opt_out(db):
+    link = telegram.create_link_token(db, "user-1")
+    telegram.link_chat_with_token(db, link["token"], 111)
+    assert telegram.unlink_chat(db, "user-1")
+    assert telegram.link_status(db, "user-1")["linked"] is False
+
+
+def test_delivery_message_limits_are_enforced(db):
+    with pytest.raises(ValueError):
+        telegram.deliver_to_active_subscribers(db, "", "key")
+    with pytest.raises(ValueError):
+        telegram.deliver_to_active_subscribers(db, "x" * 4000, "key")
