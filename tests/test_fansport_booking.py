@@ -112,3 +112,52 @@ def test_handicap_market_matching_preserves_exact_line_and_away_side():
         }],
     }
     assert fb._find_market(leg, event)["key"] == "away-plus-1-5"
+
+
+def test_team_key_ignores_common_club_suffixes_only():
+    assert fb._team_key("Al-Faisaly FC") == fb._team_key("Al Faisaly")
+    assert fb._team_key("Al-Khaleej Club") == fb._team_key("Al Khaleej")
+    assert fb._team_key("Manchester United") != fb._team_key("Manchester City")
+
+
+def test_exact_fixture_match_accepts_common_club_suffix_differences(monkeypatch):
+    slip = {"legs": [
+        {"participant_a": "Al-Faisaly FC", "participant_b": "Al-Khaleej Club",
+         "market": "totals", "selection": "Under", "point": 3.5,
+         "odds": 1.4, "kickoff": "2026-12-10T14:45:00Z"},
+        {"participant_a": "Diriyah Club", "participant_b": "Al-Fayha FC",
+         "market": "totals", "selection": "Over", "point": 0.5,
+         "odds": 1.3, "kickoff": "2026-12-10T17:30:00Z"},
+        {"participant_a": "Abha Club", "participant_b": "Al-Riyadh SC",
+         "market": "totals", "selection": "Under", "point": 3.5,
+         "odds": 1.5, "kickoff": "2026-12-10T12:30:00Z"},
+    ]}
+    def fake_request(path, key, payload=None, timeout=25):
+        if path == "/events/search":
+            names = [
+                ("Al Faisaly", "Al Khaleej"),
+                ("Diriyah", "Al Fayha"),
+                ("Abha", "Al Riyadh"),
+            ]
+            return {"results": [
+                {"events": [{
+                    "event_id": f"e{i}", "home": home, "away": away,
+                    "confidence": "exact", "bookable": True,
+                    "markets": [{
+                        "canonical_market": "Over/Under", "line": str(slip["legs"][i-1]["point"]),
+                        "outcomes": [{"canonical_outcome": "under" if slip["legs"][i-1]["selection"] == "Under" else "over",
+                                      "key": f"k{i}", "odds": str(slip["legs"][i-1]["odds"]),
+                                      "available": True}],
+                    }],
+                }]}
+                for i, (home, away) in enumerate(names, 1)
+            ]}
+        if path == "/resolve":
+            return {"status": "ready", "plan_id": "p", "summary": {"resolved": 3}}
+        if path == "/book":
+            return {"success": True, "verified": True, "code": "XYZ123"}
+        raise AssertionError(path)
+    monkeypatch.setattr(fb, "_request", fake_request)
+    result = fb.create_fansport_booking_code(slip, "test-key")
+    assert result["verified"] is True
+    assert result["code"] == "XYZ123"
