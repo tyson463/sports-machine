@@ -41,7 +41,7 @@ def test_generates_then_loads_back_and_verifies_code(monkeypatch):
     def fake_request(path, api_key, payload=None, params=None, timeout=25):
         calls.append((path, payload, params))
         if path == "/generate":
-            return {"code": "ABC123"}
+            return {"share_code": "ABC123"}
         return {"valid": True, "selection_count": 3, "total_odds": 6.2}
     monkeypatch.setattr(adapter, "_request", fake_request)
     slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
@@ -61,7 +61,7 @@ def test_falls_back_to_next_bookmaker_after_first_fails(monkeypatch):
             attempts.append(bookie)
             if bookie == "sportybet:ke":
                 raise MyBetCodeError("destination unavailable")
-            return {"code": "XYZ789"}
+            return {"share_code": "XYZ789"}
         return {"valid": True, "selection_count": 3}
     monkeypatch.setattr(adapter, "_request", fake_request)
     slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
@@ -74,7 +74,7 @@ def test_falls_back_to_next_bookmaker_after_first_fails(monkeypatch):
 
 def test_rejects_code_that_does_not_load_back_as_three_legs(monkeypatch):
     def fake_request(path, api_key, payload=None, params=None, timeout=25):
-        return {"code": "BAD123"} if path == "/generate" else {"valid": True, "selection_count": 2}
+        return {"share_code": "BAD123"} if path == "/generate" else {"valid": True, "selection_count": 2}
     monkeypatch.setattr(adapter, "_request", fake_request)
     slip = {"legs": [leg(), leg("Liverpool", "Everton"), leg("Roma", "Lazio")]}
     with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
