@@ -28,6 +28,15 @@ MAX_LEGS = 3
 MAX_SLIPS = 10
 MAX_COMBINATIONS = 20000
 
+# These sources are prediction markets or betting exchanges, not fixed-odds
+# sportsbooks. Excluding them prevents their prices from being presented as
+# bookmaker prices in a sportsbook booking-code workflow.
+NON_SPORTSBOOK_SOURCES = {
+    "4casters", "betdex", "betfair-ex", "duel", "fanaticsmarkets",
+    "kalshi", "matchbook", "novig.us", "overtime.io", "polymarket",
+    "polymarket.us", "prophetx", "sx.bet",
+}
+
 WINNER_MARKETS = {"1x2", "moneyline", "match_winner", "fight_winner", "draw_no_bet"}
 DOUBLE_CHANCE_MARKETS = {"double_chance"}
 SPREAD_MARKETS = {
@@ -131,7 +140,7 @@ def _market_groups(connection, now, max_age_minutes):
             if market not in WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS:
                 continue
             bookmaker = _norm(quote.get("bookmaker"))
-            if not bookmaker:
+            if not bookmaker or bookmaker in NON_SPORTSBOOK_SOURCES:
                 continue
             odds = float(quote["odds"])
             if not math.isfinite(odds) or odds <= 1:
@@ -314,7 +323,7 @@ def build_multi_sport_slips(
     connection, *, now=None, max_quote_age_minutes=MAX_QUOTE_AGE_MINUTES,
     horizon_hours=MAX_EVENT_HORIZON_HOURS, min_bookmakers=MIN_BOOKMAKERS,
     min_combined_odds=MIN_COMBINED_ODDS, max_combined_odds=MAX_COMBINED_ODDS,
-    sports=None,
+    sports=None, allowed_markets=None,
 ):
     """Build cross-sport proposals from every sport with qualifying stored data."""
     now = now or datetime.now(timezone.utc)
@@ -365,6 +374,14 @@ def build_multi_sport_slips(
     event_map = {key: pair[1] for key, pair in events.items()}
 
     grouped, sports_with_quotes = _market_groups(connection, now, max_quote_age_minutes)
+    allowed = None
+    if allowed_markets is not None:
+        allowed = {str(item).strip().lower() for item in allowed_markets if str(item).strip()}
+        supported = WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
+        unknown_markets = allowed - supported
+        if unknown_markets:
+            raise ValueError("unknown supported markets: " + ", ".join(sorted(unknown_markets)))
+        grouped = {key: value for key, value in grouped.items() if key[2] in allowed}
     raw_candidates = []
     for (event_id, sport, market, point), books in grouped.items():
         if sport not in selected_sports:
@@ -521,6 +538,8 @@ def build_multi_sport_slips(
         "sport_coverage": by_sport,
         "filters": {
             "sports": sorted(selected_sports),
+            "allowed_markets": sorted(allowed) if allowed is not None else None,
+            "excluded_non_sportsbook_sources": sorted(NON_SPORTSBOOK_SOURCES),
             "market_families": ["winner", "over_under", "handicap", "double_chance", "binary"],
             "supported_markets": sorted(
                 WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
