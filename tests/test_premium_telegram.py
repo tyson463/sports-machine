@@ -161,3 +161,34 @@ def test_failed_delivery_can_be_retried_with_same_key(db):
     assert first["failed"] == 1
     assert second["sent"] == 1
     assert sent == [("111", "Retry me")]
+
+
+def test_premium_message_formats_original_proposal_summary_without_raw_feed():
+    message = telegram.build_premium_slip_message({
+        "generated_at": "2026-12-09T12:00:00+00:00",
+        "candidate_count": 8,
+        "slips": [{
+            "slip_number": 1,
+            "leg_count": 2,
+            "combined_odds": 2.75,
+            "estimated_probability": 0.52,
+            "legs": [{
+                "sport_name": "Football",
+                "participant_a": "Team A",
+                "participant_b": "Team B",
+                "selection": "Team A",
+                "market": "1x2",
+                "odds": 1.45,
+                "bookmaker_count": 4,
+            }],
+        }],
+    })
+    assert "SPORTS MACHINE PREMIUM" in message
+    assert "Team A vs Team B" in message
+    assert "2.75" in message
+    assert "Human review required" in message
+    assert "No bets are placed" in message
+
+
+def test_premium_message_is_not_sent_when_no_qualifying_slips():
+    assert telegram.build_premium_slip_message({"slips": []}) is None
