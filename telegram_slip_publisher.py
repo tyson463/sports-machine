@@ -110,6 +110,19 @@ def _format_slip(slip, generated_at, booking=None):
             f"   Match intensity: {leg.get('match_intensity_score')} / 100" if leg.get("match_intensity_status") == "ASSESSED" else "   Match intensity: NOT ASSESSED",
             "",
         ])
+    if booking and booking.get("verified") and booking.get("code"):
+        lines.extend([
+            "FANSPORT BOOKING CODE: " + str(booking["code"]),
+            "Bookmaker: FanSport | Code verified by bookmaker slip load-back.",
+            *([f"FanSport combined odds: {booking['total_odds']}"] if booking.get("total_odds") else []),
+            "",
+        ])
+    else:
+        lines.extend([
+            "FANSPORT BOOKING CODE: NOT GENERATED",
+            "Reason: " + str((booking or {}).get("error", "FanSport API key is not configured.")),
+            "",
+        ])
     lines.extend([
         "Research proposal only • Human review required • No bets are placed.",
         "Odds are a multi-bookmaker snapshot, not a guarantee or validated prediction.",
@@ -228,7 +241,17 @@ def main():
                 )
             else:
                 for slip, fingerprint in publishable:
-                    message = _format_slip(slip, data.get("generated_at"))
+                    booking = None
+                    fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
+                    if fansport_key:
+                        try:
+                            from fansport_booking import create_fansport_booking_code
+                            booking = create_fansport_booking_code(slip, fansport_key)
+                        except Exception as booking_error:
+                            booking = {"verified": False, "error": str(booking_error)[:500]}
+                    else:
+                        booking = {"verified": False, "error": "FANSPORT_MBC_API_KEY is not configured."}
+                    message = _format_slip(slip, data.get("generated_at"), booking=booking)
                     message_id = _send(token, chat_id, message)
                     report["messages_sent"] += 1
                     if message_id is not None:
