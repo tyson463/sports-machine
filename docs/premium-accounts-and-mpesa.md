@@ -87,7 +87,9 @@ Add these **Render environment variables** before enabling the bot:
 | `TELEGRAM_BOT_TOKEN` | Bot token from BotFather; secret, never commit it |
 | `TELEGRAM_BOT_USERNAME` | Public bot username without the @ |
 | `TELEGRAM_WEBHOOK_SECRET` | Random high-entropy secret configured on Telegram's webhook |
-| `SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN` | Separate random secret for trusted delivery jobs |
+| `SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN` | Separate random secret for trusted delivery jobs; use the same value as the GitHub repository Actions secret of the identical name |
+
+The `.github/workflows/premium-telegram-publish.yml` workflow runs daily at 07:00 UTC (10:00 EAT) and can also be run manually. It calls the protected `/internal/telegram/publish-latest` endpoint, which generates a full server-side proposal snapshot, formats Sports Machine's own summary, and delivers it once per UTC day to active, opted-in subscribers. If there are no qualifying proposals, no message is sent. Add `SPORTS_MACHINE_TELEGRAM_DELIVERY_TOKEN` both to Render's environment and to GitHub repository Settings → Secrets and variables → Actions. The workflow skips cleanly until the GitHub secret is configured.
 
 Set the Telegram webhook URL to `https://sports-machine-3.onrender.com/integrations/telegram/webhook` with the same webhook secret. Do not enable customer messaging until all four variables and the webhook are configured. No Telegram credentials are stored in the repository. A delivery job must send only Sports Machine's own analysis/summary and must use a unique stable delivery key for each publication; do not forward raw provider feeds.
 
