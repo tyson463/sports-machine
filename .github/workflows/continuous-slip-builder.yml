@@ -1,6 +1,13 @@
 name: Sports Machine Continuous Slip Builder
 
 on:
+  # Run immediately when the publishing integration changes; scheduled runs keep it autonomous.
+  push:
+    branches: [main]
+    paths:
+      - "telegram_slip_publisher.py"
+      - "fansport_booking.py"
+      - ".github/workflows/continuous-slip-builder.yml"
   # Re-check stored fresh market data independently of the results-settlement job.
   # This workflow does not call odds providers or spend API credits.
   schedule:
