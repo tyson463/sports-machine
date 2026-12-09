@@ -20,6 +20,10 @@ The account and billing foundation is in the Sports Machine API:
 
 The public desk and public saved-snapshot endpoint are now limited to a one-slip / three-candidate preview. Full saved snapshots are retained server-side and require Premium authentication.
 
+## Sign-in abuse protection
+
+Sign-in failures are rate-limited in the shared database: five failures per normalized email or twenty failures per source IP within fifteen minutes trigger a temporary 429 response with a 15-minute retry window. Only keyed HMAC digests of email/IP identifiers are stored in the attempt table; raw source IPs are not persisted. Successful sign-in clears the email's failure history. Configure `LOGIN_RATE_LIMIT_PEPPER` as a long random Render secret so the pseudonymous identifiers are not derived from a public fallback value.
+
 ## Payment safety
 
 The browser cannot activate Premium. The backend creates the payment amount and associates it with the authenticated user before contacting Daraja. The callback is treated as a notification, not proof of payment. Before activation, the server:
