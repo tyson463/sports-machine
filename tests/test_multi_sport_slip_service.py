@@ -152,3 +152,31 @@ def test_quarantines_known_provider_competition_mismatch(db):
     )
     result = build_multi_sport_slips(db, now=now)
     assert result["candidate_pool"] == []
+
+
+
+def test_supports_two_way_half_point_spread_market(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="nba-spread", sport="basketball", competition="nba",
+        a="Boston Celtics", b="New York Knicks", market="spread",
+        outcomes=[("Boston Celtics", 1.7, -3.5), ("New York Knicks", 2.1, -3.5)],
+    )
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["market"] == "spread"
+    assert candidate["point"] == -3.5
+    assert candidate["selection"] == "Boston Celtics (-3.5)"
+
+
+@pytest.mark.parametrize("line", [-3.0, -3.25, 3.75])
+def test_rejects_whole_and_quarter_handicap_lines(db, line):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id=f"nba-spread-{line}", sport="basketball", competition="nba",
+        a="Boston Celtics", b="New York Knicks", market="spread",
+        outcomes=[("Boston Celtics", 1.7, line), ("New York Knicks", 2.1, line)],
+    )
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_pool"] == []
