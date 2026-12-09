@@ -14,7 +14,10 @@ on:
       - "push_provider_data.py"
       - "the_odds_api.py"
       - "automatic_slip_service.py"
+      - "multi_sport_slip_service.py"
       - "telegram_odds_feed.py"
+      - "telegram_slip_publisher.py"
+      - "tests/test_telegram_slip_publisher.py"
   # One scheduled odds snapshot per day keeps the default footprint conservative.
   # Run manually before important match windows when a fresher snapshot is needed.
   # GitHub Actions schedule uses UTC.
