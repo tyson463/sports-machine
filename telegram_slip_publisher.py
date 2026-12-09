@@ -111,16 +111,18 @@ def _format_slip(slip, generated_at, booking=None):
             "",
         ])
     if booking and booking.get("verified") and booking.get("code"):
+        provider = str(booking.get("provider") or "Manage Bet Codes")
+        bookmaker = str(booking.get("bookmaker") or "FanSport")
         lines.extend([
-            "FANSPORT BOOKING CODE: " + str(booking["code"]),
-            "Bookmaker: FanSport | Code verified by bookmaker slip load-back.",
-            *([f"FanSport combined odds: {booking['total_odds']}"] if booking.get("total_odds") else []),
+            "VERIFIED BOOKING CODE (" + provider + "): " + str(booking["code"]),
+            "Bookmaker: " + bookmaker + " | Code verified by load-back.",
+            *([str(bookmaker) + " combined odds: " + str(booking["total_odds"])] if booking.get("total_odds") else []),
             "",
         ])
     else:
         lines.extend([
-            "FANSPORT BOOKING CODE: NOT GENERATED",
-            "Reason: " + str((booking or {}).get("error", "FanSport API key is not configured.")),
+            "BOOKING CODE: NOT GENERATED",
+            "Reason: " + str((booking or {}).get("error", "No configured booking-code provider returned a verified code.")),
             "",
         ])
     lines.extend([
@@ -243,16 +245,31 @@ def main():
             else:
                 for slip, fingerprint in publishable:
                     booking = None
+                    failures = []
                     fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
-                    require_code = os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false").strip().lower() == "true"
                     if fansport_key:
                         try:
                             from fansport_booking import create_fansport_booking_code
                             booking = create_fansport_booking_code(slip, fansport_key)
+                            booking["provider"] = "Manage Bet Codes"
                         except Exception as booking_error:
-                            booking = {"verified": False, "error": str(booking_error)[:500]}
+                            failures.append("FanSport: " + str(booking_error)[:250])
                     else:
-                        booking = {"verified": False, "error": "FANSPORT_MBC_API_KEY is not configured."}
+                        failures.append("FanSport: API key is not configured.")
+                    if not (booking and booking.get("verified") and booking.get("code")):
+                        mybetcode_key = os.getenv("MYBETCODE_API_KEY", "").strip()
+                        if mybetcode_key:
+                            try:
+                                from mybetcode_booking import create_mybetcode_booking_code
+                                booking = create_mybetcode_booking_code(slip, mybetcode_key)
+                            except Exception as booking_error:
+                                failures.append("MyBetCode: " + str(booking_error)[:250])
+                        else:
+                            failures.append("MyBetCode: API key is not configured.")
+                    if not (booking and booking.get("verified") and booking.get("code")):
+                        booking = {"verified": False, "error": " | ".join(failures)}
+                    require_code = os.getenv("REQUIRE_VERIFIED_BOOKING_CODE",
+                        os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false")).strip().lower() == "true"
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
