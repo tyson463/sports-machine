@@ -173,6 +173,15 @@ def user_for_token(connection, token):
     return {"user_id": row["user_id"], "email": row["email"]}
 
 
+def revoke_session(connection, token):
+    if not isinstance(token, str) or not token:
+        return False
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    cursor = connection.execute("DELETE FROM premium_sessions WHERE token_hash = ?", (digest,))
+    connection.commit()
+    return cursor.rowcount == 1
+
+
 def active_subscription(connection, user_id):
     row = connection.execute("""
         SELECT subscription_id, plan_id, status, starts_at, ends_at
