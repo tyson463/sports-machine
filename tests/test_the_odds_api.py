@@ -179,3 +179,27 @@ def test_maps_soccer_btts_market():
     assert adapter.map_provider_markets("football", ["h2h", "totals", "btts"]) == [
         "1x2", "both_teams_to_score", "totals"
     ]
+
+
+def test_sport_discovery_records_remaining_quota_without_spending_credits():
+    def handler(request):
+        return httpx.Response(200, headers={"x-requests-remaining": "0"}, json=[{
+            "key": "basketball_nba", "title": "NBA", "group": "Basketball", "active": True,
+        }])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret", client=client)
+    assert adapter.list_sports()[0]["provider_sport_key"] == "basketball_nba"
+    assert adapter.last_requests_remaining == 0
+    client.close()
+
+
+def test_odds_fetch_updates_remaining_quota_header():
+    def handler(request):
+        return httpx.Response(200, headers={"x-requests-remaining": "17"}, json=_response())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = TheOddsApi(api_key="secret", client=client)
+    adapter.fetch_odds(sport_key="basketball_nba", competition_id="nba", sport="basketball", markets=["h2h"])
+    assert adapter.last_requests_remaining == 17
+    client.close()
