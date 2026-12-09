@@ -13,10 +13,7 @@ on:
       - "provider_sync.py"
       - "push_provider_data.py"
       - "the_odds_api.py"
-      - "sports_market_store.py"
       - "automatic_slip_service.py"
-      - "main.py"
-      - "requirements.txt"
   # One scheduled odds snapshot per day keeps the default footprint conservative.
   # Run manually before important match windows when a fresher snapshot is needed.
   # GitHub Actions schedule uses UTC.
