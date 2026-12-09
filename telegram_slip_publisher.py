@@ -272,7 +272,15 @@ def main():
                         "settlement_status": "PENDING",
                     })
                     _save_ledger(ledger_path, ledger)
-                report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
+                if report["messages_sent"]:
+                    report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
+                elif report["slips_skipped_fansport_unavailable"]:
+                    report.update(
+                        status="no_verified_fansport_booking_code",
+                        message="No Telegram slip was published because FanSport did not return a verified booking code.",
+                    )
+                else:
+                    report.update(status="no_publishable_slips", message="No eligible slip was published.")
     except Exception as error:
         report.update(status="failed", message=str(error))
         report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
