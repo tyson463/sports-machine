@@ -14,6 +14,7 @@ on:
       - "sports_data_contracts.py"
       - "sports_market_store.py"
       - "automatic_slip_service.py"
+      - "multi_sport_slip_service.py"
       - "main.py"
       - "requirements.txt"
   # One scheduled odds snapshot per day keeps the default footprint conservative.
@@ -278,31 +279,31 @@ jobs:
           print(f"Verified deployed storage: {events} event observations, {quotes} market quotes.")
           PY
 
-      - name: Generate automatic football slips from deployed live data
+      - name: Generate automatic multi-sport slips from deployed live data
         if: success() && steps.credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
-            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/football/automatic?horizon_hours=72&run=${GITHUB_RUN_ID}" \
-            -o automatic_football_slips.json
+            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?horizon_hours=72&run=${GITHUB_RUN_ID}" \
+            -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
           import os
           from pathlib import Path
-          data = json.loads(Path("automatic_football_slips.json").read_text())
+          data = json.loads(Path("automatic_multi_sport_slips.json").read_text())
           lines = [
-              "## Automatically generated football slips",
+              "## Automatically generated multi-sport proposals",
               f"- Status: **{data.get('status', 'unknown')}**",
               f"- Eligible match candidates: **{data.get('candidate_count', 0)}**",
               f"- Slips generated: **{data.get('eligible_slip_count', 0)}**",
-              "- Source: fresh The Odds API 1X2 quotes, normalized across bookmakers.",
+              "- Source: fresh multi-sport winner and over/under quotes, normalized across bookmakers.",
               "- Every proposal requires manual review; no bets are placed.",
           ]
           for slip in data.get("slips", []):
               lines.append(f"- Slip {slip['slip_number']}: {slip['leg_count']} legs, combined odds {slip['combined_odds']}, market-derived estimate {slip['estimated_probability']:.2%}")
               for leg in slip.get("legs", []):
-                  lines.append(f"  - {leg['home_team']} v {leg['away_team']}: {leg['selection']} @ {leg['odds']} ({leg['bookmaker_count']} bookmakers)")
+                  lines.append(f"  - {leg['sport_name']} / {leg['competition']}: {leg['participant_a']} v {leg['participant_b']} — {leg['market']} {leg['selection']} @ {leg['odds']} ({leg['bookmaker_count']} bookmakers)")
           lines.append("")
           lines.append(data.get("warning", ""))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
@@ -314,8 +315,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: automatic-football-slips
-          path: automatic_football_slips.json
+          name: automatic-multi-sport-slips
+          path: automatic_multi_sport_slips.json
           if-no-files-found: warn
           retention-days: 30
 
