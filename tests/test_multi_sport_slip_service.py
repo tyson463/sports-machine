@@ -211,3 +211,17 @@ def test_supports_two_way_draw_no_bet_market(db):
     candidate = result["candidate_pool"][0]
     assert candidate["market"] == "draw_no_bet"
     assert candidate["selection"] in {"Boston", "New York"}
+
+
+
+def test_reports_expanded_supported_market_families(db):
+    result = build_multi_sport_slips(
+        db, now=datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    )
+    assert set(result["filters"]["market_families"]) == {
+        "winner", "over_under", "handicap", "double_chance", "binary"
+    }
+    assert {
+        "spread", "asian_handicap", "double_chance", "draw_no_bet",
+        "both_teams_to_score", "totals", "corners", "cards",
+    }.issubset(set(result["filters"]["supported_markets"]))
