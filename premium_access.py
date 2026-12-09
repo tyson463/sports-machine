@@ -358,7 +358,8 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
         return {"status": "failed", "payment_id": row["payment_id"]}
     metadata = _callback_metadata(callback)
     try:
-        callback_amount = int(float(metadata.get("Amount")))
+        amount_value = float(metadata.get("Amount"))
+        callback_amount = int(amount_value) if amount_value.is_integer() else None
     except (TypeError, ValueError):
         callback_amount = None
     receipt = metadata.get("MpesaReceiptNumber")
@@ -378,7 +379,7 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
             result_description="Payment callback received; waiting for Daraja status verification.",
         )
         return {"status": "pending_verification", "payment_id": row["payment_id"]}
-    if str(query_result.get("ResultCode")) != "0" or str(query_result.get("ResponseCode")) not in {"0", "None"}:
+    if str(query_result.get("ResultCode")) != "0" or str(query_result.get("ResponseCode")) != "0":
         _update_payment(
             connection, row["payment_id"], status="pending_verification",
             result_code=query_result.get("ResultCode", "not_confirmed"),
@@ -398,6 +399,14 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
         result_code="0", result_description="Daraja status query confirmed payment.",
     )
     return {"status": "paid", "payment_id": row["payment_id"], "subscription_days": 30}
+
+
+def daraja_is_configured():
+    try:
+        _daraja_config()
+        return True
+    except RuntimeError:
+        return False
 
 
 def premium_monthly_price():
