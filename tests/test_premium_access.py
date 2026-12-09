@@ -280,3 +280,23 @@ def test_pending_payment_lookup_is_scoped_to_user(db):
     premium.create_payment(db, first["user_id"], 499, "254712345678")
     assert premium.pending_payment_for_user(db, first["user_id"]) is not None
     assert premium.pending_payment_for_user(db, second["user_id"]) is None
+
+
+def test_login_rate_limit_activates_after_five_failures_and_clears_on_success(db):
+    email = "customer@example.com"
+    ip = "203.0.113.10"
+    assert not premium.login_is_rate_limited(db, email, ip)
+    for _ in range(5):
+        premium.record_login_failure(db, email, ip)
+    assert premium.login_is_rate_limited(db, email, ip)
+    premium.clear_login_failures(db, email)
+    assert not premium.login_is_rate_limited(db, email, ip)
+
+
+def test_login_rate_limit_uses_hashed_email_and_ip_keys(db):
+    premium.record_login_failure(db, "customer@example.com", "203.0.113.11")
+    row = db.execute("SELECT email_key, ip_key FROM premium_login_attempts").fetchone()
+    assert row["email_key"] != "customer@example.com"
+    assert row["ip_key"] != "203.0.113.11"
+    assert len(row["email_key"]) == 64
+    assert len(row["ip_key"]) == 64
