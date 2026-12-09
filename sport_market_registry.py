@@ -129,18 +129,57 @@ _COMPETITIONS = [
     ("boxing", "boxing_boxing", "Boxing", "International"),
 ]
 
+PROVIDER_MAPPED_MARKETS = {
+    "eng_premier_league": ["1x2"],
+    "eng_championship": ["1x2"],
+    "esp_la_liga": ["1x2"],
+    "ita_serie_a": ["1x2"],
+    "ger_bundesliga": ["1x2"],
+    "fra_ligue_1": ["1x2"],
+    "ned_eredivisie": ["1x2"],
+    "por_primeira_liga": ["1x2"],
+    "sco_premiership": ["1x2"],
+    "uefa_champions_league": ["1x2"],
+    "uefa_europa_league": ["1x2"],
+    "arg_primera": ["1x2"],
+    "usa_mls": ["1x2"],
+    "jpn_j1": ["1x2"],
+    "sau_pro_league": ["1x2"],
+    "tur_super_lig": ["1x2"],
+    "nba": ["moneyline"],
+    "euroleague": ["moneyline"],
+    "ncaa_mens": ["moneyline"],
+    "ncaa_womens": ["moneyline"],
+    "nfl": ["moneyline"],
+    "aussierules_afl": ["match_winner"],
+    "boxing_boxing": ["fight_winner"],
+    "cricket_big_bash": ["match_winner"],
+    "cricket_international_t20": ["match_winner"],
+    "cricket_odi": ["match_winner"],
+    "cricket_test_match": ["match_winner"],
+    "handball_germany_bundesliga": ["match_winner"],
+    "nhl": ["moneyline"],
+    "mma_mixed_martial_arts": ["fight_winner"],
+    "rugby_league_nrl": ["match_winner"],
+    "rugby_union_six_nations": ["match_winner"],
+}
+
 COMPETITIONS = {
     key: {
         "id": key,
         "sport": sport,
         "name": name,
         "region": region,
-        "status": "planned",
-        "data_status": "not_connected",
+        "status": "configured" if key in PROVIDER_MAPPED_MARKETS else "planned",
+        "data_status": "provider_mapped" if key in PROVIDER_MAPPED_MARKETS else "not_connected",
         "historical_depth": None,
         "validation": "not_tested",
-        "markets_enabled": [],
-        "notes": "Catalogue entry only; provider coverage and model performance not established.",
+        "markets_enabled": list(PROVIDER_MAPPED_MARKETS.get(key, [])),
+        "notes": (
+            "Provider mapping is configured; current feed freshness and model validation are checked separately."
+            if key in PROVIDER_MAPPED_MARKETS
+            else "Catalogue entry only; provider coverage and model performance not established."
+        ),
     }
     for sport, key, name, region in _COMPETITIONS
 }
