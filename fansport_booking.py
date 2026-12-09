@@ -49,7 +49,7 @@ def _team_key(value):
     """Normalize verified display-name aliases without fuzzy team matching."""
     text = str(value or "").casefold()
     text = text.replace("`", "").replace("'", "").replace("’", "")
-    text = re.sub(r"(?<=\\w)\\.(?=\\w)", "", text)
+    text = re.sub(r"(?<=\w)\.(?=\w)", "", text)
     parts = re.sub(r"[^a-z0-9]+", " ", text).split()
     suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd", "sk"}
     while parts and parts[-1] in suffixes:
