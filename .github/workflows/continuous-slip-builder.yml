@@ -107,6 +107,9 @@ jobs:
 
       - name: Write run summary
         if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           python - <<'PY'
           import json
@@ -117,7 +120,7 @@ jobs:
           report = json.loads(report_path.read_text()) if report_path.exists() else {}
           lines = [
               "## Continuous Sports Machine slip builder",
-              f"- Candidate fixtures: {data.get('candidate_count', 0)}",
+              f"- Candidate fixtures: {data.get('total_candidate_count', data.get('candidate_count', 0))}",
               f"- Generated and archived proposals: {data.get('total_eligible_slip_count', data.get('eligible_slip_count', 0))}",
               f"- Public preview proposals: {data.get('eligible_slip_count', 0)}",
               f"- Telegram credentials configured: {'yes' if __import__('os').environ.get('TELEGRAM_BOT_TOKEN') and __import__('os').environ.get('TELEGRAM_CHAT_ID') else 'no'}",
