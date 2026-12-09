@@ -201,3 +201,22 @@ def test_slip_snapshot_rejects_invalid_payload_and_history_limit(tmp_path):
             list_slip_snapshots(connection, limit=0)
     finally:
         connection.close()
+
+
+def test_market_quotes_can_omit_wide_payload_for_internal_aggregation(tmp_path):
+    connection = connect(tmp_path / "lean-quotes.sqlite3")
+    try:
+        quote = _quote()
+        quote["payload_json"] = {"provider_payload": "x" * 5000}
+        record_market_quote(connection, quote)
+        rows = list_market_quotes(
+            connection, "nba-game-1", market="spread", include_payload=False
+        )
+        assert len(rows) == 1
+        assert "odds" in rows[0]
+        assert "captured_at" in rows[0]
+        assert "payload_json" not in rows[0]
+        full_rows = list_market_quotes(connection, "nba-game-1", market="spread")
+        assert full_rows[0]["payload_json"]
+    finally:
+        connection.close()
