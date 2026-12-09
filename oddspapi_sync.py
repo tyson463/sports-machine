@@ -442,7 +442,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
 
         connection = connect()
         for sport_id, sport in selected:
-            from_time = now
+            # Leave time for ingestion and slip generation before kickoff.
+            from_time = now + timedelta(minutes=15)
             to_time = now + timedelta(hours=47, minutes=55)
             calls_made += 1
             report["requests_made"] = calls_made
