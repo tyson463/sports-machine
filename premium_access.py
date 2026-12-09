@@ -394,6 +394,13 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
             result_description="Payment callback received; waiting for Daraja status verification.",
         )
         return {"status": "pending_verification", "payment_id": row["payment_id"]}
+    if not isinstance(query_result, dict):
+        _update_payment(
+            connection, row["payment_id"], status="pending_verification",
+            result_code="invalid_daraja_response",
+            result_description="Daraja returned an invalid status response.",
+        )
+        return {"status": "pending_verification", "payment_id": row["payment_id"]}
     query_checkout_id = query_result.get("CheckoutRequestID")
     query_merchant_id = query_result.get("MerchantRequestID")
     identity_matches = (
