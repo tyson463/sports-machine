@@ -163,3 +163,41 @@ def test_market_store_migrates_legacy_quote_table_without_losing_rows(tmp_path):
         assert rows[0]["point"] == ""
     finally:
         connection.close()
+
+
+def test_slip_snapshots_are_persisted_and_deduplicated(tmp_path):
+    from sports_market_store import (
+        get_slip_snapshot, list_slip_snapshots, record_slip_snapshot,
+    )
+    connection = connect(tmp_path / "slip-history.sqlite3")
+    payload = {
+        "generated_at": "2026-12-09T10:00:00Z",
+        "status": "proposed",
+        "filters": {"horizon_hours": 72},
+        "slips": [{"slip_number": 1, "legs": [{"event_id": "event-a"}]}],
+    }
+    try:
+        first = record_slip_snapshot(connection, payload)
+        replay_payload = dict(payload, generated_at="2026-12-09T10:05:00Z")
+        replay = record_slip_snapshot(connection, replay_payload)
+        assert first["inserted"] is True
+        assert replay["inserted"] is False
+        assert first["snapshot_id"] == replay["snapshot_id"]
+        rows = list_slip_snapshots(connection)
+        assert len(rows) == 1
+        assert get_slip_snapshot(connection, first["snapshot_id"])["payload"]["slips"] == payload["slips"]
+        assert get_slip_snapshot(connection, "missing") is None
+    finally:
+        connection.close()
+
+
+def test_slip_snapshot_rejects_invalid_payload_and_history_limit(tmp_path):
+    from sports_market_store import list_slip_snapshots, record_slip_snapshot
+    connection = connect(tmp_path / "slip-history-validation.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="generated_at"):
+            record_slip_snapshot(connection, {"slips": []})
+        with pytest.raises(ValueError, match="limit"):
+            list_slip_snapshots(connection, limit=0)
+    finally:
+        connection.close()
