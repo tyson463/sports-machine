@@ -22,7 +22,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
-      - name: Download the latest verified provider snapshot
+      - name: Download the same fresh verified sportsbook snapshot
         uses: actions/download-artifact@v4
         with:
           name: one-shot-booking-code-delivery
