@@ -351,7 +351,7 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
     if not isinstance(checkout_id, str) or not checkout_id:
         return {"status": "ignored", "reason": "missing_checkout_request_id"}
     row = connection.execute(
-        "SELECT payment_id, user_id, amount_kes, status FROM premium_payments WHERE checkout_request_id = ?",
+        "SELECT payment_id, user_id, amount_kes, status, merchant_request_id FROM premium_payments WHERE checkout_request_id = ?",
         (checkout_id,),
     ).fetchone()
     if row is None:
@@ -388,7 +388,17 @@ def process_stk_callback(connection, payload, *, status_query=query_stk_status):
             result_description="Payment callback received; waiting for Daraja status verification.",
         )
         return {"status": "pending_verification", "payment_id": row["payment_id"]}
-    if str(query_result.get("ResultCode")) != "0" or str(query_result.get("ResponseCode")) != "0":
+    query_checkout_id = query_result.get("CheckoutRequestID")
+    query_merchant_id = query_result.get("MerchantRequestID")
+    identity_matches = (
+        query_checkout_id == checkout_id
+        and (not row["merchant_request_id"] or query_merchant_id == row["merchant_request_id"])
+    )
+    if (
+        str(query_result.get("ResultCode")) != "0"
+        or str(query_result.get("ResponseCode")) != "0"
+        or not identity_matches
+    ):
         _update_payment(
             connection, row["payment_id"], status="pending_verification",
             result_code=query_result.get("ResultCode", "not_confirmed"),
