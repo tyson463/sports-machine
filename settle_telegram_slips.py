@@ -175,12 +175,19 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
                 continue
             event, match_error = _find_score_event(leg, score_events[sport_key])
             if match_error:
-                result = {"status": "REVIEW", "reason": match_error, "checked_at": now.isoformat()}
+                result = {"status": "PENDING", "reason": match_error, "checked_at": now.isoformat()}
                 results.append(result)
                 changed = True
                 continue
             score = parse_final_score(event) if event else None
-            result = settle_leg(leg, score)
+            if event and event.get("completed") is True and score is None:
+                result = {
+                    "status": "REVIEW",
+                    "reason": "Provider marked the fixture complete but did not supply a usable final score.",
+                    "final_score_confirmed": True,
+                }
+            else:
+                result = settle_leg(leg, score)
             result["checked_at"] = now.isoformat()
             if score is not None and event:
                 result.update({
