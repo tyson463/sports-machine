@@ -132,7 +132,7 @@ Initial catalogue now includes 14 sport families:
 - **Lacrosse:** Premier Lacrosse League and NCAA Lacrosse.
 - **MMA and boxing:** fight-winner market catalogues.
 
-The initial implementation is in `sport_market_registry.py`. It exposes `get_sport`, `get_competition`, `list_competitions`, and `coverage_report`. Each competition begins as `planned`, with data marked `not_connected` and validation marked `not_tested`. These are catalogue entries, not claims of live coverage or predictive capability.
+The initial implementation is in `sport_market_registry.py`. It exposes `get_sport`, `get_competition`, `list_competitions`, and `coverage_report`. Competitions with explicit The Odds API mappings are marked `configured` with `provider_mapped` data status and their mapped winner market. Unmapped competitions remain `planned` and `not_connected`. All mapped competitions still have `validation=not_tested`; configured does not mean live data is currently available or the model is validated.
 
 ### Readiness gates
 
