@@ -83,7 +83,7 @@ def _norm(value):
 
 
 def map_competition(sport, tournament_name, category_name=""):
-    """Map only an unambiguous exact tournament alias to a registered competition."""
+    """Map only an exact tournament alias with a compatible country/category."""
     tournament = _norm(tournament_name)
     category = _norm(category_name)
     candidates = []
@@ -93,21 +93,35 @@ def map_competition(sport, tournament_name, category_name=""):
         aliases = ALIASES.get(competition_id, set()) | {item["name"]}
         if tournament in {_norm(value) for value in aliases}:
             candidates.append((competition_id, item))
-    if sport == "rugby":
-        candidates = [
-            pair for pair in candidates
-            if pair[1]["sport"] in {"rugby_league", "rugby_union"}
-        ]
     if not candidates:
         return None
-    if len(candidates) == 1:
-        return candidates[0][0]
-    region_matches = [
-        key for key, item in candidates
-        if _norm(item["region"]) in category or category in _norm(item["region"])
-    ]
-    return region_matches[0] if len(region_matches) == 1 else None
 
+    def category_matches(region):
+        region_key = _norm(region)
+        if region_key == "international":
+            return True
+        aliases = {
+            "united states": {"united states", "usa", "us"},
+            "north america": {"north america", "united states", "usa", "us", "canada"},
+            "t rkiye": {"t rkiye", "turkey", "turkiye"},
+            "europe": {"europe", "international clubs", "international"},
+            "netherlands": {"netherlands", "holland"},
+        }.get(region_key, {region_key})
+        return bool(category) and any(
+            alias == category or alias in category or category in alias
+            for alias in aliases
+        )
+
+    # International competitions often have a broad "International" category.
+    # Regional leagues must match their country so a Lebanese/other Premier
+    # League cannot be mislabeled as England's Premier League.
+    matching = [
+        key for key, item in candidates
+        if category_matches(item["region"])
+    ]
+    if len(matching) == 1:
+        return matching[0]
+    return None
 
 def _market_name(sport, market_type, period=""):
     kind = _norm(market_type).replace(" ", "")
@@ -441,6 +455,8 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                     "start_time": fixture["startTime"],
                     "participant_a": odds.get("participant1Name") or fixture.get("participant1Name"),
                     "participant_b": odds.get("participant2Name") or fixture.get("participant2Name"),
+                    "provider_tournament_name": fixture.get("tournamentName") or odds.get("tournamentName"),
+                    "provider_category_name": fixture.get("categoryName") or odds.get("categoryName"),
                     "status": "scheduled",
                     "provider": PROVIDER,
                     "source_observed_at": now.isoformat(),
