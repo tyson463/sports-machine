@@ -451,7 +451,8 @@ def sports_event_market_movement(
     try:
         try:
             quotes = list_market_quotes(
-                connection, event_id, market=market, limit=limit
+                connection, event_id, market=market, limit=limit,
+                include_payload=False,
             )
             if selection is not None:
                 quotes = [row for row in quotes if row["selection"] == selection]
