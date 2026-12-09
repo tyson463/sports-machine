@@ -77,7 +77,7 @@ def test_sports_without_fresh_quotes_are_reported_not_fabricated(db):
     assert result["status"] == "no_qualifying_slips"
     assert result["candidate_pool"] == []
     assert result["sport_coverage"]["basketball"]["status"] == "no_qualifying_live_data"
-    assert result["automated_bet_placement"] if "automated_bet_placement" in result else True
+    assert result["automated_bet_placement"] is False
 
 
 def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
@@ -94,3 +94,12 @@ def test_unknown_sport_filter_is_rejected(db):
         build_multi_sport_slips(
             db, now=datetime(2026, 12, 9, 10, tzinfo=timezone.utc), sports=["esports"]
         )
+
+def test_cricket_draw_is_included_in_three_way_match_winner_consensus(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="test-match", sport="cricket",
+         competition="cricket_test_match", a="India", b="Australia",
+         market="match_winner",
+         outcomes=[("India", 1.7, None), ("Australia", 3.5, None), ("Draw", 3.5, None)])
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_pool"] == []
