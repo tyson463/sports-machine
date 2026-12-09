@@ -182,6 +182,7 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
 
     by_book = []
     prices = defaultdict(list)
+    price_timestamps = defaultdict(list)
     accepted = []
     for bookmaker, raw_outcomes in bookmaker_quotes.items():
         outcomes = {}
@@ -203,6 +204,7 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         for name, item in outcomes.items():
             if name in required:
                 prices[name].append(item[1])
+                price_timestamps[name].append(item[0])
         accepted.append(bookmaker)
 
     if len(accepted) < min_bookmakers:
@@ -254,6 +256,7 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         "point": float(point) if point else None,
         "selection": selection,
         "odds": round(odds, 4),
+        "price_checked_at": max(price_timestamps[chosen]).isoformat(),
         "market_consensus_probability": round(probability, 6),
         "bookmaker_count": len(accepted),
         "bookmakers": sorted(accepted),
