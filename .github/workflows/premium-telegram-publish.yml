@@ -25,6 +25,6 @@ jobs:
           fi
           curl --fail-with-body --silent --show-error \
             --retry 3 --retry-all-errors --retry-delay 10 --max-time 90 \
-            -X POST "https://sports-machine-3.onrender.com/internal/telegram/publish-latest" \
+            -X POST "https://sports-machine-production.onrender.com/internal/telegram/publish-latest" \
             -H "Authorization: Bearer ${DELIVERY_TOKEN}" \
             -H "Accept: application/json"
