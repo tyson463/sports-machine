@@ -110,9 +110,6 @@ def _find_market(leg, event):
                     "event_id": event["event_id"],
                     "home_team": event.get("home", leg["participant_a"]),
                     "away_team": event.get("away", leg["participant_b"]),
-                    "market": market.get("canonical_market") or market.get("name"),
-                    "outcome": outcome.get("canonical_outcome") or outcome.get("name"),
-                    "line": line,
                     "odds": str(outcome.get("odds") or leg.get("odds")),
                     "key": outcome["key"],
                 }
