@@ -19,11 +19,13 @@ from sports_market_store import connect, record_event, record_market_quote
 BASE_URL = "https://api.oddspapi.io/v4"
 PROVIDER = "oddspapi"
 SPORT_ROTATION = [
+    # Put the active winter sport at the end of the cycle. On this date the
+    # rotation starts at the final slot, then covers football and basketball.
     (10, "football"), (11, "basketball"), (12, "tennis"),
-    (13, "baseball"), (14, "american_football"), (15, "ice_hockey"),
+    (13, "baseball"), (14, "american_football"), (38, "lacrosse"),
     (20, "mma"), (21, "boxing"), (22, "handball"),
     (26, "rugby"), (27, "cricket"), (31, "aussie_rules"),
-    (38, "lacrosse"),
+    (15, "ice_hockey"),
 ]
 DEFAULT_REQUEST_BUDGET = 8
 DEFAULT_MAX_ODDS_REQUESTS = 3
