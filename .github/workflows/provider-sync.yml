@@ -4,11 +4,8 @@ on:
   # Provider refresh is intentionally scheduled/manual only.
   # Code pushes must never spend live odds-provider credits.
   schedule:
-    # Three quota-guarded refresh windows per UTC day. OddsPapi rotates
-    # sports by window; The Odds API remains a once-daily refresh.
+    # One controlled refresh per day; provider-native quota guards stay active.
     - cron: "17 6 * * *"
-    - cron: "17 14 * * *"
-    - cron: "17 22 * * *"
   workflow_dispatch:
 
 permissions:
@@ -86,7 +83,7 @@ jobs:
           PY
 
       - name: Discover all provider sports and sync explicitly mapped competitions
-        if: steps.credentials.outputs.configured == 'true' && (github.event_name != 'schedule' || github.event.schedule == '17 6 * * *')
+        if: steps.credentials.outputs.configured == 'true'
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_MAPPINGS: ${{ vars.THE_ODDS_API_MAPPINGS || '[{"competition_id":"eng_premier_league","sport":"football","provider_sport_key":"soccer_epl","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"eng_championship","sport":"football","provider_sport_key":"soccer_efl_champ","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"esp_la_liga","sport":"football","provider_sport_key":"soccer_spain_la_liga","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"ita_serie_a","sport":"football","provider_sport_key":"soccer_italy_serie_a","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"ger_bundesliga","sport":"football","provider_sport_key":"soccer_germany_bundesliga","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"fra_ligue_1","sport":"football","provider_sport_key":"soccer_france_ligue_one","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"ned_eredivisie","sport":"football","provider_sport_key":"soccer_netherlands_eredivisie","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"por_primeira_liga","sport":"football","provider_sport_key":"soccer_portugal_primeira_liga","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"sco_premiership","sport":"football","provider_sport_key":"soccer_spl","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"uefa_champions_league","sport":"football","provider_sport_key":"soccer_uefa_champs_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"uefa_europa_league","sport":"football","provider_sport_key":"soccer_uefa_europa_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"arg_primera","sport":"football","provider_sport_key":"soccer_argentina_primera_division","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"usa_mls","sport":"football","provider_sport_key":"soccer_usa_mls","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"jpn_j1","sport":"football","provider_sport_key":"soccer_japan_j_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"sau_pro_league","sport":"football","provider_sport_key":"soccer_saudi_arabia_pro_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"tur_super_lig","sport":"football","provider_sport_key":"soccer_turkey_super_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"nba","sport":"basketball","provider_sport_key":"basketball_nba","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"euroleague","sport":"basketball","provider_sport_key":"basketball_euroleague","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"ncaa_mens","sport":"basketball","provider_sport_key":"basketball_ncaab","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"ncaa_womens","sport":"basketball","provider_sport_key":"basketball_wncaab","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"nfl","sport":"american_football","provider_sport_key":"americanfootball_nfl","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"aussierules_afl","sport":"aussie_rules","provider_sport_key":"aussierules_afl","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"boxing_boxing","sport":"boxing","provider_sport_key":"boxing_boxing","markets":["fight_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_big_bash","sport":"cricket","provider_sport_key":"cricket_big_bash","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_international_t20","sport":"cricket","provider_sport_key":"cricket_international_t20","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_odi","sport":"cricket","provider_sport_key":"cricket_odi","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_test_match","sport":"cricket","provider_sport_key":"cricket_test_match","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"handball_germany_bundesliga","sport":"handball","provider_sport_key":"handball_germany_bundesliga","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"nhl","sport":"ice_hockey","provider_sport_key":"icehockey_nhl","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"mma_mixed_martial_arts","sport":"mma","provider_sport_key":"mma_mixed_martial_arts","markets":["fight_winner"],"provider_markets":["h2h"]},{"competition_id":"rugby_league_nrl","sport":"rugby_league","provider_sport_key":"rugbyleague_nrl","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"rugby_union_six_nations","sport":"rugby_union","provider_sport_key":"rugbyunion_six_nations","markets":["match_winner"],"provider_markets":["h2h"]}]' }}
@@ -94,23 +91,6 @@ jobs:
           THE_ODDS_API_EVENT_MAPPINGS: ${{ vars.THE_ODDS_API_EVENT_MAPPINGS || '[]' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python provider_sync.py
-
-      - name: Record The Odds API skip in secondary refresh windows
-        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'schedule' && github.event.schedule != '17 6 * * *'
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          Path("provider_discovery.json").write_text(json.dumps({
-              "provider": "the_odds_api",
-              "status": "scheduled_quota_preserving_skip",
-              "sports_discovered": 0,
-              "mappings_configured": 0,
-              "events_inserted": 0,
-              "quotes_inserted": 0,
-              "message": "The Odds API refresh runs once daily. This secondary window is reserved for quota-aware OddsPapi rotation."
-          }, indent=2, sort_keys=True))
-          PY
 
       - name: Check OddsPapi credential
         id: oddspapi_credentials
