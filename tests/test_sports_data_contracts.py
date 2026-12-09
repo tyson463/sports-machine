@@ -127,10 +127,14 @@ def test_normalized_event_can_be_validated_again_without_losing_metadata():
         "status": "scheduled",
         "provider": "feed",
         "source_observed_at": "2026-12-08T15:00:00Z",
+        "provider_tournament_name": "NBA",
+        "provider_category_name": "USA",
     }
     normalized = validate_event_payload(event)
     normalized_again = validate_event_payload(normalized)
     assert normalized_again == normalized
+    assert normalized["provider_tournament_name"] == "NBA"
+    assert normalized["provider_category_name"] == "USA"
 
 
 @pytest.mark.parametrize("field", ["event_id", "competition_id", "sport", "status"])
