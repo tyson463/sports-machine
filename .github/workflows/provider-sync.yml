@@ -453,6 +453,16 @@ jobs:
           print(f"Automatic slip generation: {data.get('status')}; {data.get('eligible_slip_count', 0)} proposals.")
           PY
 
+      - name: Refresh Telegram duplicate ledger from latest main
+        if: steps.any_provider_credentials.outputs.configured == 'true'
+        run: |
+          git fetch origin main
+          if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
+            git show origin/main:telegram_published_slips.json > telegram_published_slips.json
+          else
+            printf '{"version": 1, "published": []}\n' > telegram_published_slips.json
+          fi
+
       - name: Publish exactly-three-leg multi-sport slips to business Telegram
         id: telegram_publish
         if: success() && steps.any_provider_credentials.outputs.configured == 'true'
@@ -502,12 +512,27 @@ jobs:
               if not fingerprint:
                   continue
               if fingerprint in positions:
-                  merged[positions[fingerprint]].update(item)
+                  existing = merged[positions[fingerprint]]
+                  existing_time = str(existing.get("published_at") or "")
+                  item_time = str(item.get("published_at") or "")
+                  if item_time > existing_time:
+                      existing.update(item)
+                  receipt_ids = set(existing.get("message_ids", []))
+                  receipt_ids.update(item.get("message_ids", []))
+                  if existing.get("message_id") is not None:
+                      receipt_ids.add(existing["message_id"])
+                  if item.get("message_id") is not None:
+                      receipt_ids.add(item["message_id"])
+                  existing["message_ids"] = sorted(receipt_ids, key=str)
+                  for key in ("result_notified", "leg_results", "settlement_status"):
+                      value = item.get(key)
+                      if value not in (None, False, [], "PENDING"):
+                          existing[key] = value
               else:
                   positions[fingerprint] = len(merged)
                   merged.append(item)
           Path("merged_publication_ledger.json").write_text(
-            json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n"
+            json.dumps({"version": 1, "published": merged}, indent=2, sort_keys=True) + "\n"
           )
           PY
             git reset --hard origin/main
