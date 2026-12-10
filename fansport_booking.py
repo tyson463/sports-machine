@@ -226,6 +226,7 @@ def _kenya_bookmaker_targets(api_key):
         }
         kenya_capable = bool(country_codes.intersection({"ke", "kenya"})) or key.endswith("_ke") or key == "fansport"
         if not kenya_capable:
+            continue
         if not all(item.get(flag) is True for flag in (
             "supports_book", "supports_search", "supports_markets", "supports_resolve"
         )):
