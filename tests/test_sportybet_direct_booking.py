@@ -79,3 +79,10 @@ def test_loadback_requires_three_available_legs(monkeypatch):
         assert "load-back" in str(exc)
     else:
         raise AssertionError("incomplete load-back was accepted")
+
+
+def test_team_key_normalizes_known_bookmaker_name_variants():
+    assert provider._team_key("Hapoel Be'er Sheva") == provider._team_key("Hapoel Beer Sheva")
+    assert provider._team_key("AZ Alkmaar") == provider._team_key("AZ")
+    assert provider._team_key("Juventus Turin") == provider._team_key("Juventus")
+    assert provider._team_key("SK Sturm Graz") == provider._team_key("Sturm Graz")
