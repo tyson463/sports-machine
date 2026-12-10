@@ -118,6 +118,8 @@ def _event_teams(event):
     competitors = event.get("competitors") or event.get("participants") or []
     if (not home or not away) and len(competitors) >= 2:
         for row in competitors:
+            if not isinstance(row, dict):
+                continue
             side = _normal(row.get("qualifier") or row.get("position") or row.get("type"))
             name = row.get("name")
             if side == "1" or "home" in side:
