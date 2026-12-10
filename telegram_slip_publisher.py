@@ -143,6 +143,15 @@ def _format_slip(slip, generated_at, booking=None):
             "Reason: " + str((booking or {}).get("error", "No configured booking-code provider returned a verified code.")),
             "",
         ])
+    for extra in booking.get("additional_codes", []) if isinstance(booking, dict) else []:
+        if isinstance(extra, dict) and extra.get("verified") is True and extra.get("code"):
+            lines.extend([
+                "VERIFIED BOOKING CODE (" + str(extra.get("bookmaker") or "other bookmaker") + "): " + str(extra["code"]),
+                "Source: " + str(extra.get("provider") or "conversion provider")
+                + " | All " + str(extra.get("selection_count")) + " selections retained.",
+                *(["Load slip: " + str(extra["target_url"])] if extra.get("target_url") else []),
+                "",
+            ])
     lines.extend([
         "Research proposal only • Human review required • No bets are placed.",
         "Research odds are a multi-bookmaker snapshot, not a guarantee or validated prediction.",
@@ -381,6 +390,31 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                         active_cooldowns[key_id] = (
                             datetime.now(timezone.utc) + timedelta(hours=24)
                         ).isoformat()
+
+    # Optional free-tier fan-out: convert a verified SportyBet code to Melbet.
+    # Check remaining quota before the single conversion POST; reject partial conversions.
+    argbet_key = os.getenv("ARGBET_API_KEY", "").strip()
+    if _booking_is_verified(booking) and argbet_key:
+        try:
+            from argbet_conversion import convert_verified_code
+            source = dict(booking)
+            if not source.get("bookmaker_key"):
+                source["bookmaker_key"] = {
+                    "SportyBet Kenya": "sportybet",
+                    "SportyBet": "sportybet",
+                    "sportybet:ke": "sportybet",
+                    "sportybet_ke": "sportybet",
+                }.get(str(source.get("bookmaker") or "").strip().casefold(), "")
+            converted = convert_verified_code(
+                source, "melbet", expected_legs=len(slip.get("legs") or []),
+                api_key=argbet_key,
+            )
+            booking.setdefault("additional_codes", []).append(converted)
+        except Exception as error:
+            failures.append({
+                "provider": "Argb​​et → Melbet".replace("\u200b", ""),
+                "error": _safe_booking_error(error),
+            })
 
     if not _booking_is_verified(booking):
         summary = " | ".join(
