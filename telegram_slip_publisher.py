@@ -772,6 +772,12 @@ def main():
         raise
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
     print("Telegram slip delivery:", report["status"])
+    if report.get("daily_queue_date"):
+        print(
+            "Daily queue:", report["daily_queue_date"],
+            "| pending:", report.get("daily_queue_pending", 0),
+            "| total:", report.get("daily_queue_total", 0),
+        )
     print("Available:", report["slips_available"],
           "| rejected:", report["slips_rejected_not_three_legs"],
           "| sent:", report["messages_sent"])
