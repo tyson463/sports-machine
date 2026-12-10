@@ -43,8 +43,15 @@ def test_market_resolver_rejects_ambiguous_duplicate_outcomes(monkeypatch):
         raise AssertionError("ambiguous outcome must be rejected")
 
 
-def test_readback_ids_extracts_only_returned_selection_identifiers():
-    assert adapter._readback_ids({"items": [{"selections": [{"id": "p1"}, {"priceId": "p2"}, "p3"]}]}) == ["p1", "p2", "p3"]
+def test_readback_verifies_exact_selection_count_and_market_ids():
+    payload = {"items": [{"selections": [
+        {"market": {"typeId": "3743"}, "selectionInfo": {}},
+        {"market": {"typeId": "3743"}, "selectionInfo": {}},
+        {"market": {"typeId": "3743"}, "selectionInfo": {}},
+    ]}]}
+    rows = adapter._readback_rows(payload)
+    assert len(rows) == 3
+    assert adapter._readback_market_ids(rows) == ["3743", "3743", "3743"]
 
 
 def test_betpawa_rejects_started_fixtures_before_any_network(monkeypatch):
@@ -86,7 +93,11 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
             assert payload["selections"]["selections"][0]["selections"] == ["p1", "p2", "p3"]
             return {"code": "BP12345"}
         if method == "GET" and path == "v3/booking-number/BP12345":
-            return {"items": [{"selections": [{"id": "p1"}, {"id": "p2"}, {"id": "p3"}]}]}
+            return {"items": [{"selections": [
+                {"market": {"typeId": "3743"}, "selectionInfo": {}},
+                {"market": {"typeId": "3743"}, "selectionInfo": {}},
+                {"market": {"typeId": "3743"}, "selectionInfo": {}},
+            ]}]}
         raise AssertionError((method, path, payload))
 
     monkeypatch.setattr(adapter, "_request", fake_request)
