@@ -1310,6 +1310,9 @@
       "fingerprint": "ccd097ed9a7fb37ea9d5dac007cde45e028acd9578fcf935a8874aa8638e7322",
       "leg_results": [],
       "message_id": 27,
+      "message_ids": [
+        27
+      ],
       "published_at": "2026-12-10T07:30:52.697329+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
