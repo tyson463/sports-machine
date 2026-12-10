@@ -679,8 +679,17 @@ def build_automatic_multi_sport_slip_proposals(
     sports: str = None,
     markets: str = None,
     preview: bool = True,
+    authorization: str = Header(default=""),
 ):
-    """Build proposals across registered sports; public callers receive a limited preview."""
+    """Build public previews; the full internal feed requires the service bearer token."""
+    if not preview:
+        expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+        scheme, _, supplied_token = (authorization or "").partition(" ")
+        if not expected_token:
+            raise HTTPException(status_code=503, detail="Internal slip feed is not configured.")
+        if (scheme.lower() != "bearer" or not supplied_token
+                or not hmac.compare_digest(supplied_token, expected_token)):
+            raise HTTPException(status_code=401, detail="A valid internal bearer token is required for the full slip feed.")
     connection = connect_sports_market_db()
     try:
         try:
