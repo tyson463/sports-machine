@@ -345,4 +345,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print("enabled=false")
         print("status=unavailable")
-        print("detail=" + str(exc)[:250])
+        print("detail=" + str(exc)[:250], file=sys.stderr)
