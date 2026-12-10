@@ -95,6 +95,7 @@ def _ledger_states(path):
 def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=False):
     """Create today's Nairobi-date queue once; reconcile receipts on every run."""
     today = _now().astimezone(NAIROBI).date().isoformat()
+    queue_file_exists = Path(queue_path).exists()
     queue = _read_json(queue_path, {
         "version": 1,
         "timezone": "Africa/Nairobi",
@@ -103,6 +104,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         "items": [],
         "history": [],
     })
+    dirty = not queue_file_exists
     if queue.get("version") != 1 or not isinstance(queue.get("items"), list):
         raise ValueError("Daily slip queue schema is invalid; refusing to overwrite it.")
 
@@ -123,6 +125,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             "items": [],
             "history": history[-7:],
         }
+        dirty = True
 
     source = Path(source_path)
     should_ingest = not queue.get("generated_at") or force_rebuild
@@ -165,10 +168,14 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         queue["generator_candidate_count"] = len(slips)
         queue["queue_added_count"] = added
         queue["queue_rejected_count"] = rejected
+        queue.pop("awaiting_daily_generation", None)
+        dirty = True
     elif should_ingest and not source.exists():
         # A midnight refresh can arrive before the daily producer starts.
         # Keep an empty, retryable queue until generator output becomes available.
-        queue["awaiting_daily_generation"] = True
+        if not queue.get("awaiting_daily_generation"):
+            queue["awaiting_daily_generation"] = True
+            dirty = True
 
     # Reconcile delivery receipts after every run so a restart cannot resend a slip.
     states = _ledger_states(ledger_path)
@@ -177,8 +184,10 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         if state in {"sent", "unknown"} and item.get("status") == "pending":
             item["status"] = state
             item["updated_at"] = _now().isoformat()
-    queue["updated_at"] = _now().isoformat()
-    _write_json(queue_path, queue)
+            dirty = True
+    if dirty:
+        queue["updated_at"] = _now().isoformat()
+        _write_json(queue_path, queue)
     return queue
 
 
