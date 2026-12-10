@@ -1,0 +1,82 @@
+name: Bookmaker Public Market Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/bookmaker-market-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Probe BetPawa and SportyBet public pre-match markets
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import quote
+          from betpawa_direct_booking import _request as betpawa_request
+          from sportybet_direct_booking import _fixtures, _events
+
+          now = datetime.now(timezone.utc)
+          query = {"queries": [{
+              "query": {
+                  "eventType": "UPCOMING",
+                  "categories": ["2"],
+                  "zones": {},
+                  "hasOdds": True,
+                  "startTime": {
+                      "gte": now.isoformat(),
+                      "lt": (now + timedelta(hours=72)).isoformat()
+                  }
+              },
+              "view": {"marketTypes": ["3743", "28000810", "28000850", "4693", "1096755", "3795"]},
+              "skip": 0,
+              "take": 20
+          }]}
+          path = "v4/events/lists/by-queries?q=" + quote(json.dumps(query, separators=(",", ":")))
+          betpawa_payload = betpawa_request("GET", path)
+          envelope = betpawa_payload.get("responses")
+          if not isinstance(envelope, list) or not envelope or not isinstance(envelope[0], dict):
+              raise SystemExit("BetPawa list response envelope was not recognized.")
+          betpawa_events = envelope[0].get("responses", [])
+          print("BetPawa upcoming fixtures with odds:", len(betpawa_events) if isinstance(betpawa_events, list) else "invalid")
+          if isinstance(betpawa_events, list) and betpawa_events:
+              first = betpawa_events[0]
+              print("BetPawa list event fields:", ",".join(sorted(first.keys())))
+              detail = betpawa_request("GET", "v4/events/" + str(first["id"]))
+              print("BetPawa detail fields:", ",".join(sorted(detail.keys())))
+              markets = detail.get("markets") or []
+              print("BetPawa detail markets:", len(markets))
+              for market in markets[:4]:
+                  market_type = market.get("marketType") or {}
+                  rows = market.get("row") or []
+                  prices = rows[0].get("prices") or [] if rows else []
+                  print("BetPawa market:", market_type.get("displayName"), "| outcomes:", [
+                      {"name": p.get("name"), "odds": p.get("odds")} for p in prices[:3]
+                  ])
+
+          sporty_payload = _fixtures()
+          sporty_events = _events(sporty_payload)
+          print("SportyBet Kenya upcoming fixtures:", len(sporty_events))
+          if sporty_events:
+              first = next((e for e in sporty_events if e.get("markets")), sporty_events[0])
+              print("SportyBet event fields:", ",".join(sorted(first.keys())))
+              markets = first.get("markets") or []
+              print("SportyBet event markets:", len(markets))
+              for market in markets[:4]:
+                  outcomes = market.get("outcomes") or []
+                  print("SportyBet market:", market.get("desc"), "| outcomes:", [
+                      {"desc": o.get("desc"), "odds": o.get("odds"), "id": o.get("id")}
+                      for o in outcomes[:3]
+                  ])
+          PY
