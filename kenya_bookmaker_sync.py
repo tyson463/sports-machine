@@ -13,7 +13,7 @@ from pathlib import Path
 
 from betpawa_direct_booking import _request as betpawa_request, _search_events
 from event_identity import canonical_event_id
-from oddspapi_sync import map_competition
+from sportybet_sync import _competition_id
 from sportybet_direct_booking import _fixtures
 from sports_data_contracts import validate_event_payload, validate_market_quote
 
@@ -48,8 +48,8 @@ def _competition(tournament, event):
         tournament.get("categoryName") or category.get("name")
         or event.get("categoryName") or ""
     )
-    return str(competition_name), str(category_name), map_competition(
-        "football", str(competition_name), str(category_name)
+    return str(competition_name), str(category_name), _competition_id(
+        str(competition_name), str(category_name)
     )
 
 
