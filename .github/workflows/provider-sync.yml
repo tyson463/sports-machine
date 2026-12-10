@@ -422,7 +422,7 @@ jobs:
           retention-days: 30
 
       - name: Generate automatic multi-sport slips from deployed live data
-        if: success() && steps.any_provider_credentials.outputs.configured == 'true' && steps.quote_freshness.outputs.fresh == 'true'
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
@@ -455,7 +455,7 @@ jobs:
 
       - name: Publish exactly-three-leg multi-sport slips to business Telegram
         id: telegram_publish
-        if: success() && steps.any_provider_credentials.outputs.configured == 'true' && steps.quote_freshness.outputs.fresh == 'true'
+        if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
