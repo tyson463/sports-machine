@@ -523,6 +523,11 @@ def main():
     source = Path(os.getenv("SLIPS_JSON", "automatic_multi_sport_slips.json"))
     report_path = Path(os.getenv("TELEGRAM_DELIVERY_REPORT", "telegram_slip_delivery.json"))
     ledger_path = Path(os.getenv("TELEGRAM_PUBLISHED_LEDGER", "telegram_published_slips.json"))
+    cache_path = Path(os.getenv("BOOKING_CODE_CACHE_FILE", "booking_code_cache.json"))
+    code_cache = _load_booking_code_cache(cache_path)
+    report.setdefault("booking_codes_created", 0)
+    report.setdefault("booking_code_cache_hits", 0)
+    report.setdefault("slips_skipped_delivery_unknown", 0)
     try:
         if not token or not chat_id:
             report["message"] = "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured."
