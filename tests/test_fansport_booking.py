@@ -369,6 +369,12 @@ def test_all_registered_sports_map_to_provider_sport_slugs(label, expected):
 
 
 
+def test_team_key_maps_verified_saudi_club_display_variants():
+    assert fb._team_key("Al-Qadsiah") == fb._team_key("Al-Qadisiyah")
+    assert fb._team_key("Al-Fateh") == fb._team_key("Al-Fateh Al-Ahsa")
+    assert fb._team_key("Al-Hilal") == fb._team_key("Al Hilal SFC")
+
+
 def test_team_key_maps_verified_euroleague_display_aliases():
     assert fb._team_key("BC Zalgiris Kaunas") == fb._team_key("Zalgiris")
     assert fb._team_key("Baskonia Vitoria-Gasteiz") == fb._team_key("Saski Baskonia")
