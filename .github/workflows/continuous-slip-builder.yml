@@ -8,6 +8,8 @@ on:
       - "telegram_slip_publisher.py"
       - "fansport_booking.py"
       - "sportybet_direct_booking.py"
+      - "sportybet_sync.py"
+      - "tests/test_sportybet_sync.py"
       - "betpawa_direct_booking.py"
       - "tests/test_betpawa_direct_booking.py"
       - "argbet_conversion.py"
