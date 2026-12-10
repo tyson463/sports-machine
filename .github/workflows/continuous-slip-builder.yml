@@ -55,7 +55,7 @@ jobs:
           path: booking_provider_cooldowns.json
           key: sports-machine-booking-cooldowns-${{ steps.booking_cooldown_key.outputs.date }}-${{ github.run_id }}
           restore-keys: |
-            sports-machine-booking-cooldowns-${{ steps.booking_cooldown_key.outputs.date }}-
+            sports-machine-booking-cooldowns-
 
 
       - name: Check Telegram credentials
