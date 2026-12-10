@@ -66,9 +66,9 @@ def configuration_message():
         "service": "Sports Machine",
         "configuration_status": "configured_pending_live_run_verification",
         "message": (
-            "Sports Machine is configured to refresh mapped football odds daily "
-            "and generate unapproved slip proposals from eligible fixtures in the "
-            "rolling next 72 hours."
+            "Sports Machine attempts a PinnFeed football and tennis refresh every 15 minutes when available "
+            "and generates unapproved slip proposals every 15 minutes from eligible stored quotes. "
+            "Provider refresh failures do not stop slip generation."
         ),
         "schedule": {
             "provider_refresh": {
@@ -86,9 +86,9 @@ def configuration_message():
             "horizon_hours": 72,
             "max_quote_age_minutes": 360,
             "minimum_bookmakers": 3,
-            "markets": ["1x2", "double_chance"],
+            "markets": "sport-specific supported mapped markets",
             "combined_odds_range": [2.50, 3.00],
-            "requires_qualifying_live_data": True,
+            "requires_eligible_stored_quotes": True,
         },
         "provider_scope": {
             "configured_providers": ["The Odds API (quota gated)", "OddsPapi (quota gated)", "PinnFeed (soccer and tennis best effort)"],
@@ -102,8 +102,8 @@ def configuration_message():
         },
         "verification_note": (
             "This endpoint reports configuration, not successful execution. "
-            "Check the latest provider-sync run and generated slip artifact "
-            "to confirm each daily run completed."
+            "Check the latest continuous slip-builder artifact and provider refresh report "
+            "to confirm each scheduled run completed."
         ),
     }
 
