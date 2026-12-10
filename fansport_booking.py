@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import json
 import re
 import os
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -56,6 +57,8 @@ def _normal(value):
 def _team_key(value):
     """Normalize verified display-name aliases without fuzzy team matching."""
     text = str(value or "").casefold()
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(char for char in text if not unicodedata.combining(char))
     text = text.replace("`", "").replace("'", "").replace("’", "")
     text = re.sub(r"(?<=\w)\.(?=\w)", "", text)
     parts = re.sub(r"[^a-z0-9]+", " ", text).split()
@@ -73,6 +76,8 @@ def _team_key(value):
         parts = ["al", "qadsiah"]
     if parts in (["al", "fateh", "al", "ahsa"], ["al", "fateh", "al", "hasa"]):
         parts = ["al", "fateh"]
+    if parts in (["al", "hilal", "riyadh"], ["al", "hilal", "saudi"]):
+        parts = ["al", "hilal"]
     # Common official/display variants returned by the bookmaker catalogue.
     # Exact aliases verified against the bookmaker event index.
     if parts in (["az", "alkmaar"], ["alkmaar"]):
