@@ -2713,6 +2713,138 @@
         ],
         "status": "proposed"
       }
+    },
+    {
+      "event_ids": [
+        "fixture:1dd9bb6ed5ecf09da0be32e7",
+        "sportybet:sr:match:72221484",
+        "sportybet:sr:match:72513372"
+      ],
+      "fingerprint": "ab3b56c687a628901e6a33d3a2c97734be9de50d21bb0bf018285bc9d84e01a6",
+      "leg_results": [],
+      "message_id": 36,
+      "published_at": "2026-12-10T10:21:34.655900+00:00",
+      "result_notified": false,
+      "settlement_status": "PENDING",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 12.7017,
+        "estimated_probability": 0.071697,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Eintracht Frankfurt",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 1,
+            "bookmakers": [
+              "sportybet kenya"
+            ],
+            "candidate_id": "ccb50aececbb8981ea2b348d",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "sportybet:sr:match:72513372",
+            "home_team": "Borussia M\u00b4gladbach",
+            "kickoff": "2026-12-12T17:30:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "LOWER",
+            "market_consensus_probability": 0.419812,
+            "market_price_edge": -0.034432,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 2.3,
+            "model_validation": "not_claimed",
+            "odds": 2.3,
+            "participant_a": "Borussia M\u00b4gladbach",
+            "participant_b": "Eintracht Frankfurt",
+            "point": null,
+            "price_checked_at": "2026-12-10T10:16:33.813655+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "single_bookmaker_no_vig_implied_probability",
+            "selection": "Eintracht Frankfurt",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Brentford",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 1,
+            "bookmakers": [
+              "sportybet kenya"
+            ],
+            "candidate_id": "37b11c2be2759bfc45cb6fdb",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "sportybet:sr:match:72221484",
+            "home_team": "Fulham",
+            "kickoff": "2026-12-12T15:00:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "LOWER",
+            "market_consensus_probability": 0.414793,
+            "market_price_edge": -0.025237,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 2.35,
+            "model_validation": "not_claimed",
+            "odds": 2.35,
+            "participant_a": "Fulham",
+            "participant_b": "Brentford",
+            "point": null,
+            "price_checked_at": "2026-12-10T10:16:33.813655+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "single_bookmaker_no_vig_implied_probability",
+            "selection": "Brentford",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "SV 07 Elversberg",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 1,
+            "bookmakers": [
+              "sportybet kenya"
+            ],
+            "candidate_id": "0ad533e0e6eb37e9ed2c9ff3",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:1dd9bb6ed5ecf09da0be32e7",
+            "home_team": "Paderborn",
+            "kickoff": "2026-12-12T14:30:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "LOWER",
+            "market_consensus_probability": 0.411732,
+            "market_price_edge": -0.03243,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 2.35,
+            "model_validation": "not_claimed",
+            "odds": 2.35,
+            "participant_a": "Paderborn",
+            "participant_b": "SV 07 Elversberg",
+            "point": null,
+            "price_checked_at": "2026-12-10T10:21:21.533282+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "single_bookmaker_no_vig_implied_probability",
+            "selection": "Paderborn",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "LOWER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "VERY_HIGH_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 9,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      }
     }
   ],
   "version": 1
