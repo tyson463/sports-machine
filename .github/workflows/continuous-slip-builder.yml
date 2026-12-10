@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "telegram_slip_publisher.py"
+      - "daily_slip_queue.py"
+      - "tests/test_daily_slip_queue.py"
       - "fansport_booking.py"
       - "sportybet_direct_booking.py"
       - "sportybet_sync.py"
