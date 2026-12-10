@@ -43,6 +43,11 @@ def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
     def fake_request(path, key, payload=None, timeout=25):
         if path.startswith("/usage"):
             return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
+        if path == "/bookmakers":
+            return {"bookmakers": [
+                {"key": "fansport", "name": "FanSport", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+                {"key": "sportybet_ke", "name": "SportyBet Kenya", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+            ]}
         calls.append((path, payload))
         if path == "/events/search":
             events = []
@@ -137,6 +142,11 @@ def test_exact_fixture_match_accepts_common_club_suffix_differences(monkeypatch)
     def fake_request(path, key, payload=None, timeout=25):
         if path.startswith("/usage"):
             return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
+        if path == "/bookmakers":
+            return {"bookmakers": [
+                {"key": "fansport", "name": "FanSport", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+                {"key": "sportybet_ke", "name": "SportyBet Kenya", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+            ]}
         if path == "/events/search":
             names = [
                 ("Al Faisaly", "Al Khaleej"),
