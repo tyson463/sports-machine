@@ -310,6 +310,56 @@ def _save_booking_cooldowns(path, cooldowns):
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def _load_booking_code_cache(path):
+    """Load private verified-code cache and discard expired entries."""
+    path = Path(path)
+    if not path.exists():
+        return {"version": 1, "codes": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"version": 1, "codes": {}}
+    raw = data.get("codes", {}) if isinstance(data, dict) else {}
+    now = datetime.now(timezone.utc)
+    cleaned = {}
+    if isinstance(raw, dict):
+        for fingerprint, entry in raw.items():
+            if not isinstance(entry, dict):
+                continue
+            created = _parse_aware_time(entry.get("created_at"))
+            status = str(entry.get("delivery_status") or "ready")
+            if not created or created < now - timedelta(days=7):
+                continue
+            expires = _parse_aware_time(entry.get("expires_at"))
+            if status in {"pending", "unknown", "sent"}:
+                cleaned[str(fingerprint)] = entry
+            elif expires and expires > now and created > now - timedelta(hours=12):
+                cleaned[str(fingerprint)] = entry
+    return {"version": 1, "codes": cleaned}
+
+
+def _save_booking_code_cache(path, cache):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 1,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "codes": cache.get("codes", {}),
+    }
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+
+
+def _booking_cache_expiry(slip):
+    now = datetime.now(timezone.utc)
+    kickoffs = [
+        parsed for parsed in (_parse_aware_time(leg.get("kickoff")) for leg in slip.get("legs", []))
+        if parsed is not None
+    ]
+    if not kickoffs:
+        return (now + timedelta(hours=1)).isoformat()
+    return min(now + timedelta(hours=12), min(kickoffs) - timedelta(minutes=5)).isoformat()
+
+
 def _booking_is_verified(booking):
     return isinstance(booking, dict) and booking.get("verified") is True and bool(booking.get("code"))
 
@@ -540,53 +590,83 @@ def main():
                 ))
                 booking_cooldowns = _load_booking_cooldowns(cooldowns_path)
                 for slip, fingerprint in publishable:
+                    cache_entry = code_cache["codes"].get(fingerprint)
+                    booking = None
+                    if isinstance(cache_entry, dict):
+                        delivery_status = str(cache_entry.get("delivery_status") or "ready")
+                        cached_booking = cache_entry.get("booking")
+                        if delivery_status in {"pending", "unknown"}:
+                            retry_unknown = os.getenv("ALLOW_RETRY_UNKNOWN_TELEGRAM_DELIVERY", "false").strip().lower() == "true"
+                            if not retry_unknown:
+                                report["slips_skipped_delivery_unknown"] += 1
+                                continue
+                            cache_entry["delivery_status"] = "ready"
+                        elif delivery_status == "sent":
+                            report["slips_skipped_duplicate"] += 1
+                            continue
+                        expires = _parse_aware_time(cache_entry.get("expires_at"))
+                        created = _parse_aware_time(cache_entry.get("created_at"))
+                        if (delivery_status == "ready" and expires and expires > datetime.now(timezone.utc)
+                                and created and created > datetime.now(timezone.utc) - timedelta(hours=12)
+                                and _booking_is_verified(cached_booking)):
+                            booking = cached_booking
+                            report["booking_code_cache_hits"] += 1
+                        else:
+                            code_cache["codes"].pop(fingerprint, None)
+                            cache_entry = None
                     attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() == "true"
-                    if attempt_booking_code:
+                    if booking is None and attempt_booking_code:
                         booking, failures = _attempt_booking_code(
                             slip, blocked_booking_keys, booking_cooldowns
                         )
                         report["booking_errors"].extend(failures)
                         _save_booking_cooldowns(cooldowns_path, booking_cooldowns)
-                    else:
+                        if _booking_is_verified(booking):
+                            cache_entry = {
+                                "booking": booking,
+                                "created_at": datetime.now(timezone.utc).isoformat(),
+                                "expires_at": _booking_cache_expiry(slip),
+                                "delivery_status": "ready",
+                                "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
+                            }
+                            code_cache["codes"][fingerprint] = cache_entry
+                            _save_booking_code_cache(cache_path, code_cache)
+                            report["booking_codes_created"] += 1
+                    elif booking is None:
                         booking = {"verified": False, "error": "Booking-code lookup is reserved for the football-compatible stream; this mixed-sport slip is published as research only."}
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
+                    if cache_entry and _booking_is_verified(booking):
+                        cache_entry["delivery_status"] = "pending"
+                        cache_entry["delivery_attempted_at"] = datetime.now(timezone.utc).isoformat()
+                        _save_booking_code_cache(cache_path, code_cache)
                     message = _format_slip(slip, data.get("generated_at"), booking=booking)
-                    # Persist a code-free delivery intent before Telegram's non-idempotent
-                    # sendMessage call. If Telegram accepts a message but its response is
-                    # lost, the next run must not mint another bookmaker code or duplicate
-                    # the slip. The public ledger intentionally never stores booking codes.
-                    ledger_item = {
-                        "fingerprint": fingerprint,
-                        "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
-                        "message_id": None,
-                        "published_at": datetime.now(timezone.utc).isoformat(),
-                        "slip": slip,
-                        "delivery_state": "pending",
-                        "booking_provider": booking.get("provider") if isinstance(booking, dict) else None,
-                        "bookmaker": booking.get("bookmaker") if isinstance(booking, dict) else None,
-                        "result_notified": False,
-                        "leg_results": [],
-                        "settlement_status": "PENDING",
-                    }
-                    ledger["published"].append(ledger_item)
-                    _save_ledger(ledger_path, ledger)
                     try:
                         message_id = _send(token, chat_id, _TelegramMessage(message, booking=booking))
                     except Exception as send_error:
-                        ledger_item["delivery_state"] = "unknown"
-                        ledger_item["delivery_error"] = type(send_error).__name__
-                        ledger_item["delivery_updated_at"] = datetime.now(timezone.utc).isoformat()
-                        _save_ledger(ledger_path, ledger)
+                        if cache_entry and _booking_is_verified(booking):
+                            cache_entry["delivery_status"] = "unknown"
+                            cache_entry["delivery_error"] = _safe_booking_error(send_error)
+                            _save_booking_code_cache(cache_path, code_cache)
                         raise
+                    if cache_entry and _booking_is_verified(booking):
+                        cache_entry["delivery_status"] = "sent"
+                        cache_entry["message_id"] = message_id
+                        cache_entry["delivered_at"] = datetime.now(timezone.utc).isoformat()
+                        _save_booking_code_cache(cache_path, code_cache)
                     report["messages_sent"] += 1
                     if message_id is not None:
                         report["message_ids"].append(message_id)
-                    ledger_item.update({
+                    ledger["published"].append({
+                        "fingerprint": fingerprint,
+                        "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
                         "message_id": message_id,
                         "published_at": datetime.now(timezone.utc).isoformat(),
-                        "delivery_state": "sent",
+                        "slip": slip,
+                        "result_notified": False,
+                        "leg_results": [],
+                        "settlement_status": "PENDING",
                     })
                     _save_ledger(ledger_path, ledger)
                     max_messages = max(1, int(os.getenv("MAX_TELEGRAM_MESSAGES_PER_RUN", "10")))
