@@ -79,6 +79,20 @@ def test_publish_validation_rejects_duplicate_fixture():
         _validate_slip_for_publish(slip, now=now)
 
 
+def test_publish_validation_rejects_same_real_fixture_with_different_provider_ids():
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"provider-event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=2)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=2)).isoformat()
+    # Two providers assigned different IDs to the same underlying fixture.
+    slip["legs"][1]["participant_a"] = slip["legs"][0]["participant_a"]
+    slip["legs"][1]["participant_b"] = slip["legs"][0]["participant_b"]
+    with pytest.raises(ValueError, match="distinct fixtures"):
+        _validate_slip_for_publish(slip, now=now)
+
+
 def test_publish_validation_rejects_started_or_near_kickoff_fixture():
     now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
     slip = sample_slip()
@@ -121,6 +135,16 @@ def test_fingerprint_rejects_duplicate_event_ids():
     slip = sample_slip()
     for leg in slip["legs"]:
         leg["event_id"] = "same-event"
+    with pytest.raises(ValueError, match="three distinct"):
+        _slip_fingerprint(slip)
+
+
+def test_fingerprint_rejects_duplicate_real_fixture_with_different_provider_ids():
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"provider-event-{i}"
+    slip["legs"][1]["participant_a"] = slip["legs"][0]["participant_a"]
+    slip["legs"][1]["participant_b"] = slip["legs"][0]["participant_b"]
     with pytest.raises(ValueError, match="three distinct"):
         _slip_fingerprint(slip)
 
