@@ -4465,8 +4465,24 @@
         "fixture:f612297c6c6c80aafe50b592"
       ],
       "fingerprint": "c39d04aead5ee11e45673593d634512789a79f60adea2a68994dd16d5f9a018c",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 47,
+      "message_ids": [
+        47
+      ],
       "published_at": "2026-12-10T16:25:06.260710+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
