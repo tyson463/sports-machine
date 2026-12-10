@@ -120,6 +120,16 @@ jobs:
               raise SystemExit(f"Generator returned {len(invalid)} slip(s) that do not contain exactly three legs.")
           print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible exact-three-leg proposal(s); public preview contains {len(slips)}.")
           PY
+      - name: Refresh Telegram duplicate ledger from latest main
+        if: steps.credentials.outputs.configured == 'true'
+        run: |
+          git fetch origin main
+          if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
+            git show origin/main:telegram_published_slips.json > telegram_published_slips.json
+          else
+            printf '{"version": 1, "published": []}\n' > telegram_published_slips.json
+          fi
+
       - name: Publish fresh, non-duplicate three-leg slips
         id: telegram_publish
         if: steps.credentials.outputs.configured == 'true'
@@ -211,7 +221,33 @@ jobs:
               if not fingerprint:
                   continue
               if fingerprint in positions:
-                  merged[positions[fingerprint]].update(item)
+                  existing = merged[positions[fingerprint]]
+                  # Keep the newest Telegram receipt; never let a stale checkout
+                  # overwrite a later message ID or publication timestamp.
+                  existing_time = str(existing.get("published_at") or "")
+                  item_time = str(item.get("published_at") or "")
+                  if item_time > existing_time:
+                      preserved_results = {
+                          key: existing.get(key)
+                          for key in ("result_notified", "leg_results", "settlement_status")
+                          if existing.get(key) not in (None, False, [], "PENDING")
+                      }
+                      existing.update(item)
+                      for key, value in preserved_results.items():
+                          existing[key] = value
+                  receipt_ids = set(existing.get("message_ids", []))
+                  receipt_ids.update(item.get("message_ids", []))
+                  if existing.get("message_id") is not None:
+                      receipt_ids.add(existing["message_id"])
+                  if item.get("message_id") is not None:
+                      receipt_ids.add(item["message_id"])
+                  existing["message_ids"] = sorted(
+                      receipt_ids, key=lambda value: int(value) if str(value).isdigit() else str(value)
+                  )
+                  for key in ("result_notified", "leg_results", "settlement_status"):
+                      value = item.get(key)
+                      if value not in (None, False, [], "PENDING"):
+                          existing[key] = value
               else:
                   positions[fingerprint] = len(merged)
                   merged.append(item)
