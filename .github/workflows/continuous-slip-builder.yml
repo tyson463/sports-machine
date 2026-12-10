@@ -7,6 +7,8 @@ on:
     paths:
       - "telegram_slip_publisher.py"
       - "fansport_booking.py"
+      - "sportybet_direct_booking.py"
+      - "tests/test_sportybet_direct_booking.py"
       - "mybetcode_booking.py"
       - "multi_sport_slip_service.py"
       - "main.py"
@@ -212,10 +214,16 @@ jobs:
           printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
           fi
 
+      - name: Probe SportyBet Kenya public fixtures endpoint (read-only)
+        id: sportybet_region
+        continue-on-error: true
+        run: python sportybet_direct_booking.py --health-check >> "$GITHUB_OUTPUT"
+
       - name: Publish verified football booking codes when available
         id: football_booking_publish
         if: steps.credentials.outputs.configured == 'true'
         env:
+          SPORTYBET_DIRECT_BOOKING_ENABLED: ${{ steps.sportybet_region.outputs.enabled }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
