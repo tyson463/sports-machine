@@ -94,11 +94,27 @@ jobs:
               print("BetPawa feed unavailable from this runner.")
 
           sporty_payload = _fixtures()
+          sporty_data = sporty_payload.get("data") or {}
+          tournaments = sporty_data.get("tournaments") or []
           sporty_events = _events(sporty_payload)
           print("SportyBet Kenya upcoming fixtures:", len(sporty_events))
+          print("SportyBet tournament groups:", len(tournaments))
+          if tournaments:
+              tournament = tournaments[0]
+              print("SportyBet tournament fields:", ",".join(sorted(tournament.keys())))
+              print("SportyBet tournament identity:", {
+                  "name": tournament.get("name"),
+                  "tournamentName": tournament.get("tournamentName"),
+                  "categoryName": tournament.get("categoryName"),
+                  "id": tournament.get("id"),
+                  "categoryId": tournament.get("categoryId")
+              })
           if sporty_events:
               first = next((e for e in sporty_events if e.get("markets")), sporty_events[0])
               print("SportyBet event fields:", ",".join(sorted(first.keys())))
+              print("SportyBet event identity:", {
+                  k: first.get(k) for k in ("eventId","gameId","homeTeamName","awayTeamName","estimateStartTime","eventSource","sport","competitionName","tournamentName","categoryName")
+              })
               markets = first.get("markets") or []
               print("SportyBet event markets:", len(markets))
               for market in markets[:4]:
