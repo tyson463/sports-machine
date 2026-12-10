@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 import main
 from sports_market_store import connect
 
@@ -58,7 +60,8 @@ def test_public_slip_endpoint_returns_only_small_preview(monkeypatch, tmp_path):
     assert len(snapshot["payload"]["candidate_pool"]) == 3
 
 
-def test_authenticated_premium_builder_can_return_full_feed(monkeypatch, tmp_path):
+def test_internal_builder_can_return_full_feed_with_bearer_token(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "internal-test-token")
     database_path = tmp_path / "premium-full-feed.sqlite3"
     monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
     full_result = {
@@ -71,10 +74,29 @@ def test_authenticated_premium_builder_can_return_full_feed(monkeypatch, tmp_pat
         "filters": {},
     }
     monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: full_result)
-    result = main.build_automatic_multi_sport_slip_proposals(preview=False)
+    result = main.build_automatic_multi_sport_slip_proposals(preview=False, authorization="Bearer internal-test-token")
     assert len(result["slips"]) == 4
     assert len(result["candidate_pool"]) == 9
     assert result["eligible_slip_count"] == 4
     assert result["candidate_count"] == 9
     assert result["preview"] is False
     assert result["premium_access_required_for_full_feed"] is False
+
+
+
+def test_full_multi_sport_feed_rejects_missing_or_invalid_internal_token(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "internal-test-token")
+    with pytest.raises(main.HTTPException) as error:
+        main.build_automatic_multi_sport_slip_proposals(
+            preview=False, authorization="Bearer wrong-token"
+        )
+    assert error.value.status_code == 401
+
+
+def test_full_multi_sport_feed_fails_closed_when_internal_token_is_not_configured(monkeypatch):
+    monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.build_automatic_multi_sport_slip_proposals(
+            preview=False, authorization="Bearer anything"
+        )
+    assert error.value.status_code == 503
