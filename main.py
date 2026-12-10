@@ -61,7 +61,7 @@ def health():
 
 @app.get("/configuration")
 def configuration_message():
-    """Publish the configured daily football slip-generation operating window."""
+    """Publish the current non-blocking multi-sport refresh and slip-generation policy."""
     return {
         "service": "Sports Machine",
         "configuration_status": "configured_pending_live_run_verification",
@@ -72,28 +72,26 @@ def configuration_message():
         ),
         "schedule": {
             "provider_refresh": {
-                "frequency": "daily",
-                "time_utc": "06:17",
-                "time_kenya": "09:17",
-                "timezone": "Africa/Nairobi",
+                "frequency": "PinnFeed best-effort every 15 minutes; other providers retain quota-safe schedules",
                 "quota_protected": True,
+                "failure_blocks_slip_generation": False,
             },
             "slip_generation": {
-                "frequency": "every_30_minutes",
-                "quote_freshness_minutes": 15,
+                "frequency": "every_15_minutes",
+                "maximum_quote_age_minutes": 360,
                 "timezone": "UTC",
             },
         },
         "slip_generation": {
             "horizon_hours": 72,
-            "max_quote_age_minutes": 15,
+            "max_quote_age_minutes": 360,
             "minimum_bookmakers": 3,
             "markets": ["1x2", "double_chance"],
             "combined_odds_range": [2.50, 3.00],
             "requires_qualifying_live_data": True,
         },
         "provider_scope": {
-            "configured_provider": "The Odds API",
+            "configured_providers": ["The Odds API (quota gated)", "OddsPapi (quota gated)", "PinnFeed (soccer and tennis best effort)"],
             "competition_mapping_required": True,
             "api_sports": "not_enabled_without_dedicated_egress_and_credentials",
         },
