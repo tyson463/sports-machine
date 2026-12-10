@@ -135,6 +135,26 @@ def test_betpawa_team_aliases_normalize_common_fixture_names():
     assert adapter._team_key("Real Racing Club de Santander") == adapter._team_key("Racing Santander")
 
 
+def test_betpawa_team_aliases_cover_verified_provider_variants():
+    pairs = [
+        ("Hamburg", "Hamburger SV"),
+        ("Udinese", "Udinese Calcio"),
+        ("Levante", "Levante UD"),
+        ("Cagliari", "Cagliari Calcio"),
+        ("Augsburg", "FC Augsburg"),
+        ("Cologne", "FC Koln"),
+        ("Paderborn", "SC Paderborn 07"),
+        ("Elversberg", "SV 07 Elversberg"),
+        ("Stuttgart", "VfB Stuttgart"),
+        ("Newcastle", "Newcastle United"),
+        ("Sassuolo", "Sassuolo Calcio"),
+        ("Barcelona", "FC Barcelona"),
+        ("Borussia M Gladbach", "Borussia Monchengladbach"),
+    ]
+    for provider_name, bookmaker_name in pairs:
+        assert adapter._team_key(provider_name) == adapter._team_key(bookmaker_name)
+
+
 def test_betpawa_maps_core_football_market_to_native_market_id():
     leg = _slip()["legs"][0]
     assert adapter._betpawa_market_id(leg) == "3743"
