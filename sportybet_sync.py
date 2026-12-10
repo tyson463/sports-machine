@@ -1,9 +1,9 @@
-from event_identity import canonical_event_id
 """Ingest free public SportyBet Kenya football 1X2 fixtures and prices.
 Only exact registered tournament/category mappings are accepted. This feed is
 one bookmaker, so generated proposals are labelled single-book implied estimates.
 """
 from datetime import datetime, timedelta, timezone
+from event_identity import canonical_event_id
 from sport_market_registry import COMPETITIONS
 from sports_market_store import connect, record_event, record_market_quote
 from sportybet_direct_booking import _fixtures
