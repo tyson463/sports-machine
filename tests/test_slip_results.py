@@ -117,6 +117,65 @@ def test_results_runner_sends_one_message_only_after_all_legs_finish(tmp_path, m
     assert len(sent) == 1
 
 
+def test_successful_result_receipt_is_saved_before_a_later_telegram_failure(tmp_path, monkeypatch):
+    ledger_path = tmp_path / "ledger.json"
+    monkeypatch.setenv("TELEGRAM_PUBLISHED_LEDGER", str(ledger_path))
+
+    class CompletedAdapter:
+        def fetch_scores(self, *, sport_key, days_from):
+            return {"events": [{
+                "id": f"event-{i}",
+                "commence_time": "2026-12-09T18:00:00Z",
+                "home_team": "Alpha FC",
+                "away_team": "Beta FC",
+                "completed": True,
+                "scores": [{"name": "Alpha FC", "score": "2"}, {"name": "Beta FC", "score": "1"}],
+            } for i in range(1, 4)]}
+
+    def make_entry(number):
+        slip = {
+            "slip_number": number,
+            "combined_odds": 3.0,
+            "legs": [_leg(f"event-{i}", "Alpha FC") for i in range(1, 4)],
+        }
+        return {"fingerprint": f"fingerprint-{number}", "slip": slip,
+                "result_notified": False, "leg_results": []}
+
+    ledger = {"version": 1, "published": [make_entry(1), make_entry(2)]}
+    sent = []
+
+    def fail_second_send(token, chat, message):
+        if len(sent) == 1:
+            raise RuntimeError("simulated Telegram failure")
+        sent.append(message)
+        return 701
+
+    monkeypatch.setattr(runner, "_send", fail_second_send)
+    with pytest.raises(RuntimeError, match="simulated Telegram failure"):
+        runner.settle_ledger(
+            ledger,
+            [{"competition_id": "eng_premier_league", "provider_sport_key": "soccer_epl"}],
+            CompletedAdapter(), token="token", chat_id="@channel",
+            now=datetime(2026, 12, 9, 21, 0, tzinfo=timezone.utc),
+        )
+
+    saved = json.loads(ledger_path.read_text())
+    assert saved["published"][0]["result_notified"] is True
+    assert saved["published"][1]["result_notified"] is False
+    assert len(sent) == 1
+
+    monkeypatch.setattr(runner, "_send", lambda token, chat, message: sent.append(message) or 702)
+    report = runner.settle_ledger(
+        saved,
+        [{"competition_id": "eng_premier_league", "provider_sport_key": "soccer_epl"}],
+        CompletedAdapter(), token="token", chat_id="@channel",
+        now=datetime(2026, 12, 9, 21, 30, tzinfo=timezone.utc),
+    )
+    assert report["result_messages_sent"] == 1
+    assert len(sent) == 2
+    assert saved["published"][1]["result_notified"] is True
+
+
 def test_future_fixtures_do_not_trigger_score_api_requests(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_PUBLISHED_LEDGER", str(tmp_path / "ledger.json"))
 
