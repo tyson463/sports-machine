@@ -41,6 +41,8 @@ def test_market_matching_rejects_wrong_line():
 def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
     calls = []
     def fake_request(path, key, payload=None, timeout=25):
+        if path.startswith("/usage"):
+            return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
         calls.append((path, payload))
         if path == "/events/search":
             events = []
@@ -133,6 +135,8 @@ def test_exact_fixture_match_accepts_common_club_suffix_differences(monkeypatch)
          "odds": 1.5, "kickoff": "2026-12-10T12:30:00Z"},
     ]}
     def fake_request(path, key, payload=None, timeout=25):
+        if path.startswith("/usage"):
+            return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
         if path == "/events/search":
             names = [
                 ("Al Faisaly", "Al Khaleej"),
@@ -264,3 +268,17 @@ def test_booking_falls_back_from_fansport_to_sportybet_kenya(monkeypatch):
     assert [payload["bookmaker"] for path, payload in calls if path == "/events/search"] == [
         "fansport", "sportybet_ke"
     ]
+
+
+def test_booking_skips_before_search_when_fewer_than_two_credits_remain(monkeypatch):
+    calls = []
+    def fake_request(path, key, payload=None, timeout=25):
+        calls.append(path)
+        if path.startswith("/usage"):
+            return {"regular_credits": {"remaining": 1}, "api_credits": {"total_remaining": 0}}
+        raise AssertionError("No fixture search should run without two booking credits.")
+
+    monkeypatch.setattr(fb, "_request", fake_request)
+    with pytest.raises(fb.FanSportBookingError, match="1 credit"):
+        fb.create_fansport_booking_code(sample_slip(), "test-key")
+    assert calls == ["/usage?charges_limit=1&charges_offset=0"]
