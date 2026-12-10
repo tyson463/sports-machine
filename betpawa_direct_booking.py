@@ -87,6 +87,13 @@ def _team_key(value):
         "inter milan": "inter",
         "atletico madrid": "atletico",
         "atletico de madrid": "atletico",
+        "hapoel be er sheva": "hapoel beer sheva",
+        "hapoel beer sheva": "hapoel beer sheva",
+        "juventus turin": "juventus",
+        "juventus fc": "juventus",
+        "sk sturm graz": "sturm graz",
+        "sturm graz": "sturm graz",
+        "az": "az alkmaar",
     }
     return aliases.get(key, key)
 
