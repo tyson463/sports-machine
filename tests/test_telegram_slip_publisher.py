@@ -483,3 +483,24 @@ def test_legacy_publication_ledger_with_incomplete_rows_fails_closed(tmp_path):
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="cannot be safely migrated"):
         _load_ledger(path)
+
+def test_publisher_uses_betpawa_direct_after_sportybet_when_probe_enabled(monkeypatch):
+    import telegram_slip_publisher as publisher
+    import betpawa_direct_booking
+
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
+    monkeypatch.setenv("SPORTYBET_DIRECT_BOOKING_ENABLED", "false")
+    monkeypatch.setenv("BETPAWA_DIRECT_BOOKING_ENABLED", "true")
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
+    monkeypatch.setattr(betpawa_direct_booking, "create_betpawa_kenya_booking_code", lambda slip: {
+        "provider": "BetPawa Kenya Direct", "bookmaker": "BetPawa Kenya",
+        "code": "BP12345", "verified": True, "selection_count": 3,
+    })
+
+    booking, failures = publisher._attempt_booking_code(sample_slip(), blocked_keys={})
+    assert booking["verified"] is True
+    assert booking["code"] == "BP12345"
+    assert failures == []
