@@ -317,6 +317,20 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     failures = []
     booking = None
 
+    # Free no-login SportyBet Kenya route. Enabled only after the workflow's
+    # read-only regional endpoint probe succeeds. The adapter verifies load-back.
+    if os.getenv("SPORTYBET_DIRECT_BOOKING_ENABLED", "false").strip().lower() == "true":
+        try:
+            from sportybet_direct_booking import create_sportybet_booking_code
+            booking = create_sportybet_booking_code(slip)
+            if _booking_is_verified(booking):
+                return booking, failures
+        except Exception as error:
+            failures.append({
+                "provider": "SportyBet Direct Kenya",
+                "error": _safe_booking_error(error),
+            })
+
     fansport_keys = _configured_api_keys("FANSPORT_MBC_API_KEY", "FANSPORT_MBC_API_KEYS")
     if not fansport_keys:
         failures.append({"provider": "Manage Bet Codes", "error": "API key is not configured."})
