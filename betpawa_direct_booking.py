@@ -416,9 +416,8 @@ def create_betpawa_kenya_booking_code(slip):
                 if isinstance(selection, dict):
                     sample.append({
                         "keys": sorted(selection.keys()),
-                        "event": selection.get("event"),
                         "market": selection.get("market"),
-                        "outcome": selection.get("outcome"),
+                        "selectionInfo": selection.get("selectionInfo"),
                     })
         raise BetPawaBookingError(
             "BetPawa booking write attempted but exact load-back verification failed; "
