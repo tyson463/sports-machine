@@ -79,8 +79,11 @@ def test_ingest_pinnfeed_quotes_into_normalized_store(tmp_path):
         report = ingest_payload(connection, payload, now=now)
         assert report["events_inserted"] == 2
         assert report["quotes_inserted"] == 9
-        soccer = list_market_quotes(connection, "pinnfeed:1001", include_payload=False)
-        tennis = list_market_quotes(connection, "pinnfeed:2002", include_payload=False)
+        normalized = normalize_snapshot(payload, now=now)
+        soccer_event = next(event for event in normalized["events"] if event["sport"] == "football")
+        tennis_event = next(event for event in normalized["events"] if event["sport"] == "tennis")
+        soccer = list_market_quotes(connection, soccer_event["event_id"], include_payload=False)
+        tennis = list_market_quotes(connection, tennis_event["event_id"], include_payload=False)
         assert len(soccer) == 5
         assert len(tennis) == 4
     finally:
