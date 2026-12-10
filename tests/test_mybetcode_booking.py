@@ -24,11 +24,27 @@ def test_totals_requires_line():
         adapter._selection(item)
 
 
-def test_rejects_non_football_leg():
+def test_rejects_sports_outside_football_and_basketball():
     item = leg()
-    item["sport_name"] = "Basketball"
-    with pytest.raises(MyBetCodeError, match="football legs only"):
+    item["sport_name"] = "Tennis"
+    with pytest.raises(MyBetCodeError, match="football and basketball"):
         adapter._selection(item)
+
+
+def test_maps_basketball_moneyline_and_totals_with_basketball_sport_id():
+    moneyline = {
+        **leg("Lakers", "Celtics", "moneyline", "Lakers"),
+        "sport_name": "Basketball",
+    }
+    total = {
+        **leg("Lakers", "Celtics", "game_totals", "Over"),
+        "sport_name": "Basketball", "point": 219.5,
+    }
+    assert adapter._selection(moneyline)["sport_id"] == "basketball"
+    assert adapter._selection(moneyline)["market"] == "_1x2"
+    assert adapter._selection(moneyline)["pick"] == "home"
+    assert adapter._selection(total)["market"] == "over_under"
+    assert adapter._selection(total)["specifier"] == "219.5"
 
 
 def test_requires_exactly_three_legs():
@@ -93,3 +109,28 @@ def test_stops_destination_rotation_after_provider_rate_limit(monkeypatch):
     with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
         adapter.create_mybetcode_booking_code(slip, "secret", bookmakers=["sportybet:ke", "bangbet"])
     assert attempts == ["sportybet:ke"]
+
+
+
+def test_generates_and_verifies_mixed_football_basketball_code(monkeypatch):
+    calls = []
+    slip = {"legs": [
+        leg(),
+        leg("Liverpool", "Everton", selection="Liverpool"),
+        {**leg("Lakers", "Celtics", "moneyline", "Celtics"), "sport_name": "Basketball"},
+    ]}
+    def fake_request(path, api_key, payload=None, params=None, timeout=25):
+        calls.append((path, payload, params))
+        if path == "/generate":
+            assert [x["sport_id"] for x in payload["selections"]] == [
+                "soccer", "soccer", "basketball"
+            ]
+            return {"share_code": "MIXED42"}
+        return {"valid": True, "selection_count": 3, "total_odds": 5.4}
+    monkeypatch.setattr(adapter, "_request", fake_request)
+    result = adapter.create_mybetcode_booking_code(
+        slip, "secret", bookmakers=["sportybet:ke"]
+    )
+    assert result["verified"] is True
+    assert result["code"] == "MIXED42"
+    assert [call[0] for call in calls] == ["/generate", "/lookup"]
