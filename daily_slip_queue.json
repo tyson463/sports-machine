@@ -1,12 +1,10 @@
 {
-  "active_date": "2026-12-10",
-  "generated_at": "2026-12-10T17:11:56.376961+00:00",
-  "generator_candidate_count": 9,
+  "active_date": "2026-12-11",
+  "awaiting_daily_generation": true,
+  "generated_at": null,
   "history": [],
   "items": [],
-  "queue_added_count": 0,
-  "queue_rejected_count": 9,
   "timezone": "Africa/Nairobi",
-  "updated_at": "2026-12-10T17:12:32.826090+00:00",
+  "updated_at": "2026-12-10T21:11:53.798226+00:00",
   "version": 1
 }
