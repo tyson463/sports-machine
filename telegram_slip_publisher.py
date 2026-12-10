@@ -263,6 +263,10 @@ def main():
                 item.get("fingerprint") for item in ledger["published"]
                 if isinstance(item, dict) and item.get("fingerprint")
             }
+            max_quote_age_minutes = int(os.getenv("MAX_QUOTE_AGE_MINUTES", "15"))
+            if not 1 <= max_quote_age_minutes <= 1440:
+                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 1440.")
+            report["max_quote_age_minutes"] = max_quote_age_minutes
             publishable = []
             for slip in slips:
                 legs = slip.get("legs") if isinstance(slip, dict) else None
@@ -270,7 +274,7 @@ def main():
                     report["slips_rejected_not_three_legs"] += 1
                     continue
                 try:
-                    _validate_slip_for_publish(slip)
+                    _validate_slip_for_publish(slip, max_age_minutes=max_quote_age_minutes)
                 except ValueError as validation_error:
                     report["slips_rejected_stale_or_invalid"] += 1
                     if "price timestamp" in str(validation_error):
