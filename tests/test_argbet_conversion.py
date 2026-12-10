@@ -71,3 +71,17 @@ def test_conversion_rejects_unverified_source_before_network(monkeypatch):
         assert "verified source" in str(error)
     else:
         raise AssertionError("unverified source code was accepted")
+
+
+def test_melbet_source_can_convert_to_sportybet_with_all_legs_kept(monkeypatch):
+    responses = [
+        {"convert_day_left": 2, "convert_month_left": 20},
+        {"id": "job-2", "status": "ok", "target_code": "SB456",
+         "kept": [{}, {}, {}], "removed": [], "total_games": 3},
+    ]
+    monkeypatch.setattr(adapter, "_request", lambda *a, **k: responses.pop(0))
+    result = adapter.convert_source_code("MB123", "melbet", "sportybet", api_key="test")
+    assert result["source_bookmaker"] == "melbet"
+    assert result["bookmaker"] == "sportybet"
+    assert result["code"] == "SB456"
+    assert result["selection_count"] == 3
