@@ -14,6 +14,19 @@ from pathlib import Path
 import urllib.error
 import urllib.request
 
+from event_identity import canonical_event_id
+
+
+def _canonical_fixture_id(leg):
+    """Identify the real fixture independently of provider-specific event IDs."""
+    return canonical_event_id(
+        leg.get("sport") or leg.get("sport_name"),
+        leg.get("competition_id") or leg.get("competition"),
+        leg.get("participant_a"),
+        leg.get("participant_b"),
+        leg.get("kickoff"),
+    )
+
 
 def _utc(value):
     if not value:
@@ -56,19 +69,24 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
     cutoff = now - timedelta(minutes=max_age_minutes)
     kickoff_floor = now + timedelta(minutes=kickoff_buffer_minutes)
     event_ids = []
+    fixture_ids = []
     for leg in legs:
         event_id = leg.get("event_id")
         if not event_id:
             raise ValueError("A leg is missing its provider fixture ID.")
         event_ids.append(str(event_id))
+        try:
+            fixture_ids.append(_canonical_fixture_id(leg))
+        except ValueError as error:
+            raise ValueError("A leg is missing canonical fixture identity data.") from error
         checked_at = _parse_aware_time(leg.get("price_checked_at"))
         kickoff = _parse_aware_time(leg.get("kickoff"))
         if require_fresh_prices and (checked_at is None or checked_at < cutoff or checked_at > now):
             raise ValueError("A leg has a missing, stale, or future price timestamp.")
         if kickoff is None or kickoff <= kickoff_floor:
             raise ValueError("A fixture has started or is too close to kickoff.")
-    if len(set(event_ids)) != 3:
-        raise ValueError("A slip must contain three distinct fixtures.")
+    if len(set(event_ids)) != 3 or len(set(fixture_ids)) != 3:
+        raise ValueError("A slip must contain three distinct real fixtures.")
 
 
 def _format_slip(slip, generated_at, booking=None):
@@ -163,10 +181,10 @@ def _format_slip(slip, generated_at, booking=None):
 
 
 def _slip_fingerprint(slip):
-    event_ids = sorted(str(leg["event_id"]) for leg in slip["legs"])
-    if len(event_ids) != 3 or len(set(event_ids)) != 3:
-        raise ValueError("Idempotency requires three distinct provider fixture IDs.")
-    canonical = json.dumps(event_ids, separators=(",", ":"), ensure_ascii=True)
+    fixture_ids = sorted(_canonical_fixture_id(leg) for leg in slip["legs"])
+    if len(fixture_ids) != 3 or len(set(fixture_ids)) != 3:
+        raise ValueError("Idempotency requires three distinct real fixtures.")
+    canonical = json.dumps(fixture_ids, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
