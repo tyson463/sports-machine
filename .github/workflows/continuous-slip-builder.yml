@@ -264,7 +264,6 @@ jobs:
           PY
 
       - name: Generate and archive proposals from already-ingested market data
-        if: github.event_name == 'push' || github.event.schedule == '5 21 * * *' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
         continue-on-error: true
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
@@ -385,13 +384,10 @@ jobs:
           BOOKING_PROVIDER_COOLDOWNS_FILE: booking_provider_cooldowns.json
           # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
           REQUIRE_VERIFIED_BOOKING_CODE: "false"
-          ATTEMPT_BOOKING_CODE: "false"
+          ATTEMPT_BOOKING_CODE: "true"
           MAX_QUOTE_AGE_MINUTES: "360"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "3"
           SLIPS_JSON: automatic_multi_sport_slips.json
-          DAILY_SLIP_QUEUE_ENABLED: "true"
-          DAILY_SLIP_QUEUE_JSON: daily_research_queue.json
-          REBUILD_DAILY_QUEUE: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true }}
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
@@ -408,9 +404,6 @@ jobs:
           cp telegram_published_slips.json local_publication_ledger.json
           if [ -f daily_slip_queue.json ]; then
             cp daily_slip_queue.json local_daily_slip_queue.json
-          fi
-          if [ -f daily_research_queue.json ]; then
-            cp daily_research_queue.json local_daily_research_queue.json
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -477,10 +470,6 @@ jobs:
               cp local_daily_slip_queue.json daily_slip_queue.json
               git add daily_slip_queue.json
             fi
-            if [ -f local_daily_research_queue.json ]; then
-              cp local_daily_research_queue.json daily_research_queue.json
-              git add daily_research_queue.json
-            fi
             git add telegram_published_slips.json
             if git diff --cached --quiet; then
               echo "Publication ledger already contains all receipts."
@@ -542,7 +531,6 @@ jobs:
             football_booking_slips.json
             football_booking_delivery.json
             daily_slip_queue.json
-            daily_research_queue.json
             pinnfeed_refresh.json
           if-no-files-found: warn
           retention-days: 30
