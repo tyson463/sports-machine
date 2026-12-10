@@ -188,6 +188,8 @@ def test_team_key_normalizes_verified_european_club_display_names():
     assert fb._team_key("N.E.C.") == fb._team_key("NEC Nijmegen")
     assert fb._team_key("SK Sturm Graz") == fb._team_key("Sturm Graz")
     assert fb._team_key("AZ Alkmaar") == fb._team_key("AZ")
+    assert fb._team_key("Olympique Marseille") == fb._team_key("Marseille")
+    assert fb._team_key("RC Celta de Vigo") == fb._team_key("Celta")
 
 
 def test_1x2_market_ignores_zero_point_and_matches_away_outcome():
