@@ -156,19 +156,26 @@ jobs:
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           PINNFEED_RENDER_SYNC_REPORT: pinnfeed_render_sync.json
         run: |
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 60 \
-            -X POST \
+          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 60 \
+            -w "%{http_code}" -X POST \
             -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
             -H "X-PinnFeed-Key: $PINNFEED_KEY" \
             -H "Content-Type: application/json" \
             --data '{}' \
             "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
-            -o "$PINNFEED_RENDER_SYNC_REPORT"
+            -o "$PINNFEED_RENDER_SYNC_REPORT")
+          echo "PinnFeed production refresh HTTP status: $http_status"
+          export PINNFEED_RENDER_HTTP_STATUS="$http_status"
           python - <<'PY'
           import json
           import os
           from pathlib import Path
           report = json.loads(Path(os.environ["PINNFEED_RENDER_SYNC_REPORT"]).read_text())
+          status = int(os.environ["PINNFEED_RENDER_HTTP_STATUS"])
+          if status >= 400:
+              detail = report.get("detail", report)
+              print("PinnFeed production-egress provider error: %s" % str(detail)[:700])
+              raise SystemExit("Production-egress PinnFeed refresh did not complete.")
           print("PinnFeed production-egress refresh: status=%s; events_inserted=%s; quotes_inserted=%s" % (
               report.get("status"), report.get("events_inserted", 0), report.get("quotes_inserted", 0)))
           if report.get("status") not in {"ingested", "no_eligible_quotes"}:
