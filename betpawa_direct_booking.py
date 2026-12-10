@@ -309,3 +309,18 @@ def create_betpawa_kenya_booking_code(slip):
         "total_odds": round(total, 4),
         "target_url": "https://www.betpawa.co.ke/share-betslip/" + urllib.parse.quote(code, safe=""),
     }
+
+
+if __name__ == "__main__":
+    import sys
+    if "--health-check" not in sys.argv:
+        raise SystemExit("Only the read-only --health-check command is available.")
+    try:
+        result = health_check()
+        print("enabled=true")
+        print("status=ok")
+        print("events_seen=" + str(result["events_seen"]))
+    except Exception as exc:
+        print("enabled=false")
+        print("status=unavailable")
+        print("detail=" + str(exc)[:250])
