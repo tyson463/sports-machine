@@ -195,7 +195,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           ATTEMPT_BOOKING_CODE: "true"
           MAX_QUOTE_AGE_MINUTES: "525600"
@@ -213,7 +215,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
           REQUIRE_VERIFIED_BOOKING_CODE: "false"
           ATTEMPT_BOOKING_CODE: "true"
