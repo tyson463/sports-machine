@@ -61,7 +61,7 @@ jobs:
       - name: Check PinnFeed credential
         id: pinnfeed_credentials
         env:
-          PINNFEED_KEY: \${{ secrets.PINNFEED_KEY }}
+          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
         shell: bash
         run: |
           if [ -n "$PINNFEED_KEY" ]; then
@@ -75,9 +75,9 @@ jobs:
         if: steps.pinnfeed_credentials.outputs.configured == 'true'
         continue-on-error: true
         env:
-          SPORTS_MACHINE_API_URL: \${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: \${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-          PINNFEED_KEY: \${{ secrets.PINNFEED_KEY }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
         run: |
           if ! curl --fail --silent --show-error --connect-timeout 10 --max-time 55 \
             --retry 1 --retry-all-errors --retry-delay 3 \
@@ -85,7 +85,7 @@ jobs:
             -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
             -H "X-PinnFeed-Key: $PINNFEED_KEY" \
             -H "Cache-Control: no-cache" \
-            "\${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
+            "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
             -o pinnfeed_refresh.json; then
             echo "PinnFeed refresh unavailable; cached quotes remain eligible and slip generation continues."
             exit 0
