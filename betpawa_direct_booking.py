@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 import unicodedata
 
-BASE_URL = os.getenv("BETPAWA_KE_BASE_URL", "https://www.betpawa.co.ke/api/sportsbook").rstrip("/")
+BASE_URL = os.getenv("BETPAWA_KE_BASE_URL", "https://ke.betpawa.com/api/sportsbook").rstrip("/")
 BRAND = os.getenv("BETPAWA_KE_BRAND", "betpawa-kenya")
 LANGUAGE = os.getenv("BETPAWA_LANGUAGE", "en")
 TIMEOUT = 20
@@ -329,7 +329,7 @@ def create_betpawa_kenya_booking_code(slip):
         "verified": True,
         "selection_count": 3,
         "total_odds": round(total, 4),
-        "target_url": "https://www.betpawa.co.ke/share-betslip/" + urllib.parse.quote(code, safe=""),
+        "target_url": "https://ke.betpawa.com/?bookingCode=" + urllib.parse.quote(code, safe=""),
     }
 
 
