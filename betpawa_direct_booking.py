@@ -341,7 +341,7 @@ if __name__ == "__main__":
         result = health_check()
         print("enabled=true")
         print("status=ok")
-        print("events_seen=" + str(result["events_seen"]))
+        print("catalogue=" + str(result["catalogue"]))
     except Exception as exc:
         print("enabled=false")
         print("status=unavailable")
