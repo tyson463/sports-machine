@@ -133,7 +133,10 @@ def _market_aliases(market):
 
 
 def _sport_key(leg):
-    """Return the Manage Bet Codes sport slug for a Sports Machine leg."""
+    """Return the Manage Bet Codes sport slug for a Sports Machine leg.
+
+    The booking workflow searches each sport independently before combining picks.
+    """
     raw = _normal(leg.get("sport") or leg.get("sport_name") or "football")
     aliases = {
         "soccer": "football",
