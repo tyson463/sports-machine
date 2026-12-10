@@ -84,3 +84,45 @@ def test_invalid_asian_handicap_lines_are_rejected(line):
         derive_football_market_probabilities(
             1.2, 1.1, asian_handicap_lines=(line,)
         )
+
+
+def test_zero_dixon_coles_rho_preserves_independent_poisson_grid():
+    baseline = build_score_probability_grid(1.4, 1.2)
+    explicit_zero = build_score_probability_grid(1.4, 1.2, dixon_coles_rho=0.0)
+    assert [
+        row["probability"] for row in baseline["scorelines"]
+    ] == pytest.approx([
+        row["probability"] for row in explicit_zero["scorelines"]
+    ])
+    assert explicit_zero["probability_method"] == "independent_poisson_score_grid"
+
+
+def test_dixon_coles_adjustment_changes_low_scores_and_keeps_grid_normalized():
+    baseline = build_score_probability_grid(1.4, 1.2)
+    adjusted = build_score_probability_grid(1.4, 1.2, dixon_coles_rho=0.08)
+    base = {(r["home_goals"], r["away_goals"]): r["probability"] for r in baseline["scorelines"]}
+    changed = {(r["home_goals"], r["away_goals"]): r["probability"] for r in adjusted["scorelines"]}
+    assert changed[(0, 0)] != pytest.approx(base[(0, 0)])
+    assert changed[(0, 1)] != pytest.approx(base[(0, 1)])
+    assert sum(changed.values()) == pytest.approx(1.0)
+    assert adjusted["model_status"] == "experimental_unvalidated"
+    assert adjusted["probability_method"] == "dixon_coles_low_score_adjusted_poisson"
+
+
+def test_dixon_coles_parameter_is_validated():
+    for rho in (float("nan"), float("inf"), 0.21, -0.21, True):
+        with pytest.raises(ValueError):
+            build_score_probability_grid(1.4, 1.2, dixon_coles_rho=rho)
+
+
+def test_dixon_coles_rejects_non_positive_corrected_score_probability():
+    with pytest.raises(ValueError, match="non-positive"):
+        build_score_probability_grid(10.0, 10.0, dixon_coles_rho=0.2)
+
+
+def test_derived_markets_accept_dixon_coles_parameter():
+    result = derive_football_market_probabilities(
+        1.5, 1.1, dixon_coles_rho=0.05
+    )
+    assert result["dixon_coles_rho"] == pytest.approx(0.05)
+    assert sum(result["markets"]["1x2"].values()) == pytest.approx(1.0)
