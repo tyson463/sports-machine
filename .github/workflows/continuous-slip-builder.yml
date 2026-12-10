@@ -214,16 +214,20 @@ jobs:
             "${SPORTS_MACHINE_API_URL%/}/sports/providers/sportybet/sync" \
             -o sportybet_sync_report.json)
           echo "SportyBet sync HTTP status: $status"
+          export SPORTYBET_SYNC_HTTP_STATUS="$status"
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
           path = Path("sportybet_sync_report.json")
           report = json.loads(path.read_text()) if path.exists() else {}
           print("SportyBet sync:", report.get("status", "unavailable"))
           print("Events inserted:", report.get("events_inserted", 0))
           print("Quotes inserted:", report.get("quotes_inserted", 0))
+          if int(os.environ["SPORTYBET_SYNC_HTTP_STATUS"]) >= 400:
+              raise SystemExit("SportyBet sync endpoint returned an HTTP error.")
           if report.get("status") not in {"ingested", "no_eligible_quotes"}:
-              print("SportyBet refresh did not complete; other provider paths remain available.")
+              raise SystemExit("SportyBet refresh did not complete.")
           PY
 
       - name: Generate and archive proposals from already-ingested market data
