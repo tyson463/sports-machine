@@ -35,8 +35,13 @@ def _parse_aware_time(value):
 
 
 def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
-                               kickoff_buffer_minutes=5):
-    """Fail closed on stale prices, started/near-start events, or duplicate fixtures."""
+                               kickoff_buffer_minutes=5, require_fresh_prices=True):
+    """Validate fixture identity/timing; optionally require fresh research prices.
+
+    Booking-code mode deliberately does not trust research-feed prices. The
+    bookmaker adapter must independently find the exact live fixture and market,
+    resolve all three picks with odds changes disabled, and verify code load-back.
+    """
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Publication clock must be timezone-aware.")
@@ -55,7 +60,7 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
         event_ids.append(str(event_id))
         checked_at = _parse_aware_time(leg.get("price_checked_at"))
         kickoff = _parse_aware_time(leg.get("kickoff"))
-        if checked_at is None or checked_at < cutoff or checked_at > now:
+        if require_fresh_prices and (checked_at is None or checked_at < cutoff or checked_at > now):
             raise ValueError("A leg has a missing, stale, or future price timestamp.")
         if kickoff is None or kickoff <= kickoff_floor:
             raise ValueError("A fixture has started or is too close to kickoff.")
@@ -318,9 +323,15 @@ def main():
                 if isinstance(item, dict) and item.get("fingerprint")
             }
             max_quote_age_minutes = int(os.getenv("MAX_QUOTE_AGE_MINUTES", "15"))
-            if not 1 <= max_quote_age_minutes <= 1440:
-                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 1440.")
+            if not 1 <= max_quote_age_minutes <= 525600:
+                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 525600.")
             report["max_quote_age_minutes"] = max_quote_age_minutes
+            require_code = os.getenv("REQUIRE_VERIFIED_BOOKING_CODE",
+                os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false")).strip().lower() == "true"
+            # A booking-code stream treats research odds only as a fixture/selection
+            # discovery hint. The bookmaker's own current market is authoritative.
+            require_fresh_research_prices = not require_code
+            report["research_price_freshness_required"] = require_fresh_research_prices
             publishable = []
             for slip in slips:
                 legs = slip.get("legs") if isinstance(slip, dict) else None
@@ -328,7 +339,11 @@ def main():
                     report["slips_rejected_not_three_legs"] += 1
                     continue
                 try:
-                    _validate_slip_for_publish(slip, max_age_minutes=max_quote_age_minutes)
+                    _validate_slip_for_publish(
+                        slip,
+                        max_age_minutes=max_quote_age_minutes,
+                        require_fresh_prices=require_fresh_research_prices,
+                    )
                 except ValueError as validation_error:
                     report["slips_rejected_stale_or_invalid"] += 1
                     if "price timestamp" in str(validation_error):
@@ -390,8 +405,6 @@ def main():
                             failures.append("MyBetCode: API key is not configured.")
                     if attempt_booking_code and not (booking and booking.get("verified") and booking.get("code")):
                         booking = {"verified": False, "error": " | ".join(failures)}
-                    require_code = os.getenv("REQUIRE_VERIFIED_BOOKING_CODE",
-                        os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false")).strip().lower() == "true"
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
