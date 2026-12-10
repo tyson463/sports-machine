@@ -47,17 +47,41 @@ def _poisson(rate, max_goals):
     return probabilities
 
 
+def _dixon_coles_tau(home_goals, away_goals, home_rate, away_rate, rho):
+    """Low-score dependence correction from the Dixon-Coles model."""
+    if home_goals == 0 and away_goals == 0:
+        return 1.0 - home_rate * away_rate * rho
+    if home_goals == 0 and away_goals == 1:
+        return 1.0 + home_rate * rho
+    if home_goals == 1 and away_goals == 0:
+        return 1.0 + away_rate * rho
+    if home_goals == 1 and away_goals == 1:
+        return 1.0 - rho
+    return 1.0
+
+
 def build_score_probability_grid(
     home_expected_goals,
     away_expected_goals,
     *,
     max_goals=12,
+    dixon_coles_rho=0.0,
 ):
-    """Return normalized scoreline probabilities and omitted-tail diagnostics."""
+    """Return normalized scoreline probabilities and omitted-tail diagnostics.
+
+    The Dixon-Coles parameter must be estimated from training data. The default
+    zero leaves the independent-Poisson score grid unchanged; this module does
+    not fit rho.
+    """
     home_rate = _validate_rate(home_expected_goals, "home_expected_goals")
     away_rate = _validate_rate(away_expected_goals, "away_expected_goals")
     if not isinstance(max_goals, int) or isinstance(max_goals, bool) or not 5 <= max_goals <= 30:
         raise ValueError("max_goals must be an integer between 5 and 30")
+    if isinstance(dixon_coles_rho, bool) or not isinstance(dixon_coles_rho, (int, float)):
+        raise ValueError("dixon_coles_rho must be a finite number")
+    rho = float(dixon_coles_rho)
+    if not math.isfinite(rho) or abs(rho) > 0.2:
+        raise ValueError("dixon_coles_rho must be finite and between -0.2 and 0.2")
 
     home = _poisson(home_rate, max_goals)
     away = _poisson(away_rate, max_goals)
@@ -65,23 +89,43 @@ def build_score_probability_grid(
     if raw_mass <= 0 or not math.isfinite(raw_mass):
         raise ValueError("score probability grid could not be normalized")
 
-    rows = []
+    weighted_rows = []
+    corrected_mass = 0.0
     for home_goals, home_probability in enumerate(home):
         for away_goals, away_probability in enumerate(away):
-            rows.append({
-                "home_goals": home_goals,
-                "away_goals": away_goals,
-                "probability": (home_probability * away_probability) / raw_mass,
-            })
+            base_probability = home_probability * away_probability
+            tau = _dixon_coles_tau(
+                home_goals, away_goals, home_rate, away_rate, rho
+            )
+            if tau <= 0 or not math.isfinite(tau):
+                raise ValueError("Dixon-Coles correction creates a non-positive score probability")
+            weighted_probability = base_probability * tau
+            corrected_mass += weighted_probability
+            weighted_rows.append((home_goals, away_goals, weighted_probability))
+    if corrected_mass <= 0 or not math.isfinite(corrected_mass):
+        raise ValueError("corrected score probability grid could not be normalized")
+
+    rows = [
+        {
+            "home_goals": home_goals,
+            "away_goals": away_goals,
+            "probability": probability / corrected_mass,
+        }
+        for home_goals, away_goals, probability in weighted_rows
+    ]
     return {
         "home_expected_goals": home_rate,
         "away_expected_goals": away_rate,
         "max_goals_per_team": max_goals,
         "truncated_probability_mass": max(0.0, 1.0 - raw_mass),
-        "normalization_mass": raw_mass,
+        "normalization_mass": corrected_mass,
         "scorelines": rows,
+        "dixon_coles_rho": rho,
         "model_status": "experimental_unvalidated",
-        "probability_method": "independent_poisson_score_grid",
+        "probability_method": (
+            "dixon_coles_low_score_adjusted_poisson"
+            if rho else "independent_poisson_score_grid"
+        ),
     }
 
 
@@ -175,6 +219,7 @@ def derive_football_market_probabilities(
     team_goal_lines=DEFAULT_TEAM_LINES,
     asian_handicap_lines=DEFAULT_ASIAN_HANDICAP_LINES,
     max_goals=12,
+    dixon_coles_rho=0.0,
 ):
     """Derive coherent 1X2, totals, BTTS and team-total marginals from one grid.
 
@@ -185,7 +230,8 @@ def derive_football_market_probabilities(
     team_lines = _validate_lines(team_goal_lines, "team_goal_lines")
     handicap_lines = _validate_handicap_lines(asian_handicap_lines)
     grid = build_score_probability_grid(
-        home_expected_goals, away_expected_goals, max_goals=max_goals
+        home_expected_goals, away_expected_goals, max_goals=max_goals,
+        dixon_coles_rho=dixon_coles_rho,
     )
     scores = grid["scorelines"]
 
