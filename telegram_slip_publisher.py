@@ -344,7 +344,8 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     # read-only regional API probe succeeds; the adapter verifies exact IDs on load-back.
     if os.getenv("BETPAWA_DIRECT_BOOKING_ENABLED", "false").strip().lower() == "true":
         active_cooldowns = cooldowns["providers"].setdefault("BetPawa Direct Kenya", {})
-        if "global" in active_cooldowns:
+        cooldown_key = "global_v2"
+        if cooldown_key in active_cooldowns:
             failures.append({
                 "provider": "BetPawa Direct Kenya",
                 "error": "Provider is cooling down after an unverified booking write; no duplicate write attempted.",
@@ -362,7 +363,7 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                     "error": safe_error,
                 })
                 if "booking write attempted" in safe_error.casefold():
-                    active_cooldowns["global"] = (
+                    active_cooldowns[cooldown_key] = (
                         datetime.now(timezone.utc) + timedelta(hours=1)
                     ).isoformat()
 
