@@ -357,7 +357,7 @@ def test_verified_booking_stream_attempts_live_code_when_research_prices_are_sta
     assert report["status"] == "sent"
     assert report["messages_sent"] == 1
     assert report["research_price_freshness_required"] is False
-    assert "VERIFIED BOOKING CODE (Manage Bet Codes): LIVE123" in sent[0]
+    assert "FANSPORT BOOKING CODE: LIVE123" in sent[0]
 
 
 def test_mixed_sport_publication_skips_booking_lookup_when_disabled(tmp_path, monkeypatch):
