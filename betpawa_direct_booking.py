@@ -218,7 +218,7 @@ def _wanted_outcome(leg):
 
 
 def _market_rows(event):
-    response = _request("GET", "v4/events/" + urllib.parse.quote(str(event["id"]), safe=""))
+    response = _request("GET", "v3/events/" + urllib.parse.quote(str(event["id"]), safe=""))
     rows = response.get("markets")
     if not isinstance(rows, list):
         raise BetPawaBookingError("BetPawa event response has no market catalogue.")
