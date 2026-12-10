@@ -280,6 +280,25 @@ def create_fansport_booking_code(slip, api_key):
     if not api_key or not str(api_key).strip():
         raise FanSportBookingError("FANSPORT_MBC_API_KEY is not configured.")
 
+    # A successful booking costs 2 credits. Read the account pools first so
+    # the autonomous 15-minute workflow never burns searches when it cannot book.
+    usage = _request("/usage?charges_limit=1&charges_offset=0", api_key)
+    usage_data = usage.get("data", usage)
+    regular_credits = usage_data.get("regular_credits", {})
+    api_credits = usage_data.get("api_credits", {})
+    try:
+        remaining = int(regular_credits["remaining"]) + int(
+            api_credits.get("total_remaining", api_credits.get("remaining", 0))
+        )
+    except (KeyError, TypeError, ValueError):
+        raise FanSportBookingError(
+            "Manage Bet Codes credit balance could not be verified; booking skipped safely."
+        ) from None
+    if remaining < 2:
+        raise FanSportBookingError(
+            f"Manage Bet Codes has {remaining} credit(s) remaining; a verified code requires 2."
+        )
+
     configured = [
         item.strip().lower()
         for item in os.getenv(
