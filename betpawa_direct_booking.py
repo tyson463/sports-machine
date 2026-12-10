@@ -162,17 +162,22 @@ def _search_events(leg):
     away_wanted = _team_key(leg["participant_b"])
     wanted_start = _kickoff(leg["kickoff"])
     matches = []
+    diagnostics = []
     for event in found.values():
         home, away = _event_teams(event)
         start = _event_start(event)
+        diagnostics.append("%s [%s vs %s @ %s]" % (
+            event.get("id"), home or event.get("name") or "?",
+            away or "?", event.get("startTime") or event.get("start_time") or "?"
+        ))
         if (_team_key(home) == home_wanted and _team_key(away) == away_wanted
                 and start is not None
                 and abs(start - wanted_start) <= KICKOFF_TOLERANCE_SECONDS):
             matches.append(event)
     if len(matches) != 1:
         raise BetPawaBookingError(
-            "BetPawa fixture is not uniquely matched: %s vs %s (matches=%s)." %
-            (leg["participant_a"], leg["participant_b"], len(matches))
+            "BetPawa fixture is not uniquely matched: %s vs %s (matches=%s); candidates: %s." %
+            (leg["participant_a"], leg["participant_b"], len(matches), "; ".join(diagnostics[:8]))
         )
     return matches[0]
 
@@ -194,6 +199,12 @@ def _market_key(value):
         "spread": "handicap",
         "point spread": "handicap",
     }
+    if key.startswith("1x2"):
+        return "match result"
+    if key.startswith("both teams to score") or key.startswith("btts"):
+        return "both teams to score"
+    if key.startswith("over under") or key.startswith("total goals"):
+        return "total"
     return aliases.get(key, key)
 
 
@@ -228,6 +239,18 @@ def _wanted_outcome(leg):
             return "2"
         if selection in {"draw", "tie", "x"}:
             return "x"
+    if market == "double chance":
+        if selection in {"1x", "home or draw"}:
+            return "1x"
+        if selection in {"12", "home or away"}:
+            return "12"
+        if selection in {"x2", "draw or away"}:
+            return "x2"
+    if market == "draw no bet":
+        if selection in {home, "home", "home win", "1"}:
+            return "1"
+        if selection in {away, "away", "away win", "2"}:
+            return "2"
     if market == "both teams to score":
         if selection in {"yes", "y"}:
             return "yes"
