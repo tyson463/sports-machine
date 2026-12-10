@@ -16,6 +16,8 @@ BOOKMAKER_CANDIDATES = (
     ("sportybet_ke", "SportyBet Kenya"),
     ("onexbet_ke", "1xBet Kenya"),
     ("sportpesa", "SportPesa"),
+    ("betika", "Betika"),
+    ("betpawa", "BetPawa"),
 )
 
 
@@ -188,6 +190,52 @@ def _find_market(leg, event, bookmaker_name="bookmaker"):
     )
 
 
+
+def _kenya_bookmaker_targets(api_key):
+    """Discover only Kenya-capable targets with the full search/market/resolve/book path."""
+    catalogue = _request("/bookmakers", api_key)
+    items = catalogue.get("bookmakers", catalogue.get("data", []))
+    if not isinstance(items, list):
+        raise FanSportBookingError("Manage Bet Codes bookmaker catalogue has an invalid shape.")
+    by_key = {
+        str(item.get("key", "")).strip().lower(): item
+        for item in items if isinstance(item, dict) and item.get("key")
+    }
+    preferred = [
+        item.strip().lower()
+        for item in os.getenv(
+            "FANSPORT_MBC_BOOKMAKERS",
+            ",".join(key for key, _ in BOOKMAKER_CANDIDATES),
+        ).split(",") if item.strip()
+    ]
+    labels = dict(BOOKMAKER_CANDIDATES)
+    targets = []
+    for key in preferred:
+        item = by_key.get(key)
+        if not item:
+            continue
+        countries = item.get("countries") or []
+        if isinstance(countries, str):
+            countries = [countries]
+        country_codes = {
+            str(country.get("code") or country.get("name") or country).strip().casefold()
+            if isinstance(country, dict) else str(country).strip().casefold()
+            for country in countries
+        }
+        if not country_codes.intersection({"ke", "kenya"}):
+            continue
+        if not all(item.get(flag) is True for flag in (
+            "supports_book", "supports_search", "supports_markets", "supports_resolve"
+        )):
+            continue
+        targets.append((key, str(item.get("name") or labels.get(key) or key)))
+    if not targets:
+        raise FanSportBookingError(
+            "No configured bookmaker currently advertises Kenya support and all required code capabilities."
+        )
+    return targets
+
+
 def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
     """Search exact fixtures, resolve all 3 picks, and mint a verified bookmaker code."""
     legs = slip.get("legs")
@@ -299,18 +347,9 @@ def create_fansport_booking_code(slip, api_key):
             f"Manage Bet Codes has {remaining} credit(s) remaining; a verified code requires 2."
         )
 
-    configured = [
-        item.strip().lower()
-        for item in os.getenv(
-            "FANSPORT_MBC_BOOKMAKERS",
-            ",".join(key for key, _ in BOOKMAKER_CANDIDATES),
-        ).split(",")
-        if item.strip()
-    ]
-    labels = dict(BOOKMAKER_CANDIDATES)
+    targets = _kenya_bookmaker_targets(api_key)
     failures = []
-    for bookmaker_key in configured:
-        bookmaker_name = labels.get(bookmaker_key, bookmaker_key)
+    for bookmaker_key, bookmaker_name in targets:
         try:
             return _create_code_for_bookmaker(
                 slip, api_key, bookmaker_key, bookmaker_name
