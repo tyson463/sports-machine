@@ -340,6 +340,20 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                 "error": _safe_booking_error(error),
             })
 
+    # Free no-login BetPawa Kenya share-code route. It is opt-in until the
+    # read-only regional API probe succeeds; the adapter verifies exact IDs on load-back.
+    if os.getenv("BETPAWA_DIRECT_BOOKING_ENABLED", "false").strip().lower() == "true":
+        try:
+            from betpawa_direct_booking import create_betpawa_kenya_booking_code
+            booking = create_betpawa_kenya_booking_code(slip)
+            if _booking_is_verified(booking):
+                return booking, failures
+        except Exception as error:
+            failures.append({
+                "provider": "BetPawa Direct Kenya",
+                "error": _safe_booking_error(error),
+            })
+
     fansport_keys = _configured_api_keys("FANSPORT_MBC_API_KEY", "FANSPORT_MBC_API_KEYS")
     if not fansport_keys:
         failures.append({"provider": "Manage Bet Codes", "error": "API key is not configured."})
