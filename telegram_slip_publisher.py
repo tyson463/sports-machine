@@ -309,13 +309,13 @@ def main():
                             booking["provider"] = "Manage Bet Codes"
                         except Exception as booking_error:
                             safe_error = _safe_booking_error(booking_error)
-                            failures.append("FanSport: " + safe_error)
+                            failures.append("Manage Bet Codes: " + safe_error)
                             report["booking_errors"].append({
-                                "provider": "FanSport",
+                                "provider": "Manage Bet Codes",
                                 "error": safe_error,
                             })
                     else:
-                        failures.append("FanSport: API key is not configured.")
+                        failures.append("Manage Bet Codes: API key is not configured.")
                     if not (booking and booking.get("verified") and booking.get("code")):
                         mybetcode_key = os.getenv("MYBETCODE_API_KEY", "").strip()
                         if mybetcode_key:
