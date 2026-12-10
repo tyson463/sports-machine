@@ -379,3 +379,14 @@ def test_market_quote_scan_is_scoped_to_fresh_supported_sports_and_columns(db):
     assert "payload_json" not in sql
     assert "basketball" in params
     assert "football" not in params
+
+
+
+def test_ignores_historical_event_observations_outside_bounded_scan(db):
+    now = datetime(2026, 12, 10, 10, tzinfo=timezone.utc)
+    seed(db, now - timedelta(days=20), event_id="old-event", sport="football",
+         competition="eng_premier_league", a="Old A", b="Old B", market="1x2",
+         outcomes=[("Old A", 1.5, None), ("Old B", 2.5, None), ("Draw", 3.5, None)])
+    result = build_multi_sport_slips(db, now=now)
+    assert result["candidate_pool"] == []
+    assert result["sport_coverage"]["football"]["events_in_horizon"] == 0
