@@ -24,9 +24,16 @@ on:
   # GitHub may delay scheduled starts under load; each run reports its own publication result.
   # PinnFeed refresh is best-effort through production; failure never blocks cached slip generation.
   schedule:
+    # Daily production at 00:05 East Africa Time; the other runs only drain the queue.
+    - cron: "5 21 * * *"
     - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
+      rebuild_daily_queue:
+        description: "Build or top up today's persistent football slip queue"
+        required: false
+        type: boolean
+        default: false
       reset_booking_provider_cooldowns:
         description: "Clear API-key cooldowns after replenishing credits or adding backup keys"
         required: false
@@ -278,6 +285,7 @@ jobs:
 # Run the code-required football stream before the research fallback. This ensures a
 # failed/no-code research post cannot enter the shared duplicate ledger first.
       - name: Generate football booking-code-compatible proposals
+        if: github.event_name == 'push' || github.event.schedule == '5 21 * * *' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
@@ -353,6 +361,9 @@ jobs:
           MAX_QUOTE_AGE_MINUTES: "360"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           SLIPS_JSON: football_booking_slips.json
+          DAILY_SLIP_QUEUE_ENABLED: "true"
+          DAILY_SLIP_QUEUE_JSON: daily_slip_queue.json
+          REBUILD_DAILY_QUEUE: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true }}
           TELEGRAM_DELIVERY_REPORT: football_booking_delivery.json
           TELEGRAM_PUBLISHED_LEDGER: telegram_published_slips.json
           GITHUB_RUN_ID: ${{ github.run_id }}
@@ -389,6 +400,9 @@ jobs:
             exit 0
           fi
           cp telegram_published_slips.json local_publication_ledger.json
+          if [ -f daily_slip_queue.json ]; then
+            cp daily_slip_queue.json local_daily_slip_queue.json
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3 4 5; do
@@ -450,6 +464,10 @@ jobs:
           PY
             git reset --hard origin/main
             cp merged_publication_ledger.json telegram_published_slips.json
+            if [ -f local_daily_slip_queue.json ]; then
+              cp local_daily_slip_queue.json daily_slip_queue.json
+              git add daily_slip_queue.json
+            fi
             git add telegram_published_slips.json
             if git diff --cached --quiet; then
               echo "Publication ledger already contains all receipts."
@@ -510,6 +528,7 @@ jobs:
             telegram_slip_delivery.json
             football_booking_slips.json
             football_booking_delivery.json
+            daily_slip_queue.json
             pinnfeed_refresh.json
           if-no-files-found: warn
           retention-days: 30
