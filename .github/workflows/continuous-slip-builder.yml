@@ -103,11 +103,20 @@ jobs:
       - name: Generate and archive proposals from already-ingested market data
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
         run: |
+          if [ -n "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
+            FEED_PREVIEW=false
+            AUTH_HEADER=(-H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN")
+          else
+            # Safe public fallback: never expose the full internal feed without the service token.
+            FEED_PREVIEW=true
+            AUTH_HEADER=()
+          fi
           curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
             --retry 3 --retry-all-errors --retry-delay 5 \
-            -H "Cache-Control: no-cache" \
-            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=360&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.00&preview=true&run=${GITHUB_RUN_ID}" \
+            -H "Cache-Control: no-cache" "${AUTH_HEADER[@]}" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=360&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.00&preview=${FEED_PREVIEW}&run=${GITHUB_RUN_ID}" \
             -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
@@ -117,7 +126,7 @@ jobs:
           invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
           if invalid:
               raise SystemExit(f"Generator returned {len(invalid)} slip(s) that do not contain exactly three legs.")
-          print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible exact-three-leg proposal(s); public preview contains {len(slips)}.")
+          print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible exact-three-leg proposal(s); delivery feed contains {len(slips)}.")
           PY
 
       - name: Publish fresh, non-duplicate three-leg slips
@@ -132,6 +141,7 @@ jobs:
           REQUIRE_VERIFIED_BOOKING_CODE: "false"
           ATTEMPT_BOOKING_CODE: "true"
           MAX_QUOTE_AGE_MINUTES: "360"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "3"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
