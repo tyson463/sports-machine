@@ -113,10 +113,16 @@ def _event_teams(event):
         for row in competitors:
             side = _normal(row.get("qualifier") or row.get("position") or row.get("type"))
             name = row.get("name")
-            if side in {"home", "1"}:
+            if side in {"home", "1", "home team", "home competitor"} or side.startswith("home "):
                 home = name
-            elif side in {"away", "2"}:
+            elif side in {"away", "2", "away team", "away competitor"} or side.startswith("away "):
                 away = name
+    if not home or not away:
+        title = str(event.get("name") or event.get("eventName") or event.get("matchName") or "")
+        parts = re.split(r"\s+(?:vs?\.?|v)\s+", title, maxsplit=1, flags=re.IGNORECASE)
+        if len(parts) == 2:
+            home = home or parts[0]
+            away = away or parts[1]
     return str(home or ""), str(away or "")
 
 
@@ -191,6 +197,25 @@ def _market_key(value):
     return aliases.get(key, key)
 
 
+def _betpawa_market_id(leg):
+    market = _market_key(leg.get("market"))
+    if market == "match result":
+        return "3743"
+    if market == "double chance":
+        return "4693"
+    if market == "draw no bet":
+        return "4703"
+    if market == "both teams to score":
+        return "3795"
+    if market == "total":
+        try:
+            line = float(leg.get("point"))
+        except (TypeError, ValueError):
+            return None
+        return {1.5: "5000", 2.5: "5006", 3.5: "5003", 4.5: "4958"}.get(line)
+    return None
+
+
 def _wanted_outcome(leg):
     market = _market_key(leg.get("market"))
     selection = _normal(leg.get("selection"))
@@ -235,18 +260,26 @@ def _market_rows(event):
 
 def _resolve_price(leg, event):
     wanted_market = _market_key(leg.get("market"))
+    wanted_market_id = _betpawa_market_id(leg)
     wanted_outcome = _wanted_outcome(leg)
     matches = []
+    seen_markets = []
     for market in _market_rows(event):
         market_type = market.get("marketType") or {}
+        market_id = str(market_type.get("id") or market.get("marketTypeId") or "")
         name = market_type.get("name") or market.get("name") or market.get("marketName")
-        if _market_key(name) != wanted_market:
+        seen_markets.append(market_id + ":" + str(name or ""))
+        if wanted_market_id and market_id:
+            if market_id != wanted_market_id:
+                continue
+        elif _market_key(name) != wanted_market:
             continue
         for row in market.get("row") or market.get("rows") or []:
             handicap = row.get("handicap")
-            if leg.get("point") is not None:
+            if leg.get("point") is not None and wanted_market == "total":
                 try:
-                    if float(handicap) != float(leg["point"]):
+                    actual_line = float(handicap) / 4 if float(handicap) > 10 else float(handicap)
+                    if actual_line != float(leg["point"]):
                         continue
                 except (TypeError, ValueError):
                     continue
@@ -256,6 +289,9 @@ def _resolve_price(leg, event):
                     "1": {"1", "home", "home win"},
                     "x": {"x", "draw", "tie"},
                     "2": {"2", "away", "away win"},
+                    "1x": {"1x", "home or draw"},
+                    "12": {"12", "home or away"},
+                    "x2": {"x2", "draw or away"},
                     "yes": {"yes", "y"},
                     "no": {"no", "n"},
                     "over": {"over", "o"},
@@ -271,8 +307,9 @@ def _resolve_price(leg, event):
                     matches.append({"id": str(price_id), "odds": float(odds)})
     if len(matches) != 1:
         raise BetPawaBookingError(
-            "BetPawa market/outcome is missing or ambiguous for %s vs %s." %
-            (leg.get("participant_a"), leg.get("participant_b"))
+            "BetPawa market/outcome is missing or ambiguous for %s vs %s; requested market %s/%s; available markets: %s." %
+            (leg.get("participant_a"), leg.get("participant_b"), wanted_market, wanted_market_id,
+             ", ".join(seen_markets[:20]))
         )
     return matches[0]
 
