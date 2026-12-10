@@ -304,6 +304,22 @@ def sync_pinnfeed_provider(
     return result
 
 
+@app.post("/sports/providers/sportybet/sync")
+def sync_sportybet_provider(authorization: str = Header(default="")):
+    """Refresh free public SportyBet Kenya football 1X2 markets into shared storage."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = authorization.partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Provider ingestion is not configured.")
+    if scheme.lower() != "bearer" or not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    from sportybet_sync import sync
+    result = sync()
+    if result.get("status") == "provider_error":
+        raise HTTPException(status_code=502, detail={"provider": "sportybet", "message": result.get("error", "Provider request failed.")})
+    return result
+
+
 @app.post("/sports/data/ingest/events")
 def ingest_sports_events(
     payload: dict,
