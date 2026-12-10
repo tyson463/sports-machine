@@ -248,6 +248,30 @@ def discover_odds_api_sports(all_sports: bool = False):
         raise HTTPException(status_code=502, detail=str(error))
 
 
+@app.post("/sports/providers/pinnfeed/sync")
+def sync_pinnfeed_provider(
+    authorization: str = Header(default=""),
+    pinnfeed_key: str = Header(default="", alias="X-PinnFeed-Key"),
+):
+    """Refresh configured PinnFeed sports from the service egress IP; never log the key."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = authorization.partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Provider ingestion is not configured.")
+    if scheme.lower() != "bearer" or not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    if not pinnfeed_key.strip():
+        raise HTTPException(status_code=422, detail="PinnFeed key is required.")
+    from pinnfeed_sync import sync
+    result = sync(api_key=pinnfeed_key)
+    if result.get("status") == "provider_error":
+        raise HTTPException(status_code=502, detail={
+            "provider": "pinnfeed",
+            "message": result.get("error", "Provider request failed."),
+        })
+    return result
+
+
 @app.post("/sports/data/ingest/events")
 def ingest_sports_events(
     payload: dict,
