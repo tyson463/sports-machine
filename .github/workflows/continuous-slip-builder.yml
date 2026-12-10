@@ -20,7 +20,6 @@ on:
       - "multi_sport_slip_service.py"
       - "main.py"
       - "pinnfeed_sync.py"
-      - ".github/workflows/continuous-slip-builder.yml"
   # Re-check stored fresh market data independently of the results-settlement job.
   # GitHub may delay scheduled starts under load; each run reports its own publication result.
   # PinnFeed refresh is best-effort through production; failure never blocks cached slip generation.
@@ -50,6 +49,30 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Wake Render production API and wait until ready
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+        shell: bash
+        run: |
+          set -u
+          api="${SPORTS_MACHINE_API_URL%/}"
+          echo "Checking Render API readiness before dependency installation and generation."
+          for attempt in $(seq 1 10); do
+            body="$(mktemp)"
+            status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 \
+              -o "$body" -w "%{http_code}" "$api/docs" 2>/dev/null || true)"
+            if [ "$status" = "200" ] && grep -qi "swagger-ui" "$body"; then
+              rm -f "$body"
+              echo "Render API is awake and FastAPI documentation is responding (attempt $attempt)."
+              exit 0
+            fi
+            rm -f "$body"
+            echo "Render API not ready yet (attempt $attempt/10; HTTP ${status:-no response}); retrying in 5 seconds."
+            sleep 5
+          done
+          echo "Render API did not become ready after 10 wake-up attempts."
+          exit 1
 
       - name: Set up Python
         uses: actions/setup-python@v6
