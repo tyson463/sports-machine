@@ -97,6 +97,11 @@ jobs:
           API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
         shell: bash
         run: |
+          if [ -n "$PINNFEED_KEY" ]; then
+            echo "key_present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "key_present=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ -n "$PINNFEED_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
             echo "PinnFeed key and dedicated egress proxy are configured."
@@ -105,7 +110,7 @@ jobs:
             if [ -z "$PINNFEED_KEY" ]; then
               echo "PinnFeed key is absent."
             else
-              echo "PinnFeed refresh blocked: dedicated egress proxy is absent; direct rotating egress is not used."
+              echo "Dedicated egress proxy is absent; a single bounded refresh will be attempted from the production service egress."
             fi
           fi
 
@@ -141,6 +146,35 @@ jobs:
           SPORTS_MACHINE_PUSH_REPORT: pinnfeed_push.json
         run: python push_provider_data.py
 
+      - name: Refresh PinnFeed through production service egress when proxy is unavailable
+        id: pinnfeed_render_refresh
+        if: steps.pinnfeed_credentials.outputs.key_present == 'true' && steps.pinnfeed_credentials.outputs.configured != 'true'
+        continue-on-error: true
+        env:
+          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          PINNFEED_RENDER_SYNC_REPORT: pinnfeed_render_sync.json
+        run: |
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 60 \
+            -X POST \
+            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
+            -H "X-PinnFeed-Key: $PINNFEED_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{}' \
+            "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
+            -o "$PINNFEED_RENDER_SYNC_REPORT"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          report = json.loads(Path(os.environ["PINNFEED_RENDER_SYNC_REPORT"]).read_text())
+          print("PinnFeed production-egress refresh: status=%s; events_inserted=%s; quotes_inserted=%s" % (
+              report.get("status"), report.get("events_inserted", 0), report.get("quotes_inserted", 0)))
+          if report.get("status") not in {"ingested", "no_eligible_quotes"}:
+              raise SystemExit("Production-egress PinnFeed refresh did not complete.")
+          PY
+
       - name: Upload PinnFeed sync and transfer diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -149,6 +183,7 @@ jobs:
           path: |
             pinnfeed_sync.json
             pinnfeed_push.json
+            pinnfeed_render_sync.json
           if-no-files-found: warn
           retention-days: 14
 
