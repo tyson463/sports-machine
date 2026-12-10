@@ -328,6 +328,27 @@ def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path
     assert sent == []
 
 
+def test_booking_provider_cooldown_store_persists_only_hashed_keys(tmp_path):
+    key = "secret-api-key"
+    path = tmp_path / "booking_provider_cooldowns.json"
+    cooldowns = {
+        "version": 1,
+        "providers": {
+            "MyBetCode": {
+                publisher._booking_key_id(key): (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+            }
+        },
+    }
+
+    publisher._save_booking_cooldowns(path, cooldowns)
+    saved = json.loads(path.read_text())
+    loaded = publisher._load_booking_cooldowns(path)
+
+    assert key not in path.read_text()
+    assert publisher._booking_key_id(key) in saved["providers"]["MyBetCode"]
+    assert publisher._booking_key_id(key) in loaded["providers"]["MyBetCode"]
+
+
 def test_booking_api_key_rotation_skips_credit_exhausted_key(tmp_path, monkeypatch):
     monkeypatch.setenv("FANSPORT_MBC_API_KEY", "key-one")
     monkeypatch.setenv("FANSPORT_MBC_API_KEYS", "key-two,key-three")
