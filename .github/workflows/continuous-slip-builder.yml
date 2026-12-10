@@ -88,7 +88,7 @@ jobs:
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
           REQUIRE_VERIFIED_BOOKING_CODE: "false"
-          ATTEMPT_BOOKING_CODE: "false"
+          ATTEMPT_BOOKING_CODE: "true"
           MAX_QUOTE_AGE_MINUTES: "360"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
