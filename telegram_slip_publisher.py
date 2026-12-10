@@ -648,14 +648,40 @@ def main():
                         cache_entry["delivery_attempted_at"] = datetime.now(timezone.utc).isoformat()
                         _save_booking_code_cache(cache_path, code_cache)
                     message = _format_slip(slip, data.get("generated_at"), booking=booking)
+                    ledger_item = {
+                        "fingerprint": fingerprint,
+                        "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
+                        "message_id": None,
+                        "published_at": datetime.now(timezone.utc).isoformat(),
+                        "slip": slip,
+                        "delivery_state": "pending",
+                        "booking_provider": booking.get("provider") if isinstance(booking, dict) else None,
+                        "bookmaker": booking.get("bookmaker") if isinstance(booking, dict) else None,
+                        "result_notified": False,
+                        "leg_results": [],
+                        "settlement_status": "PENDING",
+                    }
+                    # Save intent before Telegram's non-idempotent sendMessage call.
+                    ledger["published"].append(ledger_item)
+                    _save_ledger(ledger_path, ledger)
                     try:
                         message_id = _send(token, chat_id, _TelegramMessage(message, booking=booking))
                     except Exception as send_error:
+                        ledger_item["delivery_state"] = "unknown"
+                        ledger_item["delivery_error"] = type(send_error).__name__
+                        ledger_item["delivery_updated_at"] = datetime.now(timezone.utc).isoformat()
+                        _save_ledger(ledger_path, ledger)
                         if cache_entry and _booking_is_verified(booking):
                             cache_entry["delivery_status"] = "unknown"
-                            cache_entry["delivery_error"] = _safe_booking_error(send_error)
+                            cache_entry["delivery_error"] = type(send_error).__name__
                             _save_booking_code_cache(cache_path, code_cache)
                         raise
+                    ledger_item.update({
+                        "message_id": message_id,
+                        "published_at": datetime.now(timezone.utc).isoformat(),
+                        "delivery_state": "sent",
+                    })
+                    _save_ledger(ledger_path, ledger)
                     if cache_entry and _booking_is_verified(booking):
                         cache_entry["delivery_status"] = "sent"
                         cache_entry["message_id"] = message_id
@@ -664,17 +690,6 @@ def main():
                     report["messages_sent"] += 1
                     if message_id is not None:
                         report["message_ids"].append(message_id)
-                    ledger["published"].append({
-                        "fingerprint": fingerprint,
-                        "event_ids": sorted(str(leg["event_id"]) for leg in slip["legs"]),
-                        "message_id": message_id,
-                        "published_at": datetime.now(timezone.utc).isoformat(),
-                        "slip": slip,
-                        "result_notified": False,
-                        "leg_results": [],
-                        "settlement_status": "PENDING",
-                    })
-                    _save_ledger(ledger_path, ledger)
                     max_messages = max(1, int(os.getenv("MAX_TELEGRAM_MESSAGES_PER_RUN", "10")))
                     if report["messages_sent"] >= max_messages:
                         break
