@@ -165,8 +165,10 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         queue["generator_candidate_count"] = len(slips)
         queue["queue_added_count"] = added
         queue["queue_rejected_count"] = rejected
-    elif should_ingest and not source.exists() and not queue.get("items"):
-        raise FileNotFoundError("No daily queue exists and the daily generator output is missing.")
+    elif should_ingest and not source.exists():
+        # A midnight refresh can arrive before the daily producer starts.
+        # Keep an empty, retryable queue until generator output becomes available.
+        queue["awaiting_daily_generation"] = True
 
     # Reconcile delivery receipts after every run so a restart cannot resend a slip.
     states = _ledger_states(ledger_path)
