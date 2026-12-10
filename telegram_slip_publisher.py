@@ -341,7 +341,7 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
             })
 
     # Free no-login BetPawa Kenya share-code route. It is opt-in until the
-    # read-only regional API probe succeeds; the adapter verifies exact IDs on load-back.
+    # read-only regional API probe succeeds; the adapter verifies all three loaded selections and their market types.
     if os.getenv("BETPAWA_DIRECT_BOOKING_ENABLED", "false").strip().lower() == "true":
         active_cooldowns = cooldowns["providers"].setdefault("BetPawa Direct Kenya", {})
         cooldown_key = "global_v2"
