@@ -94,6 +94,44 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
 
+
+      - name: Generate football booking-code-compatible proposals
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+        run: |
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=360&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.00&sports=football&markets=1x2%2Cdouble_chance&preview=true&run=${GITHUB_RUN_ID}-football" \
+            -o football_booking_slips.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("football_booking_slips.json").read_text())
+          slips = data.get("slips", [])
+          invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
+          if invalid:
+              raise SystemExit("Football booking-code generator returned a non-three-leg proposal.")
+          print(f"Football code-ready pool: {data.get('total_eligible_slip_count', len(slips))} proposal(s); preview {len(slips)}.")
+          PY
+
+      - name: Publish verified football booking codes when available
+        id: football_booking_publish
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          MAX_QUOTE_AGE_MINUTES: "360"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "3"
+          SLIPS_JSON: football_booking_slips.json
+          TELEGRAM_DELIVERY_REPORT: football_booking_delivery.json
+          TELEGRAM_PUBLISHED_LEDGER: telegram_published_slips.json
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python telegram_slip_publisher.py
+
       - name: Persist publication ledger
         if: steps.telegram_publish.outcome == 'success'
         run: |
@@ -120,13 +158,16 @@ jobs:
           data = json.loads(path.read_text()) if path.exists() else {}
           report_path = Path("telegram_slip_delivery.json")
           report = json.loads(report_path.read_text()) if report_path.exists() else {}
+          football_report_path = Path("football_booking_delivery.json")
+          football_report = json.loads(football_report_path.read_text()) if football_report_path.exists() else {}
           lines = [
               "## Continuous Sports Machine slip builder",
               f"- Candidate fixtures: {data.get('total_candidate_count', data.get('candidate_count', 0))}",
               f"- Generated and archived proposals: {data.get('total_eligible_slip_count', data.get('eligible_slip_count', 0))}",
               f"- Public preview proposals: {data.get('eligible_slip_count', 0)}",
               f"- Telegram credentials configured: {'yes' if __import__('os').environ.get('TELEGRAM_BOT_TOKEN') and __import__('os').environ.get('TELEGRAM_CHAT_ID') else 'no'}",
-              f"- Telegram messages sent: {report.get('messages_sent', 0)}",
+              f"- Telegram multi-sport messages sent: {report.get('messages_sent', 0)}",
+              f"- Verified football booking-code messages sent: {football_report.get('messages_sent', 0)}",
               f"- Stale/missing-price proposals rejected: {report.get('slips_rejected_stale_price', 0)}",
               f"- Invalid kickoff proposals rejected: {report.get('slips_rejected_invalid_timing', 0)}",
               f"- Booking-code failures/skips: {report.get('slips_skipped_fansport_unavailable', 0)}",
@@ -147,5 +188,7 @@ jobs:
           path: |
             automatic_multi_sport_slips.json
             telegram_slip_delivery.json
+            football_booking_slips.json
+            football_booking_delivery.json
           if-no-files-found: warn
           retention-days: 30
