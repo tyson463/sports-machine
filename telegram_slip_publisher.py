@@ -160,9 +160,20 @@ def _load_ledger(path):
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         raise ValueError("Telegram publication ledger is unreadable; refusing to risk duplicates.")
-    if (not isinstance(data, dict) or data.get("version") != 1
-            or not isinstance(data.get("published"), list)):
+    if not isinstance(data, dict) or not isinstance(data.get("published"), list):
         raise ValueError("Telegram publication ledger is invalid; refusing to risk duplicates.")
+    # Migrate the original seeded ledger format only when every row has a
+    # complete three-fixture fingerprint. This preserves duplicate protection.
+    if "version" not in data:
+        for item in data["published"]:
+            event_ids = item.get("event_ids") if isinstance(item, dict) else None
+            if (not isinstance(event_ids, list) or len(event_ids) != 3
+                    or len(set(map(str, event_ids))) != 3
+                    or not item.get("fingerprint")):
+                raise ValueError("Legacy Telegram ledger cannot be safely migrated; refusing to risk duplicates.")
+        data["version"] = 1
+    if data.get("version") != 1:
+        raise ValueError("Telegram publication ledger version is unsupported; refusing to risk duplicates.")
     return data
 
 
