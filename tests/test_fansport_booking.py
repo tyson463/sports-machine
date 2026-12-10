@@ -208,3 +208,59 @@ def test_team_key_maps_verified_fan_sport_transliterations():
     assert fb._team_key("Al-Fayha FC") == fb._team_key("Al Feiha")
     assert fb._team_key("AC Omonia Nicosia") == fb._team_key("AC Omonia")
     assert fb._team_key("Celtic Glasgow") == fb._team_key("Celtic")
+
+
+def test_booking_falls_back_from_fansport_to_sportybet_kenya(monkeypatch):
+    calls = []
+    slip = sample_slip()
+
+    def fake_request(path, key, payload=None, timeout=25):
+        calls.append((path, payload))
+        if path == "/events/search":
+            results = []
+            for i, leg in enumerate(slip["legs"], 1):
+                if payload["bookmaker"] == "fansport":
+                    markets = []
+                else:
+                    market = "Over/Under" if leg["market"] == "totals" else "Moneyline"
+                    outcome = "over" if leg["selection"] == "Over" else (
+                        "home" if leg["selection"] == "Lakers" else "draw"
+                    )
+                    markets = [{
+                        "canonical_market": market,
+                        "line": "2.5" if i == 1 else None,
+                        "outcomes": [{
+                            "canonical_outcome": outcome,
+                            "key": f"fallback-{i}",
+                            "odds": str(leg["odds"]),
+                            "available": True,
+                        }],
+                    }]
+                results.append({"events": [{
+                    "event_id": f"e{i}",
+                    "home": leg["participant_a"],
+                    "away": leg["participant_b"],
+                    "confidence": "exact",
+                    "bookable": True,
+                    "markets": markets,
+                }]})
+            return {"results": results}
+        if path == "/resolve":
+            assert payload["bookmaker"] == "sportybet_ke"
+            return {"status": "ready", "plan_id": "fallback-plan", "summary": {"resolved": 3}}
+        if path == "/book":
+            assert payload["bookmaker"] == "sportybet_ke"
+            return {"success": True, "verified": True, "code": "KE123", "total_odds": "7.18"}
+        raise AssertionError(path)
+
+    monkeypatch.delenv("FANSPORT_MBC_BOOKMAKERS", raising=False)
+    monkeypatch.setattr(fb, "_request", fake_request)
+    result = fb.create_fansport_booking_code(slip, "test-key")
+
+    assert result["verified"] is True
+    assert result["bookmaker"] == "SportyBet Kenya"
+    assert result["bookmaker_key"] == "sportybet_ke"
+    assert result["code"] == "KE123"
+    assert [payload["bookmaker"] for path, payload in calls if path == "/events/search"] == [
+        "fansport", "sportybet_ke"
+    ]
