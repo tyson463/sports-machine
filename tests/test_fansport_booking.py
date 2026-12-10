@@ -301,3 +301,68 @@ def test_booking_skips_before_search_when_fewer_than_two_credits_remain(monkeypa
     with pytest.raises(fb.FanSportBookingError, match="1 usable credit"):
         fb.create_fansport_booking_code(sample_slip(), "test-key")
     assert calls == ["/usage?charges_limit=1&charges_offset=0"]
+
+
+
+def test_mixed_sport_slip_searches_each_sport_and_preserves_leg_order(monkeypatch):
+    slip = {"legs": [
+        {"sport_name": "Basketball", "participant_a": "Lakers", "participant_b": "Celtics",
+         "market": "moneyline", "selection": "Lakers", "odds": 1.8,
+         "kickoff": "2026-12-10T19:00:00Z"},
+        {"sport_name": "Ice hockey", "participant_a": "Rangers", "participant_b": "Bruins",
+         "market": "moneyline", "selection": "Bruins", "odds": 2.0,
+         "kickoff": "2026-12-10T20:00:00Z"},
+        {"sport_name": "Tennis", "participant_a": "Player A", "participant_b": "Player B",
+         "market": "match_winner", "selection": "Player B", "odds": 1.9,
+         "kickoff": "2026-12-10T21:00:00Z"},
+    ]}
+    search_sports = []
+    def fake_request(path, key, payload=None, timeout=25):
+        if path.startswith("/usage"):
+            return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
+        if path == "/bookmakers":
+            return {"bookmakers": [
+                {"key": "fansport", "name": "FanSport", "countries": ["KE"],
+                 "supports_book": True, "supports_search": True,
+                 "supports_markets": True, "supports_resolve": True},
+            ]}
+        if path == "/events/search":
+            sport = payload["sport"]
+            search_sports.append(sport)
+            leg = next(x for x in slip["legs"] if fb._sport_key(x) == sport)
+            outcome = "home" if leg["selection"] == leg["participant_a"] else "away"
+            market = "Match Winner" if sport == "tennis" else "Moneyline"
+            return {"results": [{"events": [{
+                "event_id": "event-" + sport,
+                "home": leg["participant_a"], "away": leg["participant_b"],
+                "confidence": "exact", "bookable": True,
+                "markets": [{"canonical_market": market, "line": None,
+                    "outcomes": [{"canonical_outcome": outcome, "key": "key-" + sport,
+                                  "odds": str(leg["odds"]), "available": True}]}],
+            }]}]}
+        if path == "/resolve":
+            assert [pick["key"] for pick in payload["picks"]] == [
+                "key-basketball", "key-ice_hockey", "key-tennis"
+            ]
+            return {"status": "ready", "plan_id": "mixed-plan", "summary": {"resolved": 3}}
+        if path == "/book":
+            return {"success": True, "verified": True, "code": "MIXED123"}
+        raise AssertionError(path)
+    monkeypatch.setattr(fb, "_request", fake_request)
+    result = fb.create_fansport_booking_code(slip, "test-key")
+    assert search_sports == ["basketball", "ice_hockey", "tennis"]
+    assert result["verified"] is True
+    assert result["code"] == "MIXED123"
+
+
+@pytest.mark.parametrize("label,expected", [
+    ("Football", "football"), ("Basketball", "basketball"),
+    ("Tennis", "tennis"), ("Baseball", "baseball"),
+    ("Ice hockey", "ice_hockey"), ("American football", "american_football"),
+    ("Cricket", "cricket"), ("Rugby league", "rugby_league"),
+    ("Rugby union", "rugby_union"), ("Handball", "handball"),
+    ("Aussie rules", "aussie_rules"), ("Lacrosse", "lacrosse"),
+    ("Mixed martial arts", "mma"), ("Boxing", "boxing"),
+])
+def test_all_registered_sports_map_to_provider_sport_slugs(label, expected):
+    assert fb._sport_key({"sport_name": label}) == expected
