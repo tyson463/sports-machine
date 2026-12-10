@@ -1308,7 +1308,20 @@
         "e1af9b3b5a52ad99101fffd9c52da516"
       ],
       "fingerprint": "ccd097ed9a7fb37ea9d5dac007cde45e028acd9578fcf935a8874aa8638e7322",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 27,
       "message_ids": [
         27
@@ -1488,7 +1501,20 @@
         "edbdd61fe8779811320eb3fccbaa7c04"
       ],
       "fingerprint": "d2977512ad66e75b1affce86531f104e67b4153fd3afae0b4088e2404b48b904",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 28,
       "message_ids": [
         28
@@ -1674,7 +1700,20 @@
         "86f732609723b7b8d7aceda97a57073f"
       ],
       "fingerprint": "762cd80ebc4de8904b8ddbdc7d33daab7c5f030011b67cbb1870bf8c9f754505",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 29,
       "message_ids": [
         29
