@@ -333,7 +333,10 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         "market_consensus_probability": round(probability, 6),
         "bookmaker_count": len(accepted),
         "bookmakers": sorted(accepted),
-        "probability_source": "mean_no_vig_bookmaker_consensus",
+        "probability_source": (
+            "single_bookmaker_no_vig_implied_probability"
+            if len(accepted) == 1 else "mean_no_vig_bookmaker_consensus"
+        ),
         "model_validation": "not_claimed",
     }
 
@@ -419,7 +422,10 @@ def build_multi_sport_slips(
             participants = {_norm(event.get("participant_a")), _norm(event.get("participant_b"))}
             if region in {"ukraine", "ukrainian"} or participants & EXCLUDED_FOOTBALL_TEAMS:
                 continue
-        candidate = _candidate(event, market, point, books, now, min_bookmakers)
+        # PinnFeed currently supplies a single sharp book for tennis only.
+        # Keep the multi-book minimum for other sports and label tennis honestly.
+        sport_minimum = 1 if event.get("sport") == "tennis" else min_bookmakers
+        candidate = _candidate(event, market, point, books, now, sport_minimum)
         if candidate:
             raw_candidates.append(candidate)
 
@@ -566,6 +572,7 @@ def build_multi_sport_slips(
                 WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
             ),
             "minimum_bookmakers_per_event": min_bookmakers,
+            "sport_specific_minimum_bookmakers": {"tennis": 1},
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
             "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
