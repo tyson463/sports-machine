@@ -45,6 +45,16 @@ jobs:
             echo "Result or Telegram credentials are missing; no result request will be made."
           fi
 
+      - name: Refresh Telegram settlement ledger from latest main
+        if: steps.credentials.outputs.configured == 'true'
+        run: |
+          git fetch origin main
+          if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
+            git show origin/main:telegram_published_slips.json > telegram_published_slips.json
+          else
+            printf '{"version": 1, "published": []}\n' > telegram_published_slips.json
+          fi
+
       - name: Settle published slips and notify Telegram
         if: steps.credentials.outputs.configured == 'true'
         env:
@@ -100,11 +110,24 @@ jobs:
               if not fingerprint:
                   continue
               if fingerprint in positions:
-                  merged[positions[fingerprint]].update(item)
+                  existing = merged[positions[fingerprint]]
+                  # Settlement may advance, but a stale checkout must not regress
+                  # the latest publication receipt.
+                  for key in ("result_notified", "leg_results", "settlement_status"):
+                      value = item.get(key)
+                      if value not in (None, False, [], "PENDING"):
+                          existing[key] = value
+                  receipt_ids = set(existing.get("message_ids", []))
+                  receipt_ids.update(item.get("message_ids", []))
+                  if existing.get("message_id") is not None:
+                      receipt_ids.add(existing["message_id"])
+                  if item.get("message_id") is not None:
+                      receipt_ids.add(item["message_id"])
+                  existing["message_ids"] = sorted(receipt_ids, key=str)
               else:
                   positions[fingerprint] = len(merged)
                   merged.append(item)
-          Path("merged_publication_ledger.json").write_text(json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n")
+          Path("merged_publication_ledger.json").write_text(json.dumps({"version": 1, "published": merged}, indent=2, sort_keys=True) + "\n")
           PY
             git reset --hard origin/main
             cp merged_publication_ledger.json telegram_published_slips.json
