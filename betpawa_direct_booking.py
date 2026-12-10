@@ -78,6 +78,10 @@ def _normal(value):
 
 def _team_key(value):
     key = _normal(value)
+    tokens = key.split()
+    while tokens and tokens[-1] in {"fc", "cf", "sc", "afc", "club", "football", "team"}:
+        tokens.pop()
+    key = " ".join(tokens)
     aliases = {
         "manchester united": "man utd",
         "manchester city": "man city",
