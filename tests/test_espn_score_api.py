@@ -80,13 +80,22 @@ def test_fetch_espn_scores_requests_each_recent_date_and_uses_mapped_league():
 
 
 
+
 def test_settlement_fixture_name_match_allows_provider_prefixes():
     from settle_telegram_slips import _find_score_event
 
-        assert _find_score_event(
-            {"participant_a": "SK Sturm Graz", "participant_b": "AZ Alkmaar",
-             "kickoff": "2026-12-10T17:45:00Z"},
-            [{"home_team": "Sturm Graz", "away_team": "AZ Alkmaar",
-              "commence_time": "2026-12-10T18:00:00Z", "completed": True}],
-        )[0] is not None
-    
+    match, error = _find_score_event(
+        {
+            "participant_a": "SK Sturm Graz",
+            "participant_b": "AZ Alkmaar",
+            "kickoff": "2026-12-10T17:45:00Z",
+        },
+        [{
+            "home_team": "Sturm Graz",
+            "away_team": "AZ Alkmaar",
+            "commence_time": "2026-12-10T18:00:00Z",
+            "completed": True,
+        }],
+    )
+    assert error is None
+    assert match is not None
