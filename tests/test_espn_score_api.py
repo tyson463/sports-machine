@@ -1,0 +1,79 @@
+from datetime import datetime, timezone
+
+from espn_score_api import _scoreboard_events, fetch_espn_scores
+
+
+def test_scoreboard_normalizes_completed_match_only():
+    payload = {
+        "events": [{
+            "id": "123",
+            "date": "2026-12-10T18:00:00Z",
+            "status": {"type": {"state": "post", "completed": True}},
+            "competitions": [{
+                "competitors": [
+                    {"homeAway": "home", "team": {"displayName": "Home FC"}, "score": "2"},
+                    {"homeAway": "away", "team": {"displayName": "Away FC"}, "score": "1"},
+                ]
+            }],
+        }]
+    }
+    event = _scoreboard_events(payload)[0]
+    assert event["completed"] is True
+    assert event["scores"] == [
+        {"name": "Home FC", "score": 2},
+        {"name": "Away FC", "score": 1},
+    ]
+    assert event["_score_provider"] == "espn"
+
+
+def test_incomplete_or_live_score_is_not_marked_completed():
+    payload = {
+        "events": [{
+            "id": "456",
+            "status": {"type": {"state": "in", "completed": False}},
+            "competitions": [{
+                "competitors": [
+                    {"homeAway": "home", "team": {"displayName": "Home"}, "score": "1"},
+                    {"homeAway": "away", "team": {"displayName": "Away"}, "score": "0"},
+                ]
+            }],
+        }]
+    }
+    event = _scoreboard_events(payload)[0]
+    assert event["completed"] is False
+
+
+class Response:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self.payload
+
+
+class Client:
+    def __init__(self):
+        self.calls = []
+
+    def get(self, url, *, params, timeout):
+        self.calls.append((url, params, timeout))
+        return Response({"events": []})
+
+
+def test_fetch_espn_scores_requests_each_recent_date_and_uses_mapped_league():
+    client = Client()
+    result = fetch_espn_scores(
+        sport_key="icehockey_nhl",
+        days_from=2,
+        now=datetime(2026, 12, 11, 0, 0, tzinfo=timezone.utc),
+        client=client,
+    )
+    assert result["provider"] == "espn"
+    assert len(client.calls) == 3
+    assert all("/hockey/nhl/scoreboard" in call[0] for call in client.calls)
+    assert [call[1]["dates"] for call in client.calls] == [
+        "20261209", "20261210", "20261211"
+    ]
