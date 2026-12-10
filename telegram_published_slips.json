@@ -3857,8 +3857,24 @@
         "sportybet:sr:match:72221488"
       ],
       "fingerprint": "7580580cea3ba8a59fd63bcaf5247096ec7b63a66411fe0c3180aca49dd75af8",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 43,
+      "message_ids": [
+        43
+      ],
       "published_at": "2026-12-10T10:58:24.607065+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
