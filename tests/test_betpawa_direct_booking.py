@@ -69,15 +69,15 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
 
     def fake_request(method, path, payload=None):
         calls.append((method, path, payload))
-        if method == "GET" and path.startswith("v3/events/lists/by-queries?"):
-            query = parse_qs(path.split("?", 1)[1])["q"][0]
-            query_obj = json.loads(query)
-            assert query_obj["queries"][0]["query"]["categories"] == ["2"]
+        if method == "GET" and path.startswith("v3/search?"):
+            term = parse_qs(path.split("?", 1)[1])["name"][0]
             start = _slip()["legs"][0]["kickoff"]
-            events = [{"id": eid, "home": home, "away": away, "startTime": start}
-                      for home, away, eid, pid, outcome in pairs]
-            return {"responses": [{"responses": events}]}
-        if method == "GET" and path.startswith("v3/events/"):
+            event = next(({"id": eid, "home": home, "away": away, "startTime": start}
+                          for home, away, eid, pid, outcome in pairs
+                          if home.split()[0].lower() in term.lower()
+                          or away.split()[0].lower() in term.lower()), None)
+            return {"events": [event] if event else []}
+        if method == "GET" and path.startswith("v4/events/"):
             event_id = path.rsplit("/", 1)[1]
             row = next(row for row in pairs if row[2] == event_id)
             return {"markets": [{"marketType": {"name": "Match Result"},
@@ -97,19 +97,19 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
     assert sum(1 for method, path, _ in calls if method == "POST" and path == "v3/booking-number") == 1
 
 
-def test_betpawa_health_check_uses_read_only_catalogue_and_event_list(monkeypatch):
+def test_betpawa_health_check_uses_read_only_catalogue_and_search(monkeypatch):
     calls = []
 
     def fake_request(method, path, payload=None):
         calls.append((method, path))
         if path.startswith("v4/categories/list/2"):
             return {"withRegions": [{"id": "football"}]}
-        return {"responses": [{"responses": []}]}
+        return {"events": []}
 
     monkeypatch.setattr(adapter, "_request", fake_request)
     result = adapter.health_check()
     assert result["ok"] is True
-    assert result["events_seen"] == 0
+    assert result["search_api"] == "v3"
     assert calls[0] == ("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")
     assert calls[1][0] == "GET"
-    assert calls[1][1].startswith("v3/events/lists/by-queries?")
+    assert calls[1][1].startswith("v3/search?")
