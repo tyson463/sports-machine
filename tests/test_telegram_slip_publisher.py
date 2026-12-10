@@ -386,15 +386,20 @@ def test_rate_limited_mybetcode_key_is_not_retried_for_each_candidate(monkeypatc
         calls.append(key)
         raise RuntimeError('MyBetCode rejected /generate (HTTP 429): {"error":"Rate limit exceeded."}')
     monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", create)
-    blocked = {"Manage Bet Codes": set(), "MyBetCode": set()}
-
-    first, first_failures = publisher._attempt_booking_code(sample_slip(), blocked)
-    second, second_failures = publisher._attempt_booking_code(sample_slip(), blocked)
+    cooldowns = {"version": 1, "providers": {}}
+    first, first_failures = publisher._attempt_booking_code(
+        sample_slip(), {"Manage Bet Codes": set(), "MyBetCode": set()}, cooldowns
+    )
+    # Simulate a new scheduled workflow run: in-memory blocked sets are empty,
+    # but the persisted cooldown map must still suppress another paid request.
+    second, second_failures = publisher._attempt_booking_code(
+        sample_slip(), {"Manage Bet Codes": set(), "MyBetCode": set()}, cooldowns
+    )
 
     assert first["verified"] is False
     assert second["verified"] is False
     assert calls == ["my-key-one"]
-    assert blocked["MyBetCode"] == {"my-key-one"}
+    assert publisher._booking_key_id("my-key-one") in cooldowns["providers"]["MyBetCode"]
 
 
 def test_verified_booking_stream_attempts_live_code_when_research_prices_are_stale(tmp_path, monkeypatch):
