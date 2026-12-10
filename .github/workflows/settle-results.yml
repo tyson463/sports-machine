@@ -72,16 +72,56 @@ jobs:
 
       - name: Persist result updates and notification receipts
         if: steps.credentials.outputs.configured == 'true'
+        shell: bash
         run: |
+          if [ ! -f telegram_published_slips.json ]; then
+            echo "No settlement ledger was produced."
+            exit 0
+          fi
+          cp telegram_published_slips.json local_publication_ledger.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add telegram_published_slips.json
-          if git diff --cached --quiet; then
-            echo "No settlement changes to persist."
-          else
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
+              git show origin/main:telegram_published_slips.json > remote_publication_ledger.json
+            else
+              printf '{"published": []}\n' > remote_publication_ledger.json
+            fi
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          local = json.loads(Path("local_publication_ledger.json").read_text())
+          remote = json.loads(Path("remote_publication_ledger.json").read_text())
+          merged = list(remote.get("published", []))
+          positions = {item.get("fingerprint"): index for index, item in enumerate(merged) if item.get("fingerprint")}
+          for item in local.get("published", []):
+              fingerprint = item.get("fingerprint")
+              if not fingerprint:
+                  continue
+              if fingerprint in positions:
+                  merged[positions[fingerprint]].update(item)
+              else:
+                  positions[fingerprint] = len(merged)
+                  merged.append(item)
+          Path("merged_publication_ledger.json").write_text(json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n")
+          PY
+            git reset --hard origin/main
+            cp merged_publication_ledger.json telegram_published_slips.json
+            git add telegram_published_slips.json
+            if git diff --cached --quiet; then
+              echo "No settlement changes to persist."
+              exit 0
+            fi
             git commit -m "Record completed Sports Machine slip results"
-            git push origin HEAD:main
-          fi
+            if git push origin HEAD:main; then
+              echo "Settlement ledger persisted."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Could not persist settlement ledger after five merge-and-push attempts."
+          exit 1
 
       - name: Upload Telegram results report
         if: always()
