@@ -59,69 +59,67 @@ jobs:
             echo "Telegram credentials are missing; no publication will be attempted."
           fi
 
-      - name: Check PinnFeed credential
+      - name: Check PinnFeed credential and dedicated egress
         id: pinnfeed_credentials
         env:
           PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
+          API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
         shell: bash
         run: |
-          if [ -n "$PINNFEED_KEY" ]; then
+          if [ -n "$PINNFEED_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "PinnFeed key and dedicated egress proxy are configured."
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
+            if [ -z "$PINNFEED_KEY" ]; then
+              echo "PinnFeed key is absent."
+            else
+              echo "PinnFeed refresh blocked: dedicated egress proxy is absent; direct rotating egress is not used."
+            fi
           fi
 
-      - name: Refresh PinnFeed football and tennis quotes through production
+      - name: Refresh PinnFeed football and tennis quotes through dedicated egress
         id: pinnfeed_refresh
         if: steps.pinnfeed_credentials.outputs.configured == 'true'
         continue-on-error: true
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
+          HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          PINNFEED_SYNC_REPORT: pinnfeed_sync.json
         run: |
-          set +e
-          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 55 \
-            --retry 1 --retry-all-errors --retry-delay 3 \
-            -X POST \
-            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
-            -H "X-PinnFeed-Key: $PINNFEED_KEY" \
-            -H "Cache-Control: no-cache" \
-            "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
-            -o pinnfeed_refresh.json -w "%{http_code}")
-          curl_exit=$?
-          set -e
-          if [ "$curl_exit" -ne 0 ] || [ "$http_status" != "200" ]; then
-            PINNFEED_HTTP_STATUS="$http_status" CURL_EXIT="$curl_exit" python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          path = Path("pinnfeed_refresh.json")
-          try:
-              payload = json.loads(path.read_text()) if path.exists() else {}
-          except Exception:
-              payload = {}
-          detail = payload.get("detail", payload.get("error", payload)) if isinstance(payload, dict) else payload
-          if isinstance(detail, dict):
-              detail = detail.get("message") or detail.get("code") or str(detail)
-          message = str(detail or "No response body")
-          key = os.environ.get("PINNFEED_KEY", "")
-          if key:
-              message = message.replace(key, "[redacted]")
-          print("PinnFeed refresh unavailable: HTTP=%s; curl_exit=%s; detail=%s" % (
-              os.environ.get("PINNFEED_HTTP_STATUS"), os.environ.get("CURL_EXIT"), message[:350]))
-          PY
-            echo "Cached quotes remain eligible; slip generation continues."
-            exit 0
-          fi
+          python pinnfeed_sync.py
           python - <<'PY'
           import json
           from pathlib import Path
-          report = json.loads(Path("pinnfeed_refresh.json").read_text())
-          print("PinnFeed refresh: status=%s; events_inserted=%s; quotes_inserted=%s; delay_seconds=%s" % (
+          report = json.loads(Path("pinnfeed_sync.json").read_text())
+          print("PinnFeed sync: status=%s; events_inserted=%s; quotes_inserted=%s; skipped=%s" % (
               report.get("status"), report.get("events_inserted", 0),
-              report.get("quotes_inserted", 0), report.get("data_delay_seconds", "unknown")))
+              report.get("quotes_inserted", 0), report.get("skipped", {})))
+          if report.get("status") not in {"ingested", "no_eligible_quotes"}:
+              raise SystemExit("PinnFeed refresh did not complete; inspect pinnfeed_sync.json for the sanitized provider error.")
           PY
+
+      - name: Push fresh PinnFeed observations to production
+        if: steps.pinnfeed_refresh.outcome == 'success'
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          QUOTE_FRESHNESS_MINUTES: "15"
+          SPORTS_MACHINE_PUSH_REPORT: pinnfeed_push.json
+        run: python push_provider_data.py
+
+      - name: Upload PinnFeed sync and transfer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinnfeed-refresh-report
+          path: |
+            pinnfeed_sync.json
+            pinnfeed_push.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Generate and archive proposals from already-ingested market data
         env:
