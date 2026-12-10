@@ -90,6 +90,11 @@ def _format_slip(slip, generated_at, booking=None):
         }
         if str(leg["market"]).lower() in line_markets and leg.get("point") is None:
             raise ValueError("A line-based market is missing its handicap/total point.")
+        probability_label = (
+            "Single-book estimate"
+            if leg.get("probability_source") == "single_bookmaker_no_vig_implied_probability"
+            else "Market consensus"
+        )
         books = leg.get("bookmakers")
         if not isinstance(books, list) or not books:
             books_text = f"{leg.get('bookmaker_count', 0)} bookmaker(s); names unavailable"
@@ -105,7 +110,7 @@ def _format_slip(slip, generated_at, booking=None):
             f"   Price checked: {_utc(leg.get('price_checked_at'))}",
             f"   Price sources: {books_text}",
             *([f"   Best available price: {leg['best_price_bookmaker']}"] if leg.get("best_price_bookmaker") else []),
-            *([f"   Market consensus: {leg['market_consensus_probability']:.1%} ({leg.get('market_consensus_band', 'UNCLASSIFIED')})"] if isinstance(leg.get("market_consensus_probability"), (int, float)) else []),
+            *([f"   {probability_label}: {leg['market_consensus_probability']:.1%} ({leg.get('market_consensus_band', 'UNCLASSIFIED')})"] if isinstance(leg.get("market_consensus_probability"), (int, float)) else []),
             *([f"   Price signal: {leg['market_price_edge']:+.1%} vs market consensus"] if isinstance(leg.get("market_price_edge"), (int, float)) else []),
             f"   Match intensity: {leg.get('match_intensity_score')} / 100" if leg.get("match_intensity_status") == "ASSESSED" else "   Match intensity: NOT ASSESSED",
             "",
