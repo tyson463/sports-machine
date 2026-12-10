@@ -10,6 +10,7 @@ from slip_results import (
 )
 from telegram_slip_publisher import _load_ledger, _save_ledger, _send
 from the_odds_api import ProviderConfigurationError, ProviderRequestError, TheOddsApi
+from espn_score_api import ESPNScoreFeedError, fetch_espn_scores
 
 
 MAX_SCORE_SPORT_REQUESTS_PER_RUN = 5
@@ -72,6 +73,24 @@ def _manual_review_due(leg, now):
     return kickoff is not None and now - kickoff >= timedelta(hours=72)
 
 
+def _fetch_scores_with_fallback(adapter, sport_key, *, days_from=3, now=None):
+    """Use the paid score feed first, then ESPN's public scoreboard if it rejects access."""
+    try:
+        response = adapter.fetch_scores(sport_key=sport_key, days_from=days_from)
+        response.setdefault("score_provider", "the_odds_api")
+        return response
+    except ProviderRequestError as primary_error:
+        try:
+            return fetch_espn_scores(
+                sport_key=sport_key, days_from=days_from, now=now
+            )
+        except ESPNScoreFeedError as fallback_error:
+            raise ProviderRequestError(
+                "Primary score feed unavailable; ESPN fallback unavailable: "
+                + str(fallback_error)
+            ) from primary_error
+
+
 def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
     """Poll only likely-finished fixtures, rotating a bounded number of score feeds."""
     now = now or datetime.now(timezone.utc)
@@ -118,12 +137,25 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
 
     score_events = {}
     fetch_errors = {}
+    score_feed_report = {}
     for sport_key in selected_keys:
         try:
-            response = adapter.fetch_scores(sport_key=sport_key, days_from=3)
-            score_events[sport_key] = response.get("events", [])
-        except (ProviderRequestError, ValueError) as error:
+            response = _fetch_scores_with_fallback(
+                adapter, sport_key, days_from=3, now=now
+            )
+            events = response.get("events", [])
+            score_events[sport_key] = events
+            score_feed_report[sport_key] = {
+                "provider": response.get("score_provider", response.get("provider", "unknown")),
+                "event_count": len(events),
+                "completed_count": sum(
+                    1 for event in events
+                    if isinstance(event, dict) and event.get("completed") is True
+                ),
+            }
+        except (ProviderRequestError, ESPNScoreFeedError, ValueError) as error:
             fetch_errors[sport_key] = str(error)
+            score_feed_report[sport_key] = {"provider": "unavailable", "error": str(error)}
 
     report = {
         "status": "completed",
@@ -131,6 +163,7 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
         "score_sport_requests": len(selected_keys),
         "score_request_limit": MAX_SCORE_SPORT_REQUESTS_PER_RUN,
         "score_request_errors": fetch_errors,
+        "score_feeds": score_feed_report,
         "result_messages_sent": 0,
         "slips_pending": 0,
         "slips_completed": 0,
@@ -214,7 +247,7 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
             if score is not None and event:
                 result.update({
                     "score_event_id": event.get("id"),
-                    "score_provider": "the_odds_api",
+                    "score_provider": event.get("_score_provider", "the_odds_api"),
                     "score_observed_at": now.isoformat(),
                 })
             results.append(result)
