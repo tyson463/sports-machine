@@ -242,7 +242,7 @@ def _configured_api_keys(primary_name, plural_name):
     values = []
     for name in (primary_name, plural_name):
         raw = os.getenv(name, "")
-        raw = raw.replace("\\n", ",").replace(";", ",")
+        raw = raw.replace("\n", ",").replace(";", ",")
         values.extend(part.strip() for part in raw.split(",") if part.strip())
     return list(dict.fromkeys(values))
 
@@ -255,7 +255,7 @@ def _safe_booking_error(error):
         "MYBETCODE_API_KEY", "MYBETCODE_API_KEYS", "TELEGRAM_BOT_TOKEN",
         "SPORTS_MACHINE_INGEST_TOKEN", "ODDSPAPI_API_KEY",
     ):
-        raw = os.getenv(name, "").replace("\\n", ",").replace(";", ",")
+        raw = os.getenv(name, "").replace("\n", ",").replace(";", ",")
         for secret in (part.strip() for part in raw.split(",") if part.strip()):
             detail = detail.replace(secret, "[redacted]")
     return detail[:700]
@@ -415,8 +415,6 @@ def main():
                         report["booking_errors"].extend(failures)
                     else:
                         booking = {"verified": False, "error": "Booking-code lookup is reserved for the football-compatible stream; this mixed-sport slip is published as research only."}
-                    if attempt_booking_code and not _booking_is_verified(booking):
-                        report["slips_skipped_fansport_unavailable"] += 1
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
