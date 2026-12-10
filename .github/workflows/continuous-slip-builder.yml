@@ -14,7 +14,7 @@ on:
   # Re-check stored fresh market data independently of the results-settlement job.
   # This workflow does not call odds providers or spend API credits.
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -65,7 +65,7 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
             --retry 3 --retry-all-errors --retry-delay 5 \
             -H "Cache-Control: no-cache" \
-            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.00&preview=true&run=${GITHUB_RUN_ID}" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=360&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.00&preview=true&run=${GITHUB_RUN_ID}" \
             -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
@@ -87,6 +87,7 @@ jobs:
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          MAX_QUOTE_AGE_MINUTES: "360"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
