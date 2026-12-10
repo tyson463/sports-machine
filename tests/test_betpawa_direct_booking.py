@@ -72,12 +72,11 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
         if method == "GET" and path.startswith("v3/events/lists/by-queries?"):
             query = parse_qs(path.split("?", 1)[1])["q"][0]
             query_obj = json.loads(query)
-            start = query_obj["queries"][0]["query"]["startTime"]["gte"]
-            event = next(({"id": eid, "home": home, "away": away, "startTime": start}
-                          for home, away, eid, pid, outcome in pairs
-                          if home.split()[0].lower() in query.lower()
-                          or away.split()[0].lower() in query.lower()), None)
-            return {"responses": [{"responses": [event] if event else []}]}
+            assert query_obj["queries"][0]["query"]["categories"] == ["2"]
+            start = _slip()["legs"][0]["kickoff"]
+            events = [{"id": eid, "home": home, "away": away, "startTime": start}
+                      for home, away, eid, pid, outcome in pairs]
+            return {"responses": [{"responses": events}]}
         if method == "GET" and path.startswith("v3/events/"):
             event_id = path.rsplit("/", 1)[1]
             row = next(row for row in pairs if row[2] == event_id)
