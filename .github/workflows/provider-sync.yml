@@ -487,21 +487,21 @@ jobs:
               printf '{"published": []}\n' > remote_publication_ledger.json
             fi
             python - <<'PY'
-            import json
-            from pathlib import Path
-            local = json.loads(Path("local_publication_ledger.json").read_text())
-            remote = json.loads(Path("remote_publication_ledger.json").read_text())
-            merged = list(remote.get("published", []))
-            seen = {item.get("fingerprint") for item in merged if item.get("fingerprint")}
-            for item in local.get("published", []):
-                fingerprint = item.get("fingerprint")
-                if fingerprint and fingerprint not in seen:
-                    merged.append(item)
-                    seen.add(fingerprint)
-            Path("merged_publication_ledger.json").write_text(
-                json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n"
-            )
-            PY
+          import json
+          from pathlib import Path
+          local = json.loads(Path("local_publication_ledger.json").read_text())
+          remote = json.loads(Path("remote_publication_ledger.json").read_text())
+          merged = list(remote.get("published", []))
+          seen = {item.get("fingerprint") for item in merged if item.get("fingerprint")}
+          for item in local.get("published", []):
+              fingerprint = item.get("fingerprint")
+              if fingerprint and fingerprint not in seen:
+                  merged.append(item)
+                  seen.add(fingerprint)
+          Path("merged_publication_ledger.json").write_text(
+              json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n"
+          )
+          PY
             git reset --hard origin/main
             cp merged_publication_ledger.json telegram_published_slips.json
             git add telegram_published_slips.json
