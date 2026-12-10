@@ -261,17 +261,59 @@ def _safe_booking_error(error):
     return detail[:700]
 
 
+def _booking_key_id(api_key):
+    return hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:16]
+
+
+def _load_booking_cooldowns(path):
+    """Load hashed API-key cooldowns; expired entries are removed."""
+    path = Path(path)
+    if not path.exists():
+        return {"version": 1, "providers": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"version": 1, "providers": {}}
+    providers = data.get("providers", {}) if isinstance(data, dict) else {}
+    now = datetime.now(timezone.utc)
+    cleaned = {}
+    for provider, entries in providers.items():
+        if not isinstance(entries, dict):
+            continue
+        active = {}
+        for key_id, until in entries.items():
+            parsed = _parse_aware_time(until)
+            if parsed and parsed > now:
+                active[str(key_id)] = parsed.isoformat()
+        if active:
+            cleaned[str(provider)] = active
+    return {"version": 1, "providers": cleaned}
+
+
+def _save_booking_cooldowns(path, cooldowns):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 1,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "providers": cooldowns.get("providers", {}),
+    }
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+
+
 def _booking_is_verified(booking):
     return isinstance(booking, dict) and booking.get("verified") is True and bool(booking.get("code"))
 
 
-def _attempt_booking_code(slip, blocked_keys=None):
+def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     """Rotate independent booking API keys and cool down quota-limited keys per run."""
     if os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() != "true":
         return {"verified": False, "error": "Booking-code lookup is disabled for this stream."}, []
     blocked_keys = blocked_keys if isinstance(blocked_keys, dict) else {}
     blocked_keys.setdefault("Manage Bet Codes", set())
     blocked_keys.setdefault("MyBetCode", set())
+    cooldowns = cooldowns if isinstance(cooldowns, dict) else {"version": 1, "providers": {}}
+    cooldowns.setdefault("providers", {})
     failures = []
     booking = None
 
@@ -280,8 +322,10 @@ def _attempt_booking_code(slip, blocked_keys=None):
         failures.append({"provider": "Manage Bet Codes", "error": "API key is not configured."})
     else:
         from fansport_booking import create_fansport_booking_code
+        active_cooldowns = cooldowns["providers"].setdefault("Manage Bet Codes", {})
         for key in fansport_keys:
-            if key in blocked_keys["Manage Bet Codes"]:
+            key_id = _booking_key_id(key)
+            if key in blocked_keys["Manage Bet Codes"] or key_id in active_cooldowns:
                 continue
             try:
                 booking = create_fansport_booking_code(slip, key)
@@ -295,6 +339,9 @@ def _attempt_booking_code(slip, blocked_keys=None):
                     "credit balance could not be verified",
                 )):
                     blocked_keys["Manage Bet Codes"].add(key)
+                    active_cooldowns[key_id] = (
+                        datetime.now(timezone.utc) + timedelta(hours=24)
+                    ).isoformat()
 
     if not _booking_is_verified(booking):
         mybetcode_keys = _configured_api_keys("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS")
@@ -302,8 +349,10 @@ def _attempt_booking_code(slip, blocked_keys=None):
             failures.append({"provider": "MyBetCode", "error": "API key is not configured."})
         else:
             from mybetcode_booking import create_mybetcode_booking_code
+            active_cooldowns = cooldowns["providers"].setdefault("MyBetCode", {})
             for key in mybetcode_keys:
-                if key in blocked_keys["MyBetCode"]:
+                key_id = _booking_key_id(key)
+                if key in blocked_keys["MyBetCode"] or key_id in active_cooldowns:
                     continue
                 try:
                     booking = create_mybetcode_booking_code(slip, key)
@@ -315,6 +364,9 @@ def _attempt_booking_code(slip, blocked_keys=None):
                         "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
                     )):
                         blocked_keys["MyBetCode"].add(key)
+                        active_cooldowns[key_id] = (
+                            datetime.now(timezone.utc) + timedelta(hours=24)
+                        ).isoformat()
 
     if not _booking_is_verified(booking):
         summary = " | ".join(
@@ -408,11 +460,18 @@ def main():
                 )
             else:
                 blocked_booking_keys = {"Manage Bet Codes": set(), "MyBetCode": set()}
+                cooldowns_path = Path(os.getenv(
+                    "BOOKING_PROVIDER_COOLDOWNS_FILE", "booking_provider_cooldowns.json"
+                ))
+                booking_cooldowns = _load_booking_cooldowns(cooldowns_path)
                 for slip, fingerprint in publishable:
                     attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() == "true"
                     if attempt_booking_code:
-                        booking, failures = _attempt_booking_code(slip, blocked_booking_keys)
+                        booking, failures = _attempt_booking_code(
+                            slip, blocked_booking_keys, booking_cooldowns
+                        )
                         report["booking_errors"].extend(failures)
+                        _save_booking_cooldowns(cooldowns_path, booking_cooldowns)
                     else:
                         booking = {"verified": False, "error": "Booking-code lookup is reserved for the football-compatible stream; this mixed-sport slip is published as research only."}
                     if require_code and not (booking.get("verified") and booking.get("code")):
