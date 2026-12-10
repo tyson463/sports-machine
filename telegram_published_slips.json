@@ -73,7 +73,7 @@
             "odds": 1.82,
             "participant_a": "AZ Alkmaar",
             "participant_b": "SK Sturm Graz",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T21:50:09.801000+00:00",
             "price_value_signal": "POSITIVE_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -111,7 +111,7 @@
             "odds": 1.481,
             "participant_a": "Hapoel Be`er Sheva FC",
             "participant_b": "Juventus Turin",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T21:55:28.789000+00:00",
             "price_value_signal": "POSITIVE_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -146,7 +146,7 @@
             "odds": 1.87,
             "participant_a": "Jagiellonia Bialystok",
             "participant_b": "Crystal Palace",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T21:54:27.792000+00:00",
             "price_value_signal": "NO_CLEAR_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -299,7 +299,7 @@
             "odds": 1.47,
             "participant_a": "BC Zalgiris Kaunas",
             "participant_b": "Baskonia Vitoria-Gasteiz",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T19:13:57.379000+00:00",
             "price_value_signal": "POSITIVE_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -414,7 +414,7 @@
             "odds": 1.44,
             "participant_a": "BC Zalgiris Kaunas",
             "participant_b": "Baskonia Vitoria-Gasteiz",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T19:13:57.379000+00:00",
             "price_value_signal": "POSITIVE_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -556,7 +556,7 @@
             "odds": 1.5,
             "participant_a": "Jagiellonia Bialystok",
             "participant_b": "Crystal Palace",
-            "point": 1.0,
+            "point": 1,
             "price_checked_at": "2026-12-09T20:01:34.076000+00:00",
             "price_value_signal": "POSITIVE_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -595,7 +595,7 @@
             "odds": 1.44,
             "participant_a": "BC Zalgiris Kaunas",
             "participant_b": "Baskonia Vitoria-Gasteiz",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T19:13:57.379000+00:00",
             "price_value_signal": "POSITIVE_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -617,5 +617,6 @@
         "status": "proposed"
       }
     }
-  ]
+  ],
+  "version": 1
 }
