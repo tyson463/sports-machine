@@ -32,6 +32,22 @@ def _parse_time(value):
         return None
 
 
+def _team_names_match(left, right):
+    left = normalize_name(left)
+    right = normalize_name(right)
+    if not left or not right:
+        return False
+    if left == right:
+        return True
+    left_tokens = {token for token in left.split() if len(token) >= 3}
+    right_tokens = {token for token in right.split() if len(token) >= 3}
+    # Score providers often omit club prefixes/suffixes (e.g. "SK Sturm Graz"
+    # vs "Sturm Graz"). Require all meaningful tokens from the shorter name.
+    return bool(left_tokens and right_tokens) and (
+        left_tokens.issubset(right_tokens) or right_tokens.issubset(left_tokens)
+    )
+
+
 def _find_score_event(leg, events):
     event_id = str(leg.get("event_id") or "")
     id_tail = event_id.split(":")[-1]
@@ -44,8 +60,8 @@ def _find_score_event(leg, events):
     if len(direct) > 1:
         return None, "More than one score record matched the fixture ID."
 
-    home = normalize_name(leg.get("participant_a"))
-    away = normalize_name(leg.get("participant_b"))
+    home = leg.get("participant_a")
+    away = leg.get("participant_b")
     kickoff = _parse_time(leg.get("kickoff"))
     if not home or not away or kickoff is None:
         return None, "Fixture identity or kickoff is incomplete."
@@ -53,9 +69,9 @@ def _find_score_event(leg, events):
     for event in events:
         if not isinstance(event, dict):
             continue
-        if normalize_name(event.get("home_team")) != home:
+        if not _team_names_match(home, event.get("home_team")):
             continue
-        if normalize_name(event.get("away_team")) != away:
+        if not _team_names_match(away, event.get("away_team")):
             continue
         start = _parse_time(event.get("commence_time"))
         if start is None or abs((start - kickoff).total_seconds()) > 6 * 3600:
