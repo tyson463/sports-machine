@@ -1155,7 +1155,7 @@ def publish_latest_premium_telegram_update(
     scheme, _, supplied = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not premium_telegram.verify_delivery_token(supplied):
         raise HTTPException(status_code=401, detail="Invalid delivery credentials.")
-    result = build_automatic_multi_sport_slip_proposals(preview=False)
+    # This helper is also a FastAPI route; when called directly from this\n    # internal publisher, FastAPI does not inject Header defaults. Pass the\n    # configured ingest bearer token explicitly instead of a Header object.\n    ingest_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")\n    result = build_automatic_multi_sport_slip_proposals(\n        preview=False, authorization=f"Bearer {ingest_token}" if ingest_token else ""\n    )
     if not result.get("slips"):
         return {
             "status": "no_qualifying_slips",
