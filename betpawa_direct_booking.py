@@ -372,7 +372,7 @@ def _readback_market_ids(rows):
 
 
 def create_betpawa_kenya_booking_code(slip):
-    """Create one Kenya share code, then require exact selection-ID load-back."""
+    """Create one Kenya share code, then require a three-selection market-type load-back."""
     legs = slip.get("legs")
     if not isinstance(legs, list) or len(legs) != 3:
         raise BetPawaBookingError("BetPawa code generation requires exactly three legs.")
