@@ -1,4 +1,4 @@
-"""Independent MyBetCode fallback for verified three-leg football codes."""
+"""Independent MyBetCode fallback for verified three-leg football/basketball codes."""
 import json
 import os
 import urllib.error
@@ -46,13 +46,35 @@ def _norm(value):
 
 
 def _selection(leg):
-    sport = _norm(leg.get("sport_name") or leg.get("sport"))
-    if sport not in {"football", "soccer"}:
-        raise MyBetCodeError("MyBetCode fallback currently supports football legs only.")
+    sport = _norm(leg.get("sport_name") or leg.get("sport") or "football")
+    if sport in {"football", "soccer", "association football"}:
+        sport_id = "soccer"
+    elif sport == "basketball":
+        sport_id = "basketball"
+    else:
+        raise MyBetCodeError("MyBetCode fallback currently supports football and basketball legs only.")
+
     market, pick = _norm(leg.get("market")), _norm(leg.get("selection"))
     home, away = _norm(leg.get("participant_a")), _norm(leg.get("participant_b"))
     specifier = None
-    if market in {"1x2", "match result", "full time result"}:
+
+    if sport_id == "basketball":
+        if market in {"moneyline", "match winner", "match_winner", "winner"}:
+            market_key = "_1x2"
+            pick_key = (
+                "home" if pick in {home, "home", "1", "player a", "side a"}
+                else "away" if pick in {away, "away", "2", "player b", "side b"}
+                else None
+            )
+        elif market in {"totals", "total", "game totals", "game_totals", "match totals", "match_totals", "over under", "over_under"}:
+            market_key = "over_under"
+            pick_key = "over" if pick in {"over", "o"} else "under" if pick in {"under", "u"} else None
+            specifier = leg.get("point")
+        else:
+            raise MyBetCodeError(
+                f"MyBetCode basketball fallback does not support market '{leg.get('market')}'."
+            )
+    elif market in {"1x2", "match result", "full time result"}:
         market_key = "_1x2"
         pick_key = "home" if pick in {home, "home", "1"} else "away" if pick in {away, "away", "2"} else "draw" if pick in {"draw", "tie", "x"} else None
     elif market == "double chance":
@@ -74,7 +96,7 @@ def _selection(leg):
     if market_key == "over_under" and specifier is None:
         raise MyBetCodeError("MyBetCode totals selection is missing its line.")
     item = {
-        "sport_id": "soccer", "home_team": leg["participant_a"],
+        "sport_id": sport_id, "home_team": leg["participant_a"],
         "away_team": leg["participant_b"], "kickoff_utc": leg["kickoff"],
         "competition": leg.get("competition", ""), "market": market_key,
         "pick": pick_key, "odds": float(leg["odds"]),
@@ -82,7 +104,6 @@ def _selection(leg):
     if specifier is not None:
         item["specifier"] = str(specifier)
     return item
-
 
 def create_mybetcode_booking_code(slip, api_key, bookmakers=None):
     """Try configured destinations in order; load the code back and verify all 3 legs."""
