@@ -8,6 +8,8 @@ on:
       - "telegram_slip_publisher.py"
       - "fansport_booking.py"
       - "sportybet_direct_booking.py"
+      - "argbet_conversion.py"
+      - "tests/test_argbet_conversion.py"
       - "tests/test_sportybet_direct_booking.py"
       - "mybetcode_booking.py"
       - "multi_sport_slip_service.py"
@@ -230,6 +232,7 @@ jobs:
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
+          ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           BOOKING_PROVIDER_COOLDOWNS_FILE: booking_provider_cooldowns.json
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           ATTEMPT_BOOKING_CODE: "true"
