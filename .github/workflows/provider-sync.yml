@@ -1,12 +1,7 @@
 name: Sports Machine Provider Sync
 
 on:
-  # A workflow-only push can run the quota-guarded OddsPapi refresh.
-  # Other paid provider calls require an explicit workflow_dispatch input.
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/provider-sync.yml"
+  # Provider refresh is scheduled/manual only; ordinary code pushes never spend provider quota.
   schedule:
     # One controlled refresh per day; provider-native quota guards stay active.
     - cron: "17 6 * * *"
@@ -369,7 +364,23 @@ jobs:
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           QUOTE_FRESHNESS_MINUTES: "15"
           SPORTS_MACHINE_PUSH_REPORT: provider_push.json
-        run: python push_provider_data.py
+        run: |
+          if [ ! -f "$SPORTS_MARKET_DB" ]; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("provider_push.json").write_text(json.dumps({
+              "status": "skipped_no_local_database",
+              "events_received": 0, "events_inserted": 0, "events_replayed": 0,
+              "quotes_received": 0, "quotes_inserted": 0, "quotes_replayed": 0,
+              "batches": 0,
+              "message": "No provider database was created because every configured odds sync was skipped or quota-guarded; no transfer was attempted."
+          }, indent=2, sort_keys=True))
+          PY
+            echo "No provider database was created; transfer safely skipped."
+            exit 0
+          fi
+          python push_provider_data.py
 
       - name: Verify deployed storage after provider transfer
         if: success() && steps.any_provider_credentials.outputs.configured == 'true'
