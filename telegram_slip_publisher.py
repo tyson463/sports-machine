@@ -181,8 +181,10 @@ def _format_slip(slip, generated_at, booking=None):
 
 
 def _slip_fingerprint(slip):
+    event_ids = [str(leg.get("event_id") or "") for leg in slip["legs"]]
     fixture_ids = sorted(_canonical_fixture_id(leg) for leg in slip["legs"])
-    if len(fixture_ids) != 3 or len(set(fixture_ids)) != 3:
+    if (len(event_ids) != 3 or not all(event_ids) or len(set(event_ids)) != 3
+            or len(fixture_ids) != 3 or len(set(fixture_ids)) != 3):
         raise ValueError("Idempotency requires three distinct fixtures.")
     canonical = json.dumps(fixture_ids, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
