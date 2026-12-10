@@ -328,6 +328,54 @@ def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path
     assert sent == []
 
 
+def test_booking_api_key_rotation_skips_credit_exhausted_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("FANSPORT_MBC_API_KEY", "key-one")
+    monkeypatch.setenv("FANSPORT_MBC_API_KEYS", "key-two,key-three")
+    monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
+    import fansport_booking
+    calls = []
+    def create(slip, key):
+        calls.append(key)
+        if key == "key-one":
+            raise RuntimeError("1 usable credit(s) remaining; a verified code requires 2.")
+        if key == "key-two":
+            return {"bookmaker": "FanSport", "code": "ROTATED123", "verified": True}
+        raise AssertionError("Third key should not be used after a verified code.")
+    monkeypatch.setattr(fansport_booking, "create_fansport_booking_code", create)
+    blocked = {"Manage Bet Codes": set(), "MyBetCode": set()}
+
+    booking, failures = publisher._attempt_booking_code(sample_slip(), blocked)
+
+    assert booking["verified"] is True
+    assert booking["code"] == "ROTATED123"
+    assert calls == ["key-one", "key-two"]
+    assert blocked["Manage Bet Codes"] == {"key-one"}
+    assert len(failures) == 1
+
+
+def test_rate_limited_mybetcode_key_is_not_retried_for_each_candidate(monkeypatch):
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
+    monkeypatch.setenv("MYBETCODE_API_KEY", "my-key-one")
+    monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
+    import mybetcode_booking
+    calls = []
+    def create(slip, key):
+        calls.append(key)
+        raise RuntimeError('MyBetCode rejected /generate (HTTP 429): {"error":"Rate limit exceeded."}')
+    monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", create)
+    blocked = {"Manage Bet Codes": set(), "MyBetCode": set()}
+
+    first, first_failures = publisher._attempt_booking_code(sample_slip(), blocked)
+    second, second_failures = publisher._attempt_booking_code(sample_slip(), blocked)
+
+    assert first["verified"] is False
+    assert second["verified"] is False
+    assert calls == ["my-key-one"]
+    assert blocked["MyBetCode"] == {"my-key-one"}
+
+
 def test_verified_booking_stream_attempts_live_code_when_research_prices_are_stale(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     now = datetime.now(timezone.utc)
