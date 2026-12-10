@@ -484,27 +484,42 @@ def test_legacy_publication_ledger_with_incomplete_rows_fails_closed(tmp_path):
     with pytest.raises(ValueError, match="cannot be safely migrated"):
         _load_ledger(path)
 
-def test_publisher_uses_betpawa_direct_after_sportybet_when_probe_enabled(monkeypatch):
+def test_betpawa_is_prioritised_over_sportybet_when_both_are_enabled(monkeypatch):
     import telegram_slip_publisher as publisher
     import betpawa_direct_booking
+    import sportybet_direct_booking
 
     monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
-    monkeypatch.setenv("SPORTYBET_DIRECT_BOOKING_ENABLED", "false")
+    monkeypatch.setenv("SPORTYBET_DIRECT_BOOKING_ENABLED", "true")
     monkeypatch.setenv("BETPAWA_DIRECT_BOOKING_ENABLED", "true")
     monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
     monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
     monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
     monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
-    monkeypatch.setattr(betpawa_direct_booking, "create_betpawa_kenya_booking_code", lambda slip: {
-        "provider": "BetPawa Kenya Direct", "bookmaker": "BetPawa Kenya",
-        "code": "BP12345", "verified": True, "selection_count": 3,
-    })
+    calls = {"betpawa": 0, "sportybet": 0}
+
+    def betpawa_booking(slip):
+        calls["betpawa"] += 1
+        return {
+            "provider": "BetPawa Kenya Direct", "bookmaker": "BetPawa Kenya",
+            "code": "BP12345", "verified": True, "selection_count": 3,
+        }
+
+    def sportybet_booking(slip):
+        calls["sportybet"] += 1
+        return {
+            "provider": "SportyBet Direct", "bookmaker": "SportyBet Kenya",
+            "code": "SB12345", "verified": True, "selection_count": 3,
+        }
+
+    monkeypatch.setattr(betpawa_direct_booking, "create_betpawa_kenya_booking_code", betpawa_booking)
+    monkeypatch.setattr(sportybet_direct_booking, "create_sportybet_booking_code", sportybet_booking)
 
     booking, failures = publisher._attempt_booking_code(sample_slip(), blocked_keys={})
     assert booking["verified"] is True
-    assert booking["code"] == "BP12345"
+    assert booking["bookmaker"] == "BetPawa Kenya"
+    assert calls == {"betpawa": 1, "sportybet": 0}
     assert failures == []
-
 
 def test_betpawa_unverified_write_enters_persistent_cooldown(monkeypatch):
     import telegram_slip_publisher as publisher
