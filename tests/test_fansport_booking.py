@@ -373,6 +373,8 @@ def test_team_key_maps_verified_saudi_club_display_variants():
     assert fb._team_key("Al-Qadsiah") == fb._team_key("Al-Qadisiyah")
     assert fb._team_key("Al-Fateh") == fb._team_key("Al-Fateh Al-Ahsa")
     assert fb._team_key("Al-Hilal") == fb._team_key("Al Hilal SFC")
+    assert fb._team_key("Al-Hilal") == fb._team_key("Al-Hilal Riyadh")
+    assert fb._team_key("Viktoria Plzeň") == fb._team_key("Viktoria Plzen")
 
 
 def test_team_key_maps_verified_euroleague_display_aliases():
