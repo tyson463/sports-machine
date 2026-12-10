@@ -34,7 +34,8 @@ def _request(method, path, payload=None):
         "Content-Type": "application/json",
         "x-pawa-brand": BRAND,
         "x-pawa-language": LANGUAGE,
-        "devicetype": "web",
+        "deviceType": "desktop",
+        "traceId": "sports-machine-" + str(time.time_ns()),
         "User-Agent": "SportsMachine/1.0",
     }
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
@@ -43,7 +44,7 @@ def _request(method, path, payload=None):
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:300]
-        raise BetPawaBookingError("BetPawa Kenya HTTP %s: %s" % (exc.code, detail)) from None
+        raise BetPawaBookingError("BetPawa Kenya %s HTTP %s: %s" % (path.split("?")[0], exc.code, detail)) from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise BetPawaBookingError("BetPawa request failed: %s" % type(exc).__name__) from None
     if not isinstance(result, dict):
@@ -52,11 +53,38 @@ def _request(method, path, payload=None):
 
 
 def health_check():
-    """Read-only Kenya API probe; never creates a booking code."""
+    """Read-only Kenya API probe for both the catalogue and fixture-list route."""
     payload = _request("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")
-    if not isinstance(payload, dict) or not (payload.get("withRegions") or payload.get("id") or payload.get("name")):
+    if not isinstance(payload, dict) or not any(
+        key in payload for key in ("withRegions", "id", "name")
+    ):
         raise BetPawaBookingError("BetPawa Kenya category catalogue response is invalid.")
-    return {"ok": True, "brand": BRAND, "catalogue": "football"}
+    now = datetime.now(timezone.utc)
+    query = {
+        "queries": [{
+            "query": {
+                "eventType": "UPCOMING",
+                "categories": ["2"],
+                "startTime": {
+                    "gte": now.isoformat().replace("+00:00", "Z"),
+                    "lt": (now + __import__("datetime").timedelta(days=7)).isoformat().replace("+00:00", "Z"),
+                },
+                "hasOdds": True,
+            },
+            "skip": 0,
+            "take": 1,
+            "sort": {"startTime": "ASC"},
+        }]
+    }
+    path = "v3/events/lists/by-queries?" + urllib.parse.urlencode({
+        "q": json.dumps(query, separators=(",", ":"))
+    })
+    event_payload = _request("GET", path)
+    groups = event_payload.get("responses") or []
+    events = groups[0].get("responses") if groups and isinstance(groups[0], dict) else None
+    if not isinstance(events, list):
+        raise BetPawaBookingError("BetPawa Kenya event-list response is invalid.")
+    return {"ok": True, "brand": BRAND, "catalogue": "football", "events_seen": len(events)}
 
 
 def _normal(value):
@@ -342,6 +370,7 @@ if __name__ == "__main__":
         print("enabled=true")
         print("status=ok")
         print("catalogue=" + str(result["catalogue"]))
+        print("events_seen=" + str(result["events_seen"]))
     except Exception as exc:
         print("enabled=false")
         print("status=unavailable")
