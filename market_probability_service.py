@@ -12,6 +12,7 @@ import math
 
 DEFAULT_TOTAL_LINES = (0.5, 1.5, 2.5, 3.5, 4.5)
 DEFAULT_TEAM_LINES = (0.5, 1.5, 2.5)
+DEFAULT_ASIAN_HANDICAP_LINES = (-2.5, -1.5, -0.5, 0.5, 1.5, 2.5)
 
 
 def _validate_rate(value, name):
@@ -102,21 +103,87 @@ def _over_under(scorelines, value_fn, line):
     }
 
 
+
+def _validate_handicap_lines(lines):
+    if not isinstance(lines, (list, tuple)) or not lines:
+        raise ValueError("asian_handicap_lines must be a non-empty list or tuple")
+    normalized = []
+    for line in lines:
+        if isinstance(line, bool) or not isinstance(line, (int, float)):
+            raise ValueError("asian_handicap_lines values must be finite numbers")
+        line = float(line)
+        if not math.isfinite(line) or abs(line) > 12:
+            raise ValueError("asian_handicap_lines values must be between -12 and 12")
+        quarter_steps = line * 4
+        if abs(quarter_steps - round(quarter_steps)) > 1e-8:
+            raise ValueError("Asian handicap lines must use quarter-goal increments")
+        if line in normalized:
+            raise ValueError("asian_handicap_lines values must be unique")
+        normalized.append(line)
+    return sorted(normalized)
+
+
+def asian_handicap_settlement_probabilities(scorelines, home_handicap):
+    """Return full/half win, push, half loss and full loss for a home handicap.
+
+    Quarter lines split the stake evenly over the adjacent whole/half lines.
+    This is settlement probability, not a calibrated prediction.
+    """
+    if isinstance(home_handicap, bool) or not isinstance(home_handicap, (int, float)):
+        raise ValueError("home_handicap must be a finite number")
+    line = float(home_handicap)
+    if not math.isfinite(line) or abs(line) > 12:
+        raise ValueError("home_handicap must be between -12 and 12")
+    if abs(line * 4 - round(line * 4)) > 1e-8:
+        raise ValueError("home_handicap must use quarter-goal increments")
+    fraction = abs(line) % 1
+    if abs(fraction - 0.25) < 1e-8:
+        lower = math.floor(line * 2) / 2
+        split_lines = (lower, lower + 0.5)
+    elif abs(fraction - 0.75) < 1e-8:
+        lower = math.floor(line * 2) / 2
+        split_lines = (lower, lower + 0.5)
+    else:
+        split_lines = (line,)
+
+    result = {key: 0.0 for key in ("full_win", "half_win", "push", "half_loss", "full_loss")}
+    for score in scorelines:
+        margin = score["home_goals"] - score["away_goals"]
+        outcomes = []
+        for split_line in split_lines:
+            adjusted = margin + split_line
+            outcomes.append("win" if adjusted > 0 else "loss" if adjusted < 0 else "push")
+        if outcomes.count("win") == len(outcomes):
+            bucket = "full_win"
+        elif outcomes.count("loss") == len(outcomes):
+            bucket = "full_loss"
+        elif outcomes.count("push") == len(outcomes):
+            bucket = "push"
+        elif "win" in outcomes:
+            bucket = "half_win"
+        else:
+            bucket = "half_loss"
+        result[bucket] += score["probability"]
+    return {key: round(value, 10) for key, value in result.items()}
+
+
 def derive_football_market_probabilities(
     home_expected_goals,
     away_expected_goals,
     *,
     total_lines=DEFAULT_TOTAL_LINES,
     team_goal_lines=DEFAULT_TEAM_LINES,
+    asian_handicap_lines=DEFAULT_ASIAN_HANDICAP_LINES,
     max_goals=12,
 ):
     """Derive coherent 1X2, totals, BTTS and team-total marginals from one grid.
 
-    Integer totals retain a separate push probability. Quarter-goal Asian
-    settlement is deliberately not approximated by this function.
+    Integer totals retain a separate push probability. Asian handicaps use
+    standard split-stake settlement for quarter-goal lines.
     """
     totals = _validate_lines(total_lines, "total_lines")
     team_lines = _validate_lines(team_goal_lines, "team_goal_lines")
+    handicap_lines = _validate_handicap_lines(asian_handicap_lines)
     grid = build_score_probability_grid(
         home_expected_goals, away_expected_goals, max_goals=max_goals
     )
@@ -145,6 +212,11 @@ def derive_football_market_probabilities(
         for line in team_lines
     }
 
+    asian_handicap_markets = {
+        str(line): asian_handicap_settlement_probabilities(scores, line)
+        for line in handicap_lines
+    }
+
     top_scores = sorted(
         scores, key=lambda s: (-s["probability"], s["home_goals"], s["away_goals"])
     )[:5]
@@ -169,6 +241,7 @@ def derive_football_market_probabilities(
             "match_totals": total_markets,
             "home_team_totals": home_team_markets,
             "away_team_totals": away_team_markets,
+            "asian_handicap_home": asian_handicap_markets,
         },
         "top_scorelines": top_scores,
         "warning": (
