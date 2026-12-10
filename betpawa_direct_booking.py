@@ -53,38 +53,21 @@ def _request(method, path, payload=None):
 
 
 def health_check():
-    """Read-only Kenya API probe for both the catalogue and fixture-list route."""
+    """Read-only Kenya API probe; never creates a booking code."""
     payload = _request("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")
     if not isinstance(payload, dict) or not any(
         key in payload for key in ("withRegions", "id", "name")
     ):
         raise BetPawaBookingError("BetPawa Kenya category catalogue response is invalid.")
-    now = datetime.now(timezone.utc)
-    query = {
-        "queries": [{
-            "query": {
-                "eventType": "UPCOMING",
-                "categories": ["2"],
-                "startTime": {
-                    "gte": now.isoformat().replace("+00:00", "Z"),
-                    "lt": (now + __import__("datetime").timedelta(days=7)).isoformat().replace("+00:00", "Z"),
-                },
-                "hasOdds": True,
-            },
-            "skip": 0,
-            "take": 1,
-            "sort": {"startTime": "ASC"},
-        }]
-    }
-    path = "v3/events/lists/by-queries?" + urllib.parse.urlencode({
-        "q": json.dumps(query, separators=(",", ":"))
-    })
-    event_payload = _request("GET", path)
-    groups = event_payload.get("responses") or []
-    events = groups[0].get("responses") if groups and isinstance(groups[0], dict) else None
-    if not isinstance(events, list):
-        raise BetPawaBookingError("BetPawa Kenya event-list response is invalid.")
-    return {"ok": True, "brand": BRAND, "catalogue": "football", "events_seen": len(events)}
+    probe_error = None
+    for version in ("v3", "v2"):
+        try:
+            response = _request("GET", version + "/search?" + urllib.parse.urlencode({"name": "Manchester"}))
+            if isinstance(response.get("events"), list):
+                return {"ok": True, "brand": BRAND, "catalogue": "football", "search_api": version}
+        except BetPawaBookingError as exc:
+            probe_error = exc
+    raise BetPawaBookingError("BetPawa Kenya fixture-search API is unavailable: " + str(probe_error or "invalid response"))
 
 
 def _normal(value):
@@ -152,37 +135,28 @@ def _search_events(leg):
         "football", "soccer", "association football"
     }:
         raise BetPawaBookingError("BetPawa direct adapter currently supports football only.")
-    kickoff = _kickoff(leg["kickoff"])
-    lower = datetime.fromtimestamp(kickoff - KICKOFF_TOLERANCE_SECONDS, timezone.utc).isoformat().replace("+00:00", "Z")
-    upper = datetime.fromtimestamp(kickoff + KICKOFF_TOLERANCE_SECONDS, timezone.utc).isoformat().replace("+00:00", "Z")
-    query = {
-        "queries": [{
-            "query": {
-                "eventType": "UPCOMING",
-                "categories": ["2"],
-                "startTime": {"gte": lower, "lt": upper},
-                "hasOdds": True,
-            },
-            "skip": 0,
-            "take": 50,
-            "sort": {"startTime": "ASC"},
-        }]
-    }
-    path = "v3/events/lists/by-queries?" + urllib.parse.urlencode({
-        "q": json.dumps(query, separators=(",", ":"))
-    })
-    response = _request("GET", path)
-    groups = response.get("responses") or []
-    events = groups[0].get("responses") if groups and isinstance(groups[0], dict) else []
-    if not isinstance(events, list):
-        raise BetPawaBookingError("BetPawa event-list response has an invalid shape.")
+    found = {}
+    errors = []
+    for term in (str(leg["participant_a"]), str(leg["participant_b"])):
+        response = None
+        for version in ("v3", "v2"):
+            try:
+                response = _request("GET", version + "/search?" + urllib.parse.urlencode({"name": term}))
+                if isinstance(response.get("events"), list):
+                    break
+            except BetPawaBookingError as exc:
+                errors.append(str(exc))
+                response = None
+        if not isinstance(response, dict) or not isinstance(response.get("events"), list):
+            raise BetPawaBookingError("BetPawa fixture search failed: " + (errors[-1] if errors else "invalid response"))
+        for event in response.get("events") or []:
+            if isinstance(event, dict) and event.get("id") is not None:
+                found[str(event["id"])] = event
     home_wanted = _team_key(leg["participant_a"])
     away_wanted = _team_key(leg["participant_b"])
     wanted_start = _kickoff(leg["kickoff"])
     matches = []
-    for event in events:
-        if not isinstance(event, dict) or event.get("id") is None:
-            continue
+    for event in found.values():
         home, away = _event_teams(event)
         start = _event_start(event)
         if (_team_key(home) == home_wanted and _team_key(away) == away_wanted
@@ -246,11 +220,17 @@ def _wanted_outcome(leg):
 
 
 def _market_rows(event):
-    response = _request("GET", "v3/events/" + urllib.parse.quote(str(event["id"]), safe=""))
-    rows = response.get("markets")
-    if not isinstance(rows, list):
-        raise BetPawaBookingError("BetPawa event response has no market catalogue.")
-    return rows
+    last_error = None
+    for version in ("v4", "v3"):
+        try:
+            response = _request("GET", version + "/events/" + urllib.parse.quote(str(event["id"]), safe=""))
+            rows = response.get("markets")
+            if isinstance(rows, list):
+                return rows
+            last_error = "BetPawa event response has no market catalogue."
+        except BetPawaBookingError as exc:
+            last_error = str(exc)
+    raise BetPawaBookingError(last_error or "BetPawa event market lookup failed.")
 
 
 def _resolve_price(leg, event):
@@ -370,7 +350,7 @@ if __name__ == "__main__":
         print("enabled=true")
         print("status=ok")
         print("catalogue=" + str(result["catalogue"]))
-        print("events_seen=" + str(result["events_seen"]))
+        print("search_api=" + str(result["search_api"]))
     except Exception as exc:
         print("enabled=false")
         print("status=unavailable")
