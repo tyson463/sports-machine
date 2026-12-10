@@ -74,8 +74,8 @@ def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
     assert result["code"] == "A1B2C"
     assert result["verified"] is True
     assert [call[0] for call in calls] == ["/bookmakers", "/events/search", "/resolve", "/book"]
-    assert calls[1][1]["strict"] is True
-    assert calls[2][1]["accept_odds_change"] is False
+    assert calls[2][1]["strict"] is True
+    assert calls[3][1]["accept_odds_change"] is False
 
 
 def test_missing_api_key_fails_closed():
