@@ -151,6 +151,8 @@ def create_sportybet_booking_code(slip):
             "football", "soccer", "association football"
         }:
             raise SportyBetBookingError("SportyBet direct provider accepts football only.")
+        if _norm(leg.get("market")) not in {"1x2", "match result", "full time result"}:
+            raise SportyBetBookingError("SportyBet direct provider currently supports football 1X2 only.")
         if _kickoff_ms(leg.get("kickoff")) <= int(time.time() * 1000):
             raise SportyBetBookingError("Started fixtures cannot be booked.")
     if len({str(x.get("event_id")) for x in legs}) != 3:
