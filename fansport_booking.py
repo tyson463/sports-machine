@@ -339,17 +339,23 @@ def create_fansport_booking_code(slip, api_key):
     usage_data = usage.get("data", usage)
     regular_credits = usage_data.get("regular_credits", {})
     api_credits = usage_data.get("api_credits", {})
+    charge_order = str(usage_data.get("charge_order") or "api_first").lower()
     try:
-        remaining = int(regular_credits["remaining"]) + int(
-            api_credits.get("total_remaining", api_credits.get("remaining", 0))
-        )
+        regular_remaining = int(regular_credits["remaining"])
+        api_remaining = int(api_credits.get("total_remaining", api_credits.get("remaining", 0)))
     except (KeyError, TypeError, ValueError):
         raise FanSportBookingError(
             "Manage Bet Codes credit balance could not be verified; booking skipped safely."
         ) from None
+    if charge_order == "api_only":
+        remaining = api_remaining
+    elif charge_order == "plan_only":
+        remaining = regular_remaining
+    else:
+        remaining = regular_remaining + api_remaining
     if remaining < 2:
         raise FanSportBookingError(
-            f"Manage Bet Codes has {remaining} credit(s) remaining; a verified code requires 2."
+            f"Manage Bet Codes has {remaining} usable credit(s) remaining under {charge_order}; a verified code requires 2."
         )
 
     targets = _kenya_bookmaker_targets(api_key)
