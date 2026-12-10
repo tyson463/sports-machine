@@ -2723,6 +2723,9 @@
       "fingerprint": "ab3b56c687a628901e6a33d3a2c97734be9de50d21bb0bf018285bc9d84e01a6",
       "leg_results": [],
       "message_id": 36,
+      "message_ids": [
+        36
+      ],
       "published_at": "2026-12-10T10:21:34.655900+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
