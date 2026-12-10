@@ -59,7 +59,7 @@ def _events(payload):
 def _fixtures():
     return _request(f"/api/{REGION}/factsCenter/pcUpcomingEvents", params={
         "sportId": "sr:sport:1", "marketId": "1", "pageSize": "100",
-        "pageNum": "1", "todayGames": "false", "timeline": "720",
+        "pageNum": "1", "todayGames": "false", "timeline": "720", "option": "1",
         "_t": str(int(time.time() * 1000)),
     })
 
@@ -127,7 +127,7 @@ def _selection(leg, event):
             "1x2", "match result", "full time result"
         }:
             continue
-        if str(market.get("status", "1")).casefold() not in {"1", "active", "open"}:
+        if str(market.get("status", "0")).casefold() not in {"0", "active", "open"}:
             continue
         for outcome in market.get("outcomes") or []:
             label, oid = _norm(outcome.get("desc")), str(outcome.get("id") or "")
