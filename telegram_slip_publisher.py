@@ -126,6 +126,7 @@ def _format_slip(slip, generated_at, booking=None):
             code_label + str(booking["code"]),
             "Bookmaker: " + bookmaker + " | Code verified by bookmaker slip load-back.",
             *([str(bookmaker) + " combined odds: " + str(booking["total_odds"])] if booking.get("total_odds") else []),
+            "Leg odds above are the Sports Machine multi-bookmaker research snapshot; this code uses " + bookmaker + "'s own slip prices.",
             "",
         ])
     else:
@@ -136,7 +137,7 @@ def _format_slip(slip, generated_at, booking=None):
         ])
     lines.extend([
         "Research proposal only • Human review required • No bets are placed.",
-        "Odds are a multi-bookmaker snapshot, not a guarantee or validated prediction.",
+        "Research odds are a multi-bookmaker snapshot, not a guarantee or validated prediction.",
     ])
     message = "\n".join(lines)
     if len(message) > 3900:
