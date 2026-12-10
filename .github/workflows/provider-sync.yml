@@ -7,6 +7,22 @@ on:
     # One controlled refresh per day; provider-native quota guards stay active.
     - cron: "17 6 * * *"
   workflow_dispatch:
+    inputs:
+      discover_oddspapi:
+        description: "Run optional OddsPapi catalogue discovery"
+        required: false
+        type: boolean
+        default: false
+      run_the_odds_api:
+        description: "Explicitly run The Odds API ingestion"
+        required: false
+        type: boolean
+        default: false
+      run_api_sports_backfill:
+        description: "Explicitly run API-Sports historical fixture backfill"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -84,18 +100,18 @@ jobs:
           configured = bool(os.environ.get("THE_ODDS_API_KEY"))
           Path("provider_discovery.json").write_text(json.dumps({
               "provider": "the_odds_api",
-              "status": "disabled_by_quota_protection" if configured and not enabled else "not_configured",
+              "status": "manual_request_required" if configured and enabled else ("disabled_by_quota_protection" if configured else "not_configured"),
               "sports_discovered": 0,
               "mappings_configured": 0,
               "events_inserted": 0,
               "quotes_inserted": 0,
               "competitions_rejected": 0,
-              "message": "The Odds API was disabled by quota protection or its key is absent; no provider request was made."
+              "message": "The Odds API was not explicitly requested for this run, is disabled by quota protection, or its key is absent; no provider request was made."
           }, indent=2, sort_keys=True))
           PY
 
       - name: Discover all provider sports and sync explicitly mapped competitions
-        if: steps.credentials.outputs.configured == 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_the_odds_api == true
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_MAPPINGS: ${{ vars.THE_ODDS_API_MAPPINGS || '[{"competition_id":"eng_premier_league","sport":"football","provider_sport_key":"soccer_epl","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"eng_championship","sport":"football","provider_sport_key":"soccer_efl_champ","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"esp_la_liga","sport":"football","provider_sport_key":"soccer_spain_la_liga","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"ita_serie_a","sport":"football","provider_sport_key":"soccer_italy_serie_a","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"ger_bundesliga","sport":"football","provider_sport_key":"soccer_germany_bundesliga","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"fra_ligue_1","sport":"football","provider_sport_key":"soccer_france_ligue_one","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"ned_eredivisie","sport":"football","provider_sport_key":"soccer_netherlands_eredivisie","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"por_primeira_liga","sport":"football","provider_sport_key":"soccer_portugal_primeira_liga","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"sco_premiership","sport":"football","provider_sport_key":"soccer_spl","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"uefa_champions_league","sport":"football","provider_sport_key":"soccer_uefa_champs_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"uefa_europa_league","sport":"football","provider_sport_key":"soccer_uefa_europa_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"arg_primera","sport":"football","provider_sport_key":"soccer_argentina_primera_division","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"usa_mls","sport":"football","provider_sport_key":"soccer_usa_mls","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"jpn_j1","sport":"football","provider_sport_key":"soccer_japan_j_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"sau_pro_league","sport":"football","provider_sport_key":"soccer_saudi_arabia_pro_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"tur_super_lig","sport":"football","provider_sport_key":"soccer_turkey_super_league","markets":["1x2"],"provider_markets":["h2h"]},{"competition_id":"nba","sport":"basketball","provider_sport_key":"basketball_nba","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"euroleague","sport":"basketball","provider_sport_key":"basketball_euroleague","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"ncaa_mens","sport":"basketball","provider_sport_key":"basketball_ncaab","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"ncaa_womens","sport":"basketball","provider_sport_key":"basketball_wncaab","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"nfl","sport":"american_football","provider_sport_key":"americanfootball_nfl","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"aussierules_afl","sport":"aussie_rules","provider_sport_key":"aussierules_afl","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"boxing_boxing","sport":"boxing","provider_sport_key":"boxing_boxing","markets":["fight_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_big_bash","sport":"cricket","provider_sport_key":"cricket_big_bash","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_international_t20","sport":"cricket","provider_sport_key":"cricket_international_t20","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_odi","sport":"cricket","provider_sport_key":"cricket_odi","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"cricket_test_match","sport":"cricket","provider_sport_key":"cricket_test_match","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"handball_germany_bundesliga","sport":"handball","provider_sport_key":"handball_germany_bundesliga","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"nhl","sport":"ice_hockey","provider_sport_key":"icehockey_nhl","markets":["moneyline"],"provider_markets":["h2h"]},{"competition_id":"mma_mixed_martial_arts","sport":"mma","provider_sport_key":"mma_mixed_martial_arts","markets":["fight_winner"],"provider_markets":["h2h"]},{"competition_id":"rugby_league_nrl","sport":"rugby_league","provider_sport_key":"rugbyleague_nrl","markets":["match_winner"],"provider_markets":["h2h"]},{"competition_id":"rugby_union_six_nations","sport":"rugby_union","provider_sport_key":"rugbyunion_six_nations","markets":["match_winner"],"provider_markets":["h2h"]}]' }}
@@ -119,20 +135,20 @@ jobs:
           fi
 
       - name: Verify OddsPapi account and discover sports/markets
-        if: steps.oddspapi_credentials.outputs.configured == 'true' && github.event_name != 'schedule'
+        if: steps.oddspapi_credentials.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.discover_oddspapi == true
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
         run: python oddspapi_discovery.py
 
       - name: Record OddsPapi skipped discovery when credential is absent or run is scheduled
-        if: steps.oddspapi_credentials.outputs.configured != 'true' || github.event_name == 'schedule'
+        if: steps.oddspapi_credentials.outputs.configured != 'true' || github.event_name != 'workflow_dispatch' || inputs.discover_oddspapi != true
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
           Path("oddspapi_discovery.json").write_text(json.dumps({
               "provider": "oddspapi",
-              "status": "scheduled_catalogue_refresh_skipped" if __import__("os").environ.get("GITHUB_EVENT_NAME") == "schedule" else "not_configured",
+              "status": ("not_configured" if __import__("os").environ.get("ODDSPAPI_CONFIGURED", "true") != "true" else ("scheduled_catalogue_refresh_skipped" if __import__("os").environ.get("GITHUB_EVENT_NAME") == "schedule" else "optional_discovery_not_requested")),
               "sports_discovered": 0, "markets_discovered": 0,
               "odds_requested": False
           }, indent=2, sort_keys=True))
@@ -232,22 +248,22 @@ jobs:
           PY
 
       - name: Record API-Sports historical sync skipped on scheduled refresh
-        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && github.event_name == 'schedule'
+        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.run_api_sports_backfill != true)
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
           Path("api_sports_sync.json").write_text(json.dumps({
               "provider": "api_sports_football",
-              "status": "scheduled_skip_historical_only",
+              "status": "manual_backfill_not_requested",
               "mappings_configured": 0,
               "events_inserted": 0,
-              "message": "API-Sports free-plan historical backfill runs on explicit integration changes or manual dispatch, not on every scheduled refresh."
+              "message": "API-Sports historical backfill is skipped unless explicitly requested through workflow_dispatch; no API-Sports requests were made."
           }, indent=2, sort_keys=True))
           PY
 
       - name: Sync explicitly mapped API-Sports football leagues
-        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && github.event_name != 'schedule'
+        if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.run_api_sports_backfill == true
         env:
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
           HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
@@ -471,8 +487,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
-          REQUIRE_VERIFIED_BOOKING_CODE: "false"
-          MAX_QUOTE_AGE_MINUTES: "360"
+          REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          MAX_QUOTE_AGE_MINUTES: "15"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
