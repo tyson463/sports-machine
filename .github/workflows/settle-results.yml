@@ -1,6 +1,11 @@
 name: Sports Machine Slip Results
 
 on:
+  push:
+    paths:
+      - ".github/workflows/settle-results.yml"
+      - "settle_telegram_slips.py"
+      - "slip_results.py"
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
