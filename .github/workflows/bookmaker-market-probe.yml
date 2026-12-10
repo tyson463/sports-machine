@@ -133,7 +133,7 @@ jobs:
               try:
                   matched = _search_events(leg)
                   print("BetPawa fixture match:", matched.get("id"), matched.get("name"))
-                  detail = betpawa_detail("GET", "v3/events/" + str(matched["id"]))
+                  detail = betpawa_detail("GET", "v4/events/" + str(matched["id"]))
                   detail_markets = detail.get("markets") or []
                   print("BetPawa v3 detail markets:", len(detail_markets))
                   for market in detail_markets[:4]:
