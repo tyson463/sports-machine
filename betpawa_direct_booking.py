@@ -53,11 +53,10 @@ def _request(method, path, payload=None):
 
 def health_check():
     """Read-only Kenya API probe; never creates a booking code."""
-    payload = _request("GET", "v3/search?" + urllib.parse.urlencode({"name": "Manchester"}))
-    events = payload.get("events")
-    if not isinstance(events, list):
-        raise BetPawaBookingError("BetPawa Kenya search response has no events list.")
-    return {"ok": True, "events_seen": len(events), "brand": BRAND}
+    payload = _request("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")
+    if not isinstance(payload, dict) or not (payload.get("withRegions") or payload.get("id") or payload.get("name")):
+        raise BetPawaBookingError("BetPawa Kenya category catalogue response is invalid.")
+    return {"ok": True, "brand": BRAND, "catalogue": "football"}
 
 
 def _normal(value):
@@ -121,18 +120,41 @@ def _event_start(event):
 
 
 def _search_events(leg):
-    terms = [str(leg["participant_a"]), str(leg["participant_b"])]
-    found = {}
-    for term in terms:
-        response = _request("GET", "v3/search?" + urllib.parse.urlencode({"name": term}))
-        for event in response.get("events") or []:
-            if isinstance(event, dict) and event.get("id") is not None:
-                found[str(event["id"])] = event
+    if _normal(leg.get("sport") or leg.get("sport_name") or "football") not in {
+        "football", "soccer", "association football"
+    }:
+        raise BetPawaBookingError("BetPawa direct adapter currently supports football only.")
+    kickoff = _kickoff(leg["kickoff"])
+    lower = datetime.fromtimestamp(kickoff - KICKOFF_TOLERANCE_SECONDS, timezone.utc).isoformat().replace("+00:00", "Z")
+    upper = datetime.fromtimestamp(kickoff + KICKOFF_TOLERANCE_SECONDS, timezone.utc).isoformat().replace("+00:00", "Z")
+    query = {
+        "queries": [{
+            "query": {
+                "eventType": "UPCOMING",
+                "categories": ["2"],
+                "startTime": {"gte": lower, "lt": upper},
+                "hasOdds": True,
+            },
+            "skip": 0,
+            "take": 50,
+            "sort": {"startTime": "ASC"},
+        }]
+    }
+    path = "v3/events/lists/by-queries?" + urllib.parse.urlencode({
+        "q": json.dumps(query, separators=(",", ":"))
+    })
+    response = _request("GET", path)
+    groups = response.get("responses") or []
+    events = groups[0].get("responses") if groups and isinstance(groups[0], dict) else []
+    if not isinstance(events, list):
+        raise BetPawaBookingError("BetPawa event-list response has an invalid shape.")
     home_wanted = _team_key(leg["participant_a"])
     away_wanted = _team_key(leg["participant_b"])
     wanted_start = _kickoff(leg["kickoff"])
     matches = []
-    for event in found.values():
+    for event in events:
+        if not isinstance(event, dict) or event.get("id") is None:
+            continue
         home, away = _event_teams(event)
         start = _event_start(event)
         if (_team_key(home) == home_wanted and _team_key(away) == away_wanted
