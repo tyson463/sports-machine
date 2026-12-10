@@ -298,7 +298,7 @@ def _save_booking_cooldowns(path, cooldowns):
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "providers": cooldowns.get("providers", {}),
     }
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _booking_is_verified(booking):
