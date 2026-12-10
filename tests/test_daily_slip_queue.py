@@ -1,0 +1,86 @@
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+import json
+
+from daily_slip_queue import prepare_daily_queue, mark_queue_item
+
+
+def _slip(offset=0):
+    kickoff = (datetime.now(ZoneInfo("Africa/Nairobi")) + timedelta(hours=3 + offset)).astimezone(timezone.utc)
+    legs = []
+    for index, (home, away) in enumerate([
+        ("Alpha FC", "Beta FC"),
+        ("Gamma FC", "Delta FC"),
+        ("Epsilon FC", "Zeta FC"),
+    ]):
+        legs.append({
+            "event_id": f"event-{offset}-{index}",
+            "sport": "football",
+            "sport_name": "Football",
+            "competition_id": "league-1",
+            "competition": "League One",
+            "participant_a": home,
+            "participant_b": away,
+            "kickoff": (kickoff + timedelta(minutes=index * 30)).isoformat(),
+            "market": "1x2",
+            "selection": "Home",
+            "odds": 1.5,
+        })
+    return {"leg_count": 3, "slip_number": offset + 1, "legs": legs}
+
+
+def _write(path, value):
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+
+def test_daily_queue_ingests_once_and_preserves_pending_items(tmp_path):
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    _write(source, {"generated_at": "first-run", "slips": [_slip(0), _slip(1)]})
+
+    first = prepare_daily_queue(source, queue, ledger)
+    assert len(first["items"]) == 2
+    assert all(item["status"] == "pending" for item in first["items"])
+
+    _write(source, {"generated_at": "second-run", "slips": [_slip(2)]})
+    second = prepare_daily_queue(source, queue, ledger)
+    assert len(second["items"]) == 2
+    assert second["generated_at"] == "first-run"
+
+
+def test_daily_queue_reconciles_sent_and_ambiguous_telegram_receipts(tmp_path):
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    _write(source, {"generated_at": "test", "slips": [_slip(0), _slip(1)]})
+    state = prepare_daily_queue(source, queue, ledger)
+    first, second = state["items"]
+
+    mark_queue_item(queue, first["fingerprint"], "sent", message_id=123)
+    _write(ledger, {"version": 1, "published": [{
+        "fingerprint": second["fingerprint"],
+        "delivery_state": "unknown",
+    }]})
+
+    refreshed = prepare_daily_queue(source, queue, ledger)
+    statuses = {item["fingerprint"]: item["status"] for item in refreshed["items"]}
+    assert statuses[first["fingerprint"]] == "sent"
+    assert statuses[second["fingerprint"]] == "unknown"
+
+
+def test_daily_queue_rejects_slips_outside_nairobi_day(tmp_path):
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    slip = _slip(0)
+    tomorrow = (datetime.now(ZoneInfo("Africa/Nairobi")).replace(
+        hour=23, minute=50, second=0, microsecond=0
+    ) + timedelta(days=1)).astimezone(timezone.utc).isoformat()
+    for leg in slip["legs"]:
+        leg["kickoff"] = tomorrow
+    _write(source, {"generated_at": "test", "slips": [slip]})
+
+    state = prepare_daily_queue(source, queue, ledger)
+    assert state["items"] == []
+    assert state["queue_rejected_count"] == 1
