@@ -372,3 +372,10 @@ def test_all_registered_sports_map_to_provider_sport_slugs(label, expected):
 def test_team_key_maps_verified_euroleague_display_aliases():
     assert fb._team_key("BC Zalgiris Kaunas") == fb._team_key("Zalgiris")
     assert fb._team_key("Baskonia Vitoria-Gasteiz") == fb._team_key("Saski Baskonia")
+
+
+
+def test_fight_winner_market_alias_includes_bookmaker_winner_markets():
+    assert fb._market_aliases("fight_winner") == {
+        "fight winner", "winner", "moneyline", "match winner"
+    }
