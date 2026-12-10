@@ -25,5 +25,5 @@ The primary key is tried first. A key that reports insufficient credits, authent
 - The configured bookmaker must independently return the exact fixture and current market/outcome.
 - All three selections must resolve strictly. Automatic odds changes are disabled.
 - A code is published only after the bookmaker/provider reports successful load-back verification.
-- At most one verified code is published per 15-minute run. The full candidate pool is searched so a failed fixture mapping can fall through to another candidate.
+- At most one verified code is published per workflow run; the autonomous schedule runs every 15 minutes. The full candidate pool is searched so a failed fixture mapping can fall through to another candidate.
 - No wager is placed by this workflow.
