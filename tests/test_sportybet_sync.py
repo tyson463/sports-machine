@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import sportybet_sync as sync
+from event_identity import canonical_event_id
 
 def _payload(now):
     start = int((now + timedelta(hours=5)).timestamp() * 1000)
@@ -16,7 +17,10 @@ def test_normalize_sportybet_premier_league_fixture_and_quotes():
     result = sync.normalize_payload(_payload(now), now=now)
     assert len(result["events"]) == 1
     assert result["events"][0]["competition_id"] == "eng_premier_league"
-    assert result["events"][0]["event_id"] == "sportybet:sr:match:123"
+    assert result["events"][0]["event_id"] == canonical_event_id(
+        "football", "eng_premier_league", "Alpha FC", "Beta FC",
+        (now + timedelta(hours=5)).isoformat(),
+    )
     assert len(result["quotes"]) == 3
     assert {q["selection"] for q in result["quotes"]} == {"Alpha FC", "Draw", "Beta FC"}
     assert all(q["bookmaker"] == "SportyBet Kenya" for q in result["quotes"])
