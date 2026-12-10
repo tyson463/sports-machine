@@ -529,7 +529,7 @@ def test_betpawa_unverified_write_enters_persistent_cooldown(monkeypatch):
     cooldowns = {"version": 1, "providers": {}}
     publisher._attempt_booking_code(sample_slip(), blocked_keys={}, cooldowns=cooldowns)
     assert len(calls) == 1
-    assert "global" in cooldowns["providers"]["BetPawa Direct Kenya"]
+    assert "global_v2" in cooldowns["providers"]["BetPawa Direct Kenya"]
 
     publisher._attempt_booking_code(sample_slip(), blocked_keys={}, cooldowns=cooldowns)
     assert len(calls) == 1
