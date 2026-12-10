@@ -131,6 +131,8 @@ def test_betpawa_team_aliases_normalize_common_fixture_names():
     assert adapter._team_key("Hapoel Be`er Sheva FC") == adapter._team_key("Hapoel Beer Sheva")
     assert adapter._team_key("Juventus Turin") == adapter._team_key("Juventus")
     assert adapter._team_key("SK Sturm Graz") == adapter._team_key("Sturm Graz")
+    assert adapter._team_key("Real Betis") == adapter._team_key("Real Betis Seville")
+    assert adapter._team_key("Real Racing Club de Santander") == adapter._team_key("Racing Santander")
 
 
 def test_betpawa_maps_core_football_market_to_native_market_id():
