@@ -310,7 +310,7 @@ def _resolve_price(leg, event):
             handicap = row.get("handicap")
             if leg.get("point") is not None and wanted_market == "total":
                 try:
-                    actual_line = float(handicap) / 4 if float(handicap) > 10 else float(handicap)
+                    actual_line = float(handicap) / 4 if abs(float(handicap)) > 4 else float(handicap)
                     if actual_line != float(leg["point"]):
                         continue
                 except (TypeError, ValueError):
