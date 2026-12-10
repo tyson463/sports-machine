@@ -318,7 +318,7 @@ def create_fansport_booking_code(slip, api_key):
         except FanSportBookingError as error:
             detail = str(error)
             failures.append(f"{bookmaker_name}: {detail[:350]}")
-            if any(marker in detail for marker in ("HTTP 401", "HTTP 403", "HTTP 429")):
+            if any(marker in detail for marker in ("HTTP 401", "HTTP 403", "HTTP 429", "credit(s) remaining", "credit balance could not be verified")):
                 break
     if not failures:
         raise FanSportBookingError("No Manage Bet Codes bookmaker targets are configured.")
