@@ -81,7 +81,8 @@ jobs:
           PY
 
       - name: Persist result updates and notification receipts
-        if: steps.credentials.outputs.configured == 'true'
+        # Preserve already-sent result receipts even if a later Telegram send fails.
+        if: always() && steps.credentials.outputs.configured == 'true'
         shell: bash
         run: |
           if [ ! -f telegram_published_slips.json ]; then
