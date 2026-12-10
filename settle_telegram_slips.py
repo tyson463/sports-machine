@@ -235,6 +235,10 @@ def settle_ledger(ledger, mappings, adapter, *, token, chat_id, now=None):
         entry["result_notified"] = True
         entry["result_message_id"] = message_id
         entry["result_notified_at"] = now.isoformat()
+        # Persist each successful Telegram receipt immediately. If a later
+        # message fails, earlier notifications will not be sent again next run.
+        _save_ledger(os.getenv("TELEGRAM_PUBLISHED_LEDGER", "telegram_published_slips.json"), ledger)
+        changed = False
         report["result_messages_sent"] += 1
         report["slips_completed"] += 1
 
