@@ -86,7 +86,7 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
         if kickoff is None or kickoff <= kickoff_floor:
             raise ValueError("A fixture has started or is too close to kickoff.")
     if len(set(event_ids)) != 3 or len(set(fixture_ids)) != 3:
-        raise ValueError("A slip must contain three distinct real fixtures.")
+        raise ValueError("A slip must contain three distinct fixtures; provider IDs cannot disguise a repeated match.")
 
 
 def _format_slip(slip, generated_at, booking=None):
@@ -183,7 +183,7 @@ def _format_slip(slip, generated_at, booking=None):
 def _slip_fingerprint(slip):
     fixture_ids = sorted(_canonical_fixture_id(leg) for leg in slip["legs"])
     if len(fixture_ids) != 3 or len(set(fixture_ids)) != 3:
-        raise ValueError("Idempotency requires three distinct real fixtures.")
+        raise ValueError("Idempotency requires three distinct fixtures.")
     canonical = json.dumps(fixture_ids, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
