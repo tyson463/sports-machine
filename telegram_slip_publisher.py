@@ -1,7 +1,7 @@
 """Publish curated, exactly-three-leg Sports Machine proposals to Telegram.
 
 This publisher deliberately rejects any proposal that is not exactly three legs.
-It never publishes raw provider odds and never places bets.
+It distinguishes multi-bookmaker research prices from bookmaker-specific booking-code prices. It never places bets.
 """
 from datetime import datetime, timedelta, timezone
 import hashlib
