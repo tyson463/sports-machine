@@ -102,6 +102,7 @@ def _market_aliases(market):
         "moneyline": {"moneyline", "match winner", "winner", "1x2"},
         "match winner": {"moneyline", "match winner", "winner", "1x2"},
         "match_winner": {"moneyline", "match winner", "winner", "1x2"},
+        "fight winner": {"fight winner", "winner", "moneyline", "match winner"},
         "fight_winner": {"fight winner", "winner", "moneyline", "match winner"},
         "totals": {"over under", "total", "totals", "total points"},
         "game totals": {"over under", "game totals", "total", "total points"},
