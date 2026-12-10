@@ -69,7 +69,11 @@ def _team_key(value):
     if parts == ["al", "faisaly", "harmah"]:
         parts.pop()
     # Common official/display variants returned by the bookmaker catalogue.
-    # Exact football club display aliases observed across data and bookmaker feeds.
+    # Exact aliases verified against the bookmaker event index.
+    if parts in (["bc", "zalgiris", "kaunas"], ["zalgiris", "kaunas"], ["zalgiris"]):
+        parts = ["zalgiris"]
+    if parts in (["saski", "baskonia"], ["baskonia", "vitoria", "gasteiz"], ["baskonia"]):
+        parts = ["baskonia"]
     if parts in (["olympique", "marseille"], ["olympique", "de", "marseille"], ["marseille"]):
         parts = ["marseille"]
     if parts in (["rc", "celta", "de", "vigo"], ["celta", "de", "vigo"], ["celta", "vigo"], ["celta"]):
