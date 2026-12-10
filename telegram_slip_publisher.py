@@ -343,16 +343,28 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     # Free no-login BetPawa Kenya share-code route. It is opt-in until the
     # read-only regional API probe succeeds; the adapter verifies exact IDs on load-back.
     if os.getenv("BETPAWA_DIRECT_BOOKING_ENABLED", "false").strip().lower() == "true":
-        try:
-            from betpawa_direct_booking import create_betpawa_kenya_booking_code
-            booking = create_betpawa_kenya_booking_code(slip)
-            if _booking_is_verified(booking):
-                return booking, failures
-        except Exception as error:
+        active_cooldowns = cooldowns["providers"].setdefault("BetPawa Direct Kenya", {})
+        if "global" in active_cooldowns:
             failures.append({
                 "provider": "BetPawa Direct Kenya",
-                "error": _safe_booking_error(error),
+                "error": "Provider is cooling down after an unverified booking write; no duplicate write attempted.",
             })
+        else:
+            try:
+                from betpawa_direct_booking import create_betpawa_kenya_booking_code
+                booking = create_betpawa_kenya_booking_code(slip)
+                if _booking_is_verified(booking):
+                    return booking, failures
+            except Exception as error:
+                safe_error = _safe_booking_error(error)
+                failures.append({
+                    "provider": "BetPawa Direct Kenya",
+                    "error": safe_error,
+                })
+                if "booking write attempted" in safe_error.casefold():
+                    active_cooldowns["global"] = (
+                        datetime.now(timezone.utc) + timedelta(hours=1)
+                    ).isoformat()
 
     fansport_keys = _configured_api_keys("FANSPORT_MBC_API_KEY", "FANSPORT_MBC_API_KEYS")
     if not fansport_keys:
