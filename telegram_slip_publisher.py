@@ -301,8 +301,11 @@ def main():
                 for slip, fingerprint in publishable:
                     booking = None
                     failures = []
+                    attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() == "true"
                     fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
-                    if fansport_key:
+                    if not attempt_booking_code:
+                        booking = {"verified": False, "error": "Booking-code lookup is reserved for the football-compatible stream; this mixed-sport slip is published as research only."}
+                    if attempt_booking_code and fansport_key:
                         try:
                             from fansport_booking import create_fansport_booking_code
                             booking = create_fansport_booking_code(slip, fansport_key)
@@ -314,9 +317,9 @@ def main():
                                 "provider": "Manage Bet Codes",
                                 "error": safe_error,
                             })
-                    else:
+                    elif attempt_booking_code:
                         failures.append("Manage Bet Codes: API key is not configured.")
-                    if not (booking and booking.get("verified") and booking.get("code")):
+                    if attempt_booking_code and not (booking and booking.get("verified") and booking.get("code")):
                         mybetcode_key = os.getenv("MYBETCODE_API_KEY", "").strip()
                         if mybetcode_key:
                             try:
@@ -331,7 +334,7 @@ def main():
                                 })
                         else:
                             failures.append("MyBetCode: API key is not configured.")
-                    if not (booking and booking.get("verified") and booking.get("code")):
+                    if attempt_booking_code and not (booking and booking.get("verified") and booking.get("code")):
                         booking = {"verified": False, "error": " | ".join(failures)}
                     require_code = os.getenv("REQUIRE_VERIFIED_BOOKING_CODE",
                         os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false")).strip().lower() == "true"
