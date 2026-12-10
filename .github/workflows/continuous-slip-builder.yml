@@ -17,6 +17,12 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      reset_booking_provider_cooldowns:
+        description: "Clear API-key cooldowns after replenishing credits or adding backup keys"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -50,12 +56,18 @@ jobs:
         run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       - name: Restore and persist booking provider cooldowns
+        if: github.event_name != 'workflow_dispatch' || inputs.reset_booking_provider_cooldowns != true
         uses: actions/cache@v4
         with:
           path: booking_provider_cooldowns.json
           key: sports-machine-booking-cooldowns-${{ steps.booking_cooldown_key.outputs.date }}-${{ github.run_id }}
           restore-keys: |
             sports-machine-booking-cooldowns-
+
+      - name: Reset booking provider cooldowns after explicit manual request
+        if: github.event_name == 'workflow_dispatch' && inputs.reset_booking_provider_cooldowns == true
+        run: |
+          printf '{"version": 1, "providers": {}}\\n' > booking_provider_cooldowns.json
 
 
       - name: Check Telegram credentials
