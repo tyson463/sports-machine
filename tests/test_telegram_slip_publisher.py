@@ -47,6 +47,16 @@ def test_publish_validation_accepts_three_fresh_distinct_future_fixtures():
     _validate_slip_for_publish(slip, now=now)
 
 
+def test_booking_code_validation_ignores_stale_research_prices_but_checks_kickoff():
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(days=30)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    _validate_slip_for_publish(slip, now=now, require_fresh_prices=False)
+
+
 def test_publish_validation_rejects_stale_price():
     now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
     slip = sample_slip()
@@ -316,6 +326,38 @@ def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path
     assert report["slips_rejected_invalid_timing"] == 0
     assert "Stale/missing price timestamps: 1" in report["message"]
     assert sent == []
+
+
+def test_verified_booking_stream_attempts_live_code_when_research_prices_are_stale(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(days=30)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(
+        json.dumps({"generated_at": now.isoformat(), "slips": [slip]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("REQUIRE_VERIFIED_BOOKING_CODE", "true")
+    monkeypatch.setenv("FANSPORT_MBC_API_KEY", "test-key")
+    import fansport_booking
+    monkeypatch.setattr(fansport_booking, "create_fansport_booking_code", lambda *args: {
+        "provider": "Manage Bet Codes", "bookmaker": "FanSport",
+        "code": "LIVE123", "verified": True, "total_odds": "4.20",
+    })
+    sent = []
+    monkeypatch.setattr(publisher, "_send", lambda token, chat, message: sent.append(message) or 505)
+
+    report = publisher.main()
+
+    assert report["status"] == "sent"
+    assert report["messages_sent"] == 1
+    assert report["research_price_freshness_required"] is False
+    assert "VERIFIED BOOKING CODE (Manage Bet Codes): LIVE123" in sent[0]
 
 
 def test_mixed_sport_publication_skips_booking_lookup_when_disabled(tmp_path, monkeypatch):
