@@ -172,6 +172,8 @@ def test_formats_verified_fansport_booking_code():
     assert "FANSPORT BOOKING CODE: A1B2C" in message
     assert "verified by bookmaker slip load-back" in message
     assert "FanSport combined odds: 7.18" in message
+    assert "leg odds above are the Sports Machine multi-bookmaker research snapshot" in message
+    assert "this code uses FanSport's own slip prices" in message
 
 
 def test_send_attaches_tappable_copy_button_for_verified_booking_code(monkeypatch):
