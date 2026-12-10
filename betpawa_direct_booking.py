@@ -113,13 +113,13 @@ def _event_teams(event):
         for row in competitors:
             side = _normal(row.get("qualifier") or row.get("position") or row.get("type"))
             name = row.get("name")
-            if side in {"home", "1", "home team", "home competitor"} or side.startswith("home "):
+            if side == "1" or "home" in side:
                 home = name
-            elif side in {"away", "2", "away team", "away competitor"} or side.startswith("away "):
+            elif side == "2" or "away" in side:
                 away = name
     if not home or not away:
         title = str(event.get("name") or event.get("eventName") or event.get("matchName") or "")
-        parts = re.split(r"\s+(?:vs?\.?|v)\s+", title, maxsplit=1, flags=re.IGNORECASE)
+        parts = re.split(r"\s+(?:vs?\.?|v)\s+|\s+-\s+", title, maxsplit=1, flags=re.IGNORECASE)
         if len(parts) == 2:
             home = home or parts[0]
             away = away or parts[1]
