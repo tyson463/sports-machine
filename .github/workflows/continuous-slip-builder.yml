@@ -312,7 +312,7 @@ jobs:
         id: football_booking_publish
         if: steps.credentials.outputs.configured == 'true'
         env:
-          # SportyBet remains data-only until the owner explicitly confirms it is ready.
+          # SportyBet remains a read-only research feed; do not automate its website booking flow.
           SPORTYBET_DIRECT_BOOKING_ENABLED: "false"
           BETPAWA_DIRECT_BOOKING_ENABLED: "false"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -323,8 +323,9 @@ jobs:
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           BOOKING_PROVIDER_COOLDOWNS_FILE: booking_provider_cooldowns.json
-          REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: "true"
+          # Keep the football slip stream publishing even when no authorized code integration is available.
+          REQUIRE_VERIFIED_BOOKING_CODE: "false"
+          ATTEMPT_BOOKING_CODE: "false"
           MAX_QUOTE_AGE_MINUTES: "360"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           SLIPS_JSON: football_booking_slips.json
