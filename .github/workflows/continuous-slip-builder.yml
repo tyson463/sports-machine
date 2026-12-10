@@ -195,21 +195,21 @@ jobs:
               printf '{"published": []}\n' > remote_publication_ledger.json
             fi
             python - <<'PY'
-            import json
-            from pathlib import Path
-            local = json.loads(Path("local_publication_ledger.json").read_text())
-            remote = json.loads(Path("remote_publication_ledger.json").read_text())
-            merged = list(remote.get("published", []))
-            seen = {item.get("fingerprint") for item in merged if item.get("fingerprint")}
-            for item in local.get("published", []):
-                fingerprint = item.get("fingerprint")
-                if fingerprint and fingerprint not in seen:
-                    merged.append(item)
-                    seen.add(fingerprint)
-            Path("merged_publication_ledger.json").write_text(
-                json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n"
-            )
-            PY
+          import json
+          from pathlib import Path
+          local = json.loads(Path("local_publication_ledger.json").read_text())
+          remote = json.loads(Path("remote_publication_ledger.json").read_text())
+          merged = list(remote.get("published", []))
+          seen = {item.get("fingerprint") for item in merged if item.get("fingerprint")}
+          for item in local.get("published", []):
+              fingerprint = item.get("fingerprint")
+              if fingerprint and fingerprint not in seen:
+                  merged.append(item)
+                  seen.add(fingerprint)
+          Path("merged_publication_ledger.json").write_text(
+              json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n"
+          )
+          PY
             git reset --hard origin/main
             cp merged_publication_ledger.json telegram_published_slips.json
             git add telegram_published_slips.json
@@ -243,24 +243,24 @@ jobs:
           football_report_path = Path("football_booking_delivery.json")
           football_report = json.loads(football_report_path.read_text()) if football_report_path.exists() else {}
           lines = [
-              "## Continuous Sports Machine slip builder",
-              f"- Candidate fixtures: {data.get('total_candidate_count', data.get('candidate_count', 0))}",
-              f"- Generated and archived proposals: {data.get('total_eligible_slip_count', data.get('eligible_slip_count', 0))}",
-              f"- Public preview proposals: {data.get('eligible_slip_count', 0)}",
-              f"- Telegram credentials configured: {'yes' if __import__('os').environ.get('TELEGRAM_BOT_TOKEN') and __import__('os').environ.get('TELEGRAM_CHAT_ID') else 'no'}",
-              f"- Telegram multi-sport messages sent: {report.get('messages_sent', 0)}",
-              f"- Verified football booking-code messages sent: {football_report.get('messages_sent', 0)}",
-              f"- Stale/missing-price proposals rejected: {report.get('slips_rejected_stale_price', 0)}",
-              f"- Invalid kickoff proposals rejected: {report.get('slips_rejected_invalid_timing', 0)}",
-              f"- Booking-code failures/skips: {report.get('slips_skipped_fansport_unavailable', 0)}",
-              f"- Duplicate proposals skipped: {report.get('slips_skipped_duplicate', 0)}",
-              "- Odds-provider requests: 0 (uses already-ingested data)",
-              "- Every published slip must contain exactly three distinct fixtures.",
-              "- Results are settled independently by the Sports Machine Slip Results workflow.",
+            "## Continuous Sports Machine slip builder",
+            f"- Candidate fixtures: {data.get('total_candidate_count', data.get('candidate_count', 0))}",
+            f"- Generated and archived proposals: {data.get('total_eligible_slip_count', data.get('eligible_slip_count', 0))}",
+            f"- Public preview proposals: {data.get('eligible_slip_count', 0)}",
+            f"- Telegram credentials configured: {'yes' if __import__('os').environ.get('TELEGRAM_BOT_TOKEN') and __import__('os').environ.get('TELEGRAM_CHAT_ID') else 'no'}",
+            f"- Telegram multi-sport messages sent: {report.get('messages_sent', 0)}",
+            f"- Verified football booking-code messages sent: {football_report.get('messages_sent', 0)}",
+            f"- Stale/missing-price proposals rejected: {report.get('slips_rejected_stale_price', 0)}",
+            f"- Invalid kickoff proposals rejected: {report.get('slips_rejected_invalid_timing', 0)}",
+            f"- Booking-code failures/skips: {report.get('slips_skipped_fansport_unavailable', 0)}",
+            f"- Duplicate proposals skipped: {report.get('slips_skipped_duplicate', 0)}",
+            "- Odds-provider requests: 0 (uses already-ingested data)",
+            "- Every published slip must contain exactly three distinct fixtures.",
+            "- Results are settled independently by the Sports Machine Slip Results workflow.",
           ]
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write("\n".join(lines) + "\n")
-          PY
+            f.write("\n".join(lines) + "\n")
+        PY
 
       - name: Upload proposal and delivery reports
         if: always()
