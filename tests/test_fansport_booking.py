@@ -231,6 +231,11 @@ def test_booking_falls_back_from_fansport_to_sportybet_kenya(monkeypatch):
     def fake_request(path, key, payload=None, timeout=25):
         if path.startswith("/usage"):
             return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
+        if path == "/bookmakers":
+            return {"bookmakers": [
+                {"key": "fansport", "name": "FanSport", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+                {"key": "sportybet_ke", "name": "SportyBet Kenya", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+            ]}
         calls.append((path, payload))
         if path == "/events/search":
             results = []
