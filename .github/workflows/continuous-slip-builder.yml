@@ -222,11 +222,17 @@ jobs:
         continue-on-error: true
         run: python sportybet_direct_booking.py --health-check >> "$GITHUB_OUTPUT"
 
+      - name: Probe BetPawa Kenya public booking API (read-only)
+        id: betpawa_region
+        continue-on-error: true
+        run: python betpawa_direct_booking.py --health-check >> "$GITHUB_OUTPUT"
+
       - name: Publish verified football booking codes when available
         id: football_booking_publish
         if: steps.credentials.outputs.configured == 'true'
         env:
           SPORTYBET_DIRECT_BOOKING_ENABLED: ${{ steps.sportybet_region.outputs.enabled }}
+          BETPAWA_DIRECT_BOOKING_ENABLED: ${{ steps.betpawa_region.outputs.enabled }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
