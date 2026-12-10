@@ -120,35 +120,8 @@ jobs:
               raise SystemExit(f"Generator returned {len(invalid)} slip(s) that do not contain exactly three legs.")
           print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible exact-three-leg proposal(s); public preview contains {len(slips)}.")
           PY
-      - name: Refresh Telegram duplicate ledger from latest main
-        if: steps.credentials.outputs.configured == 'true'
-        run: |
-          git fetch origin main
-          if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
-            git show origin/main:telegram_published_slips.json > telegram_published_slips.json
-          else
-            printf '{"version": 1, "published": []}\n' > telegram_published_slips.json
-          fi
-
-      - name: Publish fresh, non-duplicate three-leg slips
-        id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true'
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
-          MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
-          # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
-          REQUIRE_VERIFIED_BOOKING_CODE: "false"
-          ATTEMPT_BOOKING_CODE: "true"
-          MAX_QUOTE_AGE_MINUTES: "360"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: "3"
-          SLIPS_JSON: automatic_multi_sport_slips.json
-          TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
-          GITHUB_RUN_ID: ${{ github.run_id }}
-        run: python telegram_slip_publisher.py
-
-
+# Run the code-required football stream before the research fallback. This ensures a
+# failed/no-code research post cannot enter the shared duplicate ledger first.
       - name: Generate football booking-code-compatible proposals
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
@@ -169,6 +142,16 @@ jobs:
           print(f"Football code-ready pool: {data.get('total_eligible_slip_count', len(slips))} proposal(s); preview {len(slips)}.")
           PY
 
+      - name: Refresh Telegram duplicate ledger from latest main
+        if: steps.credentials.outputs.configured == 'true'
+        run: |
+          git fetch origin main
+          if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
+            git show origin/main:telegram_published_slips.json > telegram_published_slips.json
+          else
+            printf '{"version": 1, "published": []}\n' > telegram_published_slips.json
+          fi
+
       - name: Publish verified football booking codes when available
         id: football_booking_publish
         if: steps.credentials.outputs.configured == 'true'
@@ -186,6 +169,25 @@ jobs:
           TELEGRAM_PUBLISHED_LEDGER: telegram_published_slips.json
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
+
+      - name: Publish fresh, non-duplicate three-leg slips
+        id: telegram_publish
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
+          REQUIRE_VERIFIED_BOOKING_CODE: "false"
+          ATTEMPT_BOOKING_CODE: "true"
+          MAX_QUOTE_AGE_MINUTES: "360"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "3"
+          SLIPS_JSON: automatic_multi_sport_slips.json
+          TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python telegram_slip_publisher.py
+
 
       - name: Persist publication ledger
         if: steps.telegram_publish.outcome == 'success'
