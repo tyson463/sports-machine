@@ -17,6 +17,7 @@ The primary key is tried first. A key that reports insufficient credits, authent
 - A verified Manage Bet Codes booking requires two usable credits. If the account has fewer than two, the key is cooled down for 24 hours.
 - MyBetCode HTTP 429/rate-limit responses also trigger a 24-hour cooldown.
 - Cooldowns store only a short SHA-256 key fingerprint and expiry timestamp, never the API key itself. GitHub Actions cache carries cooldowns across scheduled runs and UTC date boundaries.
+- After replenishing credits or adding backup keys, manually run **Sports Machine Continuous Slip Builder** with `reset_booking_provider_cooldowns=true) to clear the cached cooldown state immediately.
 - Add another authorized API key with available credits or replenish the account to restore code creation when all configured keys are cooling down.
 
 ## Verification and publishing rules
