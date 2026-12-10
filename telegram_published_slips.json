@@ -4161,7 +4161,20 @@
         "fixture:6631d368ebb106adb334a4cb"
       ],
       "fingerprint": "74b20c11abaf5bc7de61ae2f854c42732874deb4e22b6f4b1f991353a0db0959",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 45,
       "message_ids": [
         45
@@ -4301,8 +4314,24 @@
         "sportybet:sr:match:72513366"
       ],
       "fingerprint": "25cd01e4e5a5b90d110fb04175cca2fa5c208b6b5c4430141613cfcdcd5ef3ce",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 46,
+      "message_ids": [
+        46
+      ],
       "published_at": "2026-12-10T14:44:43.788351+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
