@@ -390,3 +390,17 @@ def test_ignores_historical_event_observations_outside_bounded_scan(db):
     result = build_multi_sport_slips(db, now=now)
     assert result["candidate_pool"] == []
     assert result["sport_coverage"]["football"]["events_in_horizon"] == 0
+
+
+def test_event_scan_uses_only_latest_observation_per_fixture(db):
+    now = datetime(2026, 12, 10, 10, tzinfo=timezone.utc)
+    seed(db, now - timedelta(days=2), event_id="same-event", sport="football",
+         competition="eng_premier_league", a="Old Home", b="Old Away", market="1x2",
+         outcomes=[("Old Home", 1.5, None), ("Old Away", 2.5, None), ("Draw", 3.5, None)])
+    seed(db, now - timedelta(hours=1), event_id="same-event", sport="football",
+         competition="eng_premier_league", a="Current Home", b="Current Away", market="1x2",
+         outcomes=[("Current Home", 1.5, None), ("Current Away", 2.5, None), ("Draw", 3.5, None)])
+
+    result = build_multi_sport_slips(db, now=now)
+    assert result["sport_coverage"]["football"]["events_in_horizon"] == 1
+    assert result["candidate_pool"][0]["participant_a"] == "Current Home"
