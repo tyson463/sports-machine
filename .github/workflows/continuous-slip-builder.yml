@@ -215,7 +215,7 @@ jobs:
                   positions[fingerprint] = len(merged)
                   merged.append(item)
           Path("merged_publication_ledger.json").write_text(
-            json.dumps({"published": merged}, indent=2, sort_keys=True) + "\n"
+            json.dumps({"version": 1, "published": merged}, indent=2, sort_keys=True) + "\n"
           )
           PY
             git reset --hard origin/main
