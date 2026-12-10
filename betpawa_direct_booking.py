@@ -51,6 +51,15 @@ def _request(method, path, payload=None):
     return result
 
 
+def health_check():
+    """Read-only Kenya API probe; never creates a booking code."""
+    payload = _request("GET", "v3/search?" + urllib.parse.urlencode({"name": "Manchester"}))
+    events = payload.get("events")
+    if not isinstance(events, list):
+        raise BetPawaBookingError("BetPawa Kenya search response has no events list.")
+    return {"ok": True, "events_seen": len(events), "brand": BRAND}
+
+
 def _normal(value):
     value = unicodedata.normalize("NFKD", str(value or "").casefold())
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
