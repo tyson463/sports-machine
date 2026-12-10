@@ -58,6 +58,47 @@ jobs:
             echo "Telegram credentials are missing; no publication will be attempted."
           fi
 
+      - name: Check PinnFeed credential
+        id: pinnfeed_credentials
+        env:
+          PINNFEED_KEY: \${{ secrets.PINNFEED_KEY }}
+        shell: bash
+        run: |
+          if [ -n "$PINNFEED_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Refresh PinnFeed football and tennis quotes through production
+        id: pinnfeed_refresh
+        if: steps.pinnfeed_credentials.outputs.configured == 'true'
+        continue-on-error: true
+        env:
+          SPORTS_MACHINE_API_URL: \${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: \${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          PINNFEED_KEY: \${{ secrets.PINNFEED_KEY }}
+        run: |
+          if ! curl --fail --silent --show-error --connect-timeout 10 --max-time 55 \
+            --retry 1 --retry-all-errors --retry-delay 3 \
+            -X POST \
+            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
+            -H "X-PinnFeed-Key: $PINNFEED_KEY" \
+            -H "Cache-Control: no-cache" \
+            "\${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
+            -o pinnfeed_refresh.json; then
+            echo "PinnFeed refresh unavailable; cached quotes remain eligible and slip generation continues."
+            exit 0
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("pinnfeed_refresh.json").read_text())
+          print("PinnFeed refresh: status=%s; events_inserted=%s; quotes_inserted=%s; delay_seconds=%s" % (
+              report.get("status"), report.get("events_inserted", 0),
+              report.get("quotes_inserted", 0), report.get("data_delay_seconds", "unknown")))
+          PY
+
       - name: Generate and archive proposals from already-ingested market data
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
@@ -192,5 +233,6 @@ jobs:
             telegram_slip_delivery.json
             football_booking_slips.json
             football_booking_delivery.json
+            pinnfeed_refresh.json
           if-no-files-found: warn
           retention-days: 30
