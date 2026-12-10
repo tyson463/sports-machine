@@ -366,3 +366,9 @@ def test_mixed_sport_slip_searches_each_sport_and_preserves_leg_order(monkeypatc
 ])
 def test_all_registered_sports_map_to_provider_sport_slugs(label, expected):
     assert fb._sport_key({"sport_name": label}) == expected
+
+
+
+def test_team_key_maps_verified_euroleague_display_aliases():
+    assert fb._team_key("BC Zalgiris Kaunas") == fb._team_key("Zalgiris")
+    assert fb._team_key("Baskonia Vitoria-Gasteiz") == fb._team_key("Saski Baskonia")
