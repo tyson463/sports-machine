@@ -380,8 +380,17 @@ def build_multi_sport_slips(
         event_slots = ",".join("?" for _ in selected_sports)
         event_rows = connection.execute(
             f"""
-            SELECT payload_json FROM sport_event_observations
-            WHERE observed_at >= ? AND sport IN ({event_slots})
+            SELECT payload_json
+            FROM (
+                SELECT payload_json,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY event_id, sport, competition_id
+                           ORDER BY observed_at DESC, id DESC
+                       ) AS observation_rank
+                FROM sport_event_observations
+                WHERE observed_at >= ? AND sport IN ({event_slots})
+            ) recent_events
+            WHERE observation_rank = 1
             """,
             (event_cutoff, *sorted(selected_sports)),
         ).fetchall()
