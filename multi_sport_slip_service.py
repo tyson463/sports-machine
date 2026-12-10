@@ -16,6 +16,9 @@ from sport_market_registry import SPORTS, COMPETITIONS
 
 MAX_QUOTE_AGE_MINUTES = 360
 MAX_EVENT_HORIZON_HOURS = 72
+# Keep event scans bounded; the event catalogue is append-only and historical rows
+# are not needed to generate slips for the next 72 hours.
+MAX_EVENT_OBSERVATION_AGE_HOURS = 336
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
 MIN_MARKET_PROBABILITY = 0.40
@@ -372,9 +375,18 @@ def build_multi_sport_slips(
     now = now.astimezone(timezone.utc)
     cutoff = now - timedelta(hours=horizon_hours)
 
-    event_rows = connection.execute(
-        "SELECT payload_json FROM sport_event_observations"
-    ).fetchall()
+    event_cutoff = (now - timedelta(hours=MAX_EVENT_OBSERVATION_AGE_HOURS)).isoformat()
+    if selected_sports:
+        event_slots = ",".join("?" for _ in selected_sports)
+        event_rows = connection.execute(
+            f"""
+            SELECT payload_json FROM sport_event_observations
+            WHERE observed_at >= ? AND sport IN ({event_slots})
+            """,
+            (event_cutoff, *sorted(selected_sports)),
+        ).fetchall()
+    else:
+        event_rows = []
     events = {}
     sports_with_events = set()
     for row in event_rows:
