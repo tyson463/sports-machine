@@ -1154,8 +1154,24 @@
         "oddspapi:id1000067974173106"
       ],
       "fingerprint": "34ea88382e506a1e45b36bc51f10a66c5bf58eb7a93ab9a4273d43efc0564e3f",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 26,
+      "message_ids": [
+        26
+      ],
       "published_at": "2026-12-10T02:58:33.926753+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
