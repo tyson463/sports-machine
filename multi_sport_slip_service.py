@@ -26,7 +26,10 @@ MAX_COMBINED_ODDS = 20.00
 MIN_LEGS = 3
 MAX_LEGS = 3
 MAX_SLIPS = 10
-MAX_COMBINATIONS = 20000
+# Evaluate the full 3-leg combination space for typical daily candidate pools.
+# At 73 candidates there are 62,196 combinations; a 20k cap silently starved
+# later fixtures and reduced the rotating publication pool to a few slips.
+MAX_COMBINATIONS = 100000
 
 # These sources are prediction markets or betting exchanges, not fixed-odds
 # sportsbooks. Excluding them prevents their prices from being presented as
