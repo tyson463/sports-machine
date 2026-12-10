@@ -1,3 +1,4 @@
+from event_identity import canonical_event_id
 """Ingest free public SportyBet Kenya football 1X2 fixtures and prices.
 Only exact registered tournament/category mappings are accepted. This feed is
 one bookmaker, so generated proposals are labelled single-book implied estimates.
@@ -73,7 +74,7 @@ def normalize_payload(payload, *, now=None):
             try: kickoff = datetime.fromtimestamp(int(item["estimateStartTime"]) / 1000, tz=timezone.utc)
             except (KeyError, TypeError, ValueError, OverflowError): continue
             if not now < kickoff <= now + timedelta(hours=MAX_HORIZON_HOURS): continue
-            internal_id = f"{PROVIDER}:{event_id}"
+            internal_id = canonical_event_id("football", competition_id, home.strip(), away.strip(), kickoff.isoformat())
             if internal_id in seen: continue
             seen.add(internal_id)
             events.append({
