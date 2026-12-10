@@ -11,6 +11,12 @@ import urllib.request
 
 API_BASE = os.getenv("FANSPORT_BOOKING_API_BASE", "https://api.managebetcodes.app/v1").rstrip("/")
 BOOKMAKER = "fansport"
+BOOKMAKER_CANDIDATES = (
+    ("fansport", "FanSport"),
+    ("sportybet_ke", "SportyBet Kenya"),
+    ("onexbet_ke", "1xBet Kenya"),
+    ("sportpesa", "SportPesa"),
+)
 
 
 class FanSportBookingError(RuntimeError):
@@ -125,7 +131,7 @@ def _desired_outcome(leg):
     return selection
 
 
-def _find_market(leg, event):
+def _find_market(leg, event, bookmaker_name="bookmaker"):
     aliases = _market_aliases(leg.get("market"))
     desired = _desired_outcome(leg)
     for market in event.get("markets", []):
@@ -175,20 +181,18 @@ def _find_market(leg, event):
             + ",".join(outcomes)
         )
     raise FanSportBookingError(
-        f"FanSport does not expose requested market/selection for "
+        f"{bookmaker_name} does not expose requested market/selection for "
         f"{leg.get('participant_a')} vs {leg.get('participant_b')} "
         f"(market={leg.get('market')}, point={leg.get('point')}, "
         f"selection={leg.get('selection')}; available={available})."
     )
 
 
-def create_fansport_booking_code(slip, api_key):
-    """Search exact FanSport fixtures, resolve all 3 picks, and mint a verified code."""
-    if not api_key or not str(api_key).strip():
-        raise FanSportBookingError("FANSPORT_MBC_API_KEY is not configured.")
+def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
+    """Search exact fixtures, resolve all 3 picks, and mint a verified bookmaker code."""
     legs = slip.get("legs")
     if not isinstance(legs, list) or len(legs) != 3:
-        raise FanSportBookingError("FanSport booking requires exactly three slip legs.")
+        raise FanSportBookingError("Booking-code creation requires exactly three slip legs.")
 
     queries = []
     for leg in legs:
@@ -204,7 +208,7 @@ def create_fansport_booking_code(slip, api_key):
         })
 
     search = _request("/events/search", api_key, {
-        "bookmaker": BOOKMAKER,
+        "bookmaker": bookmaker_key,
         "queries": queries,
         "include_markets": True,
         "include_unbookable": False,
@@ -212,7 +216,7 @@ def create_fansport_booking_code(slip, api_key):
     })
     results = search.get("results")
     if not isinstance(results, list) or len(results) != 3:
-        raise FanSportBookingError("FanSport fixture search did not return all three queries.")
+        raise FanSportBookingError(f"{bookmaker_name} fixture search did not return all three queries.")
 
     picks = []
     for leg, result in zip(legs, results):
@@ -231,35 +235,74 @@ def create_fansport_booking_code(slip, api_key):
                 for event in events[:3]
             ]
             raise FanSportBookingError(
-                f"FanSport fixture match is not uniquely exact for "
+                f"{bookmaker_name} fixture match is not uniquely exact for "
                 f"{leg['participant_a']} vs {leg['participant_b']} "
                 f"(matched={len(exact)}; candidates={candidate_summary})."
             )
-        picks.append(_find_market(leg, exact[0]))
+        picks.append(_find_market(leg, exact[0], bookmaker_name=bookmaker_name))
 
     resolved = _request("/resolve", api_key, {
-        "bookmaker": BOOKMAKER,
+        "bookmaker": bookmaker_key,
         "picks": picks,
         "strict": True,
         "accept_odds_change": False,
         "detail": "agent",
     })
     if resolved.get("status") != "ready" or resolved.get("summary", {}).get("resolved") != 3:
-        raise FanSportBookingError("FanSport could not resolve all three selections exactly.")
+        raise FanSportBookingError(f"{bookmaker_name} could not resolve all three selections exactly.")
 
     booked = _request("/book", api_key, {
-        "bookmaker": BOOKMAKER,
+        "bookmaker": bookmaker_key,
         "plan_id": resolved.get("plan_id"),
         "strict": True,
         "accept_odds_change": False,
     })
     code = booked.get("code")
     if booked.get("success") is not True or booked.get("verified") is not True or not code:
-        raise FanSportBookingError("FanSport booking code was not verified by load-back.")
+        raise FanSportBookingError(f"{bookmaker_name} booking code was not verified by load-back.")
     return {
-        "bookmaker": "FanSport",
+        "provider": "Manage Bet Codes",
+        "bookmaker": bookmaker_name,
+        "bookmaker_key": bookmaker_key,
         "code": str(code),
         "verified": True,
         "total_odds": booked.get("total_odds"),
         "picks": booked.get("picks", []),
     }
+
+
+def create_fansport_booking_code(slip, api_key):
+    """Try Kenya-capable bookmakers in order; return only a load-back-verified code.
+
+    FanSport remains first. Failed fixture/market mappings cost no booking credits;
+    stop immediately on authentication or account-credit/rate-limit errors.
+    """
+    if not api_key or not str(api_key).strip():
+        raise FanSportBookingError("FANSPORT_MBC_API_KEY is not configured.")
+
+    configured = [
+        item.strip().lower()
+        for item in os.getenv(
+            "FANSPORT_MBC_BOOKMAKERS",
+            ",".join(key for key, _ in BOOKMAKER_CANDIDATES),
+        ).split(",")
+        if item.strip()
+    ]
+    labels = dict(BOOKMAKER_CANDIDATES)
+    failures = []
+    for bookmaker_key in configured:
+        bookmaker_name = labels.get(bookmaker_key, bookmaker_key)
+        try:
+            return _create_code_for_bookmaker(
+                slip, api_key, bookmaker_key, bookmaker_name
+            )
+        except FanSportBookingError as error:
+            detail = str(error)
+            failures.append(f"{bookmaker_name}: {detail[:350]}")
+            if any(marker in detail for marker in ("HTTP 401", "HTTP 403", "HTTP 429")):
+                break
+    if not failures:
+        raise FanSportBookingError("No Manage Bet Codes bookmaker targets are configured.")
+    raise FanSportBookingError(
+        "No configured bookmaker produced a verified code. " + " | ".join(failures)
+    )
