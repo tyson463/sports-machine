@@ -76,6 +76,20 @@ def _norm(value):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", value).split())
 
 
+def _team_key(value):
+    """Canonicalize a small set of common bookmaker display-name variants."""
+    text = str(value or "").replace("'", "").replace("’", "").replace("`", "")
+    key = _norm(text)
+    aliases = {
+        "az alkmaar": "az",
+        "juventus turin": "juventus",
+        "hapoel beer sheva": "hapoel beersheva",
+        "hapoel beersheba": "hapoel beersheva",
+        "sk sturm graz": "sturm graz",
+    }
+    return aliases.get(key, key)
+
+
 def _kickoff_ms(value):
     parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     if parsed.tzinfo is None or parsed.utcoffset() is None:
@@ -84,11 +98,11 @@ def _kickoff_ms(value):
 
 
 def _event_for(leg, events):
-    home, away = _norm(leg.get("participant_a")), _norm(leg.get("participant_b"))
+    home, away = _team_key(leg.get("participant_a")), _team_key(leg.get("participant_b"))
     kickoff = _kickoff_ms(leg.get("kickoff"))
     matches = []
     for event in events:
-        if _norm(event.get("homeTeamName")) != home or _norm(event.get("awayTeamName")) != away:
+        if _team_key(event.get("homeTeamName")) != home or _team_key(event.get("awayTeamName")) != away:
             continue
         try:
             start = int(event.get("estimateStartTime"))
