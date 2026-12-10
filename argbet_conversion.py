@@ -1,8 +1,9 @@
 """Free-tier Argbet cross-bookmaker conversion adapter.
 
-Converts an already verified source booking code. It never places a wager.
-It checks free quota before the single billable conversion POST and rejects
-partial conversions. The POST is never automatically retried.
+Accepts an existing booking code from a supported bookmaker and converts it
+to another bookmaker. It never places a wager. It checks free quota before the
+single billable conversion POST, never retries that POST, and rejects partial
+conversions.
 """
 import json
 import os
@@ -11,8 +12,8 @@ import urllib.error
 import urllib.request
 
 API_BASE = os.getenv("ARGBET_API_BASE", "https://argbet.co/v1").rstrip("/")
-ALLOWED_TARGETS = {
-    "melbet", "sportybet", "bet9ja", "onexbet", "onexbet_global",
+SUPPORTED_PLATFORMS = {
+    "sportybet", "melbet", "bet9ja", "onexbet", "onexbet_global",
     "onexbet_ke", "betika", "sportpesa", "betpawa", "msport",
     "betwinner", "megapari", "22bet", "paripesa", "helabet",
 }
@@ -21,6 +22,19 @@ TIMEOUT = 20
 
 class ArgbetConversionError(RuntimeError):
     pass
+
+
+def normalize_platform(value):
+    key = str(value or "").strip().lower().replace(" ", "").replace("-", "_")
+    aliases = {
+        "sportybet_ke": "sportybet",
+        "sportybet:ke": "sportybet",
+        "1xbet": "onexbet",
+        "1xbet_ke": "onexbet_ke",
+        "1xbet_global": "onexbet_global",
+        "betpawa": "betpawa",
+    }
+    return aliases.get(key, key)
 
 
 def _request(path, api_key, payload=None):
@@ -37,13 +51,9 @@ def _request(path, api_key, payload=None):
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")[:300]
-        raise ArgbetConversionError(
-            f"Argb​​et API HTTP {error.code}: {detail}".replace("\u200b", "")
-        ) from None
+        raise ArgbetConversionError(f"Argb​​et API HTTP {error.code}: {detail}".replace("\u200b", "")) from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
-        raise ArgbetConversionError(
-            f"Argb​​et API request failed: {type(error).__name__}".replace("\u200b", "")
-        ) from None
+        raise ArgbetConversionError(f"Argb​​et API request failed: {type(error).__name__}") from None
     if not isinstance(result, dict) or result.get("success") is not True:
         error = result.get("error") if isinstance(result, dict) else None
         message = error.get("message") if isinstance(error, dict) else None
@@ -51,29 +61,30 @@ def _request(path, api_key, payload=None):
     return result.get("data") or {}
 
 
-def convert_verified_code(source_booking, target, expected_legs, api_key=None,
-                          poll_attempts=5, poll_interval=2):
-    """Convert a verified source code once; check free quota and load-back result."""
+def convert_source_code(source_code, source_platform, target, expected_legs=None,
+                        api_key=None, poll_attempts=5, poll_interval=2):
+    """Convert an existing bookmaker code. The source bookmaker is explicit."""
     key = str(api_key or os.getenv("ARGBET_API_KEY", "")).strip()
     if not key:
         raise ArgbetConversionError("ARGBET_API_KEY is not configured.")
-    if not isinstance(source_booking, dict) or source_booking.get("verified") is not True:
-        raise ArgbetConversionError("Only a verified source booking code can be converted.")
-    source_code = str(source_booking.get("code") or "").strip()
-    source_platform = str(source_booking.get("bookmaker_key") or "").strip().lower()
-    if not source_code or not source_platform:
-        raise ArgbetConversionError("Source booking code and bookmaker key are required.")
-    if source_platform != "sportybet":
-        raise ArgbetConversionError("Free Melbet conversion is currently enabled only from verified SportyBet source codes.")
-    target = str(target or "").strip().lower()
-    if target not in ALLOWED_TARGETS:
-        raise ArgbetConversionError("Target bookmaker is not in the allowlist.")
-    try:
-        expected_legs = int(expected_legs)
-    except (TypeError, ValueError):
-        raise ArgbetConversionError("Expected selection count is invalid.") from None
-    if not 1 <= expected_legs <= 20:
-        raise ArgbetConversionError("Expected selection count must be between 1 and 20.")
+    source_platform = normalize_platform(source_platform)
+    target = normalize_platform(target)
+    source_code = str(source_code or "").strip()
+    if not source_code:
+        raise ArgbetConversionError("A source booking code is required.")
+    if source_platform not in SUPPORTED_PLATFORMS:
+        raise ArgbetConversionError("Source bookmaker is not in the supported platform list.")
+    if target not in SUPPORTED_PLATFORMS:
+        raise ArgbetConversionError("Target bookmaker is not in the supported platform list.")
+    if source_platform == target:
+        raise ArgbetConversionError("Source and target bookmakers must be different.")
+    if expected_legs is not None:
+        try:
+            expected_legs = int(expected_legs)
+        except (TypeError, ValueError):
+            raise ArgbetConversionError("Expected selection count is invalid.") from None
+        if not 1 <= expected_legs <= 20:
+            raise ArgbetConversionError("Expected selection count must be between 1 and 20.")
 
     quota = _request("/conversions/quota", key)
     day_left = int(quota.get("convert_day_left") or 0)
@@ -81,7 +92,7 @@ def convert_verified_code(source_booking, target, expected_legs, api_key=None,
     if day_left < 1 or month_left < 1:
         raise ArgbetConversionError("Argb​​et free conversion quota is exhausted.".replace("\u200b", ""))
 
-    # The only write/billable call. Do not retry it if the response is uncertain.
+    # Only write/billable call. Do not retry if the response is uncertain.
     job = _request("/conversions", key, {
         "source_platform": source_platform,
         "target_platform": target,
@@ -90,7 +101,7 @@ def convert_verified_code(source_booking, target, expected_legs, api_key=None,
     })
     job_id = str(job.get("id") or "").strip()
     if not job_id:
-        raise ArgbetConversionError("Argb​​et did not return a conversion job ID.".replace("\u200b", ""))
+        raise ArgbetConversionError("Argb​​et did not return a conversion job ID.")
 
     result = job
     attempts = max(1, int(poll_attempts))
@@ -110,21 +121,43 @@ def convert_verified_code(source_booking, target, expected_legs, api_key=None,
         total_games = int(result.get("total_games") or len(kept))
     except (TypeError, ValueError):
         total_games = -1
-    if status != "ok" or not code or removed or len(kept) != expected_legs or total_games != expected_legs:
+    full_slip = (
+        status == "ok" and bool(code) and bool(kept) and not removed
+        and total_games == len(kept)
+        and (expected_legs is None or len(kept) == expected_legs)
+    )
+    if not full_slip:
         raise ArgbetConversionError(
             f"Conversion to {target} failed full-slip verification "
-            f"(status={status or 'unknown'}, kept={len(kept)}, removed={len(removed)}, expected={expected_legs})."
+            f"(status={status or 'unknown'}, kept={len(kept)}, removed={len(removed)}, "
+            f"expected={expected_legs if expected_legs is not None else 'all source selections'})."
         )
     return {
         "provider": "Argb​​et Free API".replace("\u200b", ""),
+        "source_bookmaker": source_platform,
+        "source_code": source_code,
         "bookmaker": target,
         "bookmaker_key": target,
         "code": code,
         "verified": True,
-        "selection_count": expected_legs,
+        "selection_count": len(kept),
         "total_odds": result.get("total_odds"),
         "target_url": result.get("target_url"),
-        "source_bookmaker": source_platform,
-        "source_code": source_code,
         "conversion_job_id": job_id,
     }
+
+
+def convert_verified_code(source_booking, target, expected_legs, api_key=None,
+                          poll_attempts=5, poll_interval=2):
+    """Compatibility wrapper for publisher-generated verified source codes."""
+    if not isinstance(source_booking, dict) or source_booking.get("verified") is not True:
+        raise ArgbetConversionError("Only a verified source booking code can be converted.")
+    return convert_source_code(
+        source_code=source_booking.get("code"),
+        source_platform=source_booking.get("bookmaker_key"),
+        target=target,
+        expected_legs=expected_legs,
+        api_key=api_key,
+        poll_attempts=poll_attempts,
+        poll_interval=poll_interval,
+    )

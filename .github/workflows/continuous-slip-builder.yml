@@ -9,6 +9,7 @@ on:
       - "fansport_booking.py"
       - "sportybet_direct_booking.py"
       - "argbet_conversion.py"
+      - "tests/test_argbet_conversion_api.py"
       - "tests/test_argbet_conversion.py"
       - "tests/test_sportybet_direct_booking.py"
       - "mybetcode_booking.py"

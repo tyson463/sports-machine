@@ -59,6 +59,40 @@ def health():
     return {"healthy": True}
 
 
+@app.post("/booking-codes/convert")
+def convert_external_booking_code(
+    payload: dict,
+    authorization: str = Header(default=""),
+):
+    """Convert an existing code from a supported bookmaker without placing a bet."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Booking-code conversion is not configured.")
+    scheme, _, supplied_token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    source_code = str(payload.get("source_code") or "").strip()
+    source_bookmaker = str(payload.get("source_bookmaker") or "").strip()
+    target_bookmaker = str(payload.get("target_bookmaker") or "").strip()
+    if not source_code or not source_bookmaker or not target_bookmaker:
+        raise HTTPException(status_code=422, detail="source_code, source_bookmaker and target_bookmaker are required.")
+    try:
+        from argbet_conversion import convert_source_code
+        result = convert_source_code(
+            source_code=source_code,
+            source_platform=source_bookmaker,
+            target=target_bookmaker,
+            expected_legs=payload.get("expected_legs"),
+        )
+        return {"status": "converted", **result, "automated_bet_placement": False}
+    except Exception as error:
+        message = str(error)
+        status_code = 503 if "ARGBET_API_KEY is not configured" in message else 422
+        raise HTTPException(status_code=status_code, detail=message)
+
+
+
+
 @app.get("/configuration")
 def configuration_message():
     """Publish the current non-blocking multi-sport refresh and slip-generation policy."""
