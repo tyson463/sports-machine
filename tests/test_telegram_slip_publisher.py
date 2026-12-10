@@ -553,8 +553,8 @@ def test_ambiguous_telegram_send_is_recorded_and_not_reminted_on_rerun(tmp_path,
 
     def create_code(*args, **kwargs):
         booking_calls.append(1)
-        return {"verified": True, "code": "PRIVATE-CODE-DO-NOT-STORE",
-                "provider": "Test Provider", "bookmaker": "Test Book"}
+        return ({"verified": True, "code": "PRIVATE-CODE-DO-NOT-STORE",
+                 "provider": "Test Provider", "bookmaker": "Test Book"}, [])
 
     def ambiguous_send(*args, **kwargs):
         send_calls.append(1)
