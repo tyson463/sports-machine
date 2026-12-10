@@ -97,11 +97,19 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
     assert sum(1 for method, path, _ in calls if method == "POST" and path == "v3/booking-number") == 1
 
 
-def test_betpawa_health_check_uses_read_only_category_catalogue(monkeypatch):
+def test_betpawa_health_check_uses_read_only_catalogue_and_event_list(monkeypatch):
     calls = []
-    monkeypatch.setattr(adapter, "_request", lambda method, path, payload=None: (
-        calls.append((method, path)) or {"withRegions": [{"id": "football"}]}
-    ))
+
+    def fake_request(method, path, payload=None):
+        calls.append((method, path))
+        if path.startswith("v4/categories/list/2"):
+            return {"withRegions": [{"id": "football"}]}
+        return {"responses": [{"responses": []}]}
+
+    monkeypatch.setattr(adapter, "_request", fake_request)
     result = adapter.health_check()
     assert result["ok"] is True
-    assert calls == [("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")]
+    assert result["events_seen"] == 0
+    assert calls[0] == ("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")
+    assert calls[1][0] == "GET"
+    assert calls[1][1].startswith("v3/events/lists/by-queries?")
