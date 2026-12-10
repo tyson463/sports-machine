@@ -197,7 +197,7 @@ def _find_market(leg, event, bookmaker_name="bookmaker"):
             "totals", "over under", "game totals", "match totals",
             "period totals", "quarter totals", "spread", "spreads",
             "handicap", "asian handicap", "point spread", "run line",
-            "puck line", "total games", "game handicap",
+            "puck line", "total games", "game handicap", "team total", "team totals",
         }
         point = leg.get("point") if market_key in line_markets else None
         if point is not None:
