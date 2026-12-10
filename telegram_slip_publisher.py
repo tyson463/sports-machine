@@ -555,10 +555,33 @@ def main():
             report.update(status="missing_slip_data", message="Automatic slip JSON was not produced.")
             raise RuntimeError(report["message"])
         else:
-            data = json.loads(source.read_text(encoding="utf-8"))
-            slips = data.get("slips", [])
-            if not isinstance(slips, list):
-                raise ValueError("Slip response has an invalid slips collection.")
+            queue_enabled = os.getenv("DAILY_SLIP_QUEUE_ENABLED", "false").strip().lower() == "true"
+            queue_path = Path(os.getenv("DAILY_SLIP_QUEUE_JSON", "daily_slip_queue.json"))
+            if queue_enabled:
+                from daily_slip_queue import prepare_daily_queue
+                queue_state = prepare_daily_queue(
+                    source,
+                    queue_path,
+                    ledger_path,
+                    force_rebuild=os.getenv("REBUILD_DAILY_QUEUE", "false").strip().lower() == "true",
+                )
+                slips = [
+                    item["slip"] for item in queue_state["items"]
+                    if isinstance(item, dict) and item.get("status") == "pending"
+                    and isinstance(item.get("slip"), dict)
+                ]
+                data = {"generated_at": queue_state.get("generated_at"), "slips": slips}
+                report["daily_queue_date"] = queue_state.get("active_date")
+                report["daily_queue_pending"] = len(slips)
+                report["daily_queue_total"] = len(queue_state.get("items", []))
+            else:
+                if not source.exists():
+                    report.update(status="missing_slip_data", message="Automatic slip JSON was not produced.")
+                    raise RuntimeError(report["message"])
+                data = json.loads(source.read_text(encoding="utf-8"))
+                slips = data.get("slips", [])
+                if not isinstance(slips, list):
+                    raise ValueError("Slip response has an invalid slips collection.")
             report["slips_available"] = len(slips)
             ledger = _load_ledger(ledger_path)
             published_fingerprints = {
@@ -593,6 +616,12 @@ def main():
                         report["slips_rejected_stale_price"] += 1
                     else:
                         report["slips_rejected_invalid_timing"] += 1
+                    if queue_enabled:
+                        from daily_slip_queue import mark_queue_item
+                        mark_queue_item(
+                            queue_path, _slip_fingerprint(slip), "expired",
+                            reason=str(validation_error),
+                        )
                     continue
                 fingerprint = _slip_fingerprint(slip)
                 if fingerprint in published_fingerprints:
@@ -695,6 +724,12 @@ def main():
                             cache_entry["delivery_status"] = "unknown"
                             cache_entry["delivery_error"] = type(send_error).__name__
                             _save_booking_code_cache(cache_path, code_cache)
+                        if queue_enabled:
+                            from daily_slip_queue import mark_queue_item
+                            mark_queue_item(
+                                queue_path, fingerprint, "unknown",
+                                reason="Telegram send result was ambiguous; automatic retry blocked.",
+                            )
                         raise
                     ledger_item.update({
                         "message_id": message_id,
@@ -707,6 +742,9 @@ def main():
                         cache_entry["message_id"] = message_id
                         cache_entry["delivered_at"] = datetime.now(timezone.utc).isoformat()
                         _save_booking_code_cache(cache_path, code_cache)
+                    if queue_enabled:
+                        from daily_slip_queue import mark_queue_item
+                        mark_queue_item(queue_path, fingerprint, "sent", message_id=message_id)
                     report["messages_sent"] += 1
                     if message_id is not None:
                         report["message_ids"].append(message_id)
