@@ -311,7 +311,8 @@ jobs:
         id: football_booking_publish
         if: steps.credentials.outputs.configured == 'true'
         env:
-          SPORTYBET_DIRECT_BOOKING_ENABLED: ${{ steps.sportybet_region.outputs.enabled }}
+          # SportyBet remains data-only until the owner explicitly confirms it is ready.
+          SPORTYBET_DIRECT_BOOKING_ENABLED: "false"
           BETPAWA_DIRECT_BOOKING_ENABLED: ${{ steps.betpawa_region.outputs.enabled }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
