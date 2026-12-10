@@ -44,7 +44,7 @@ jobs:
               "skip": 0,
               "take": 20
           }]}
-          base = "https://www.betpawa.co.ke/api/sportsbook/v4"
+          base = "https://ke.betpawa.com/api/sportsbook/v4"
           headers = {
               "Accept": "application/json",
               "devicetype": "web",
@@ -62,6 +62,9 @@ jobs:
                       return json.loads(response.read().decode("utf-8"))
               except urllib.error.HTTPError as error:
                   print("BetPawa HTTP error:", error.code, error.read().decode("utf-8", errors="replace")[:250])
+                  return None
+              except urllib.error.URLError as error:
+                  print("BetPawa network error:", type(error).__name__)
                   return None
           path = "events/lists/by-queries?q=" + urllib.parse.quote(json.dumps(query, separators=(",", ":")))
           betpawa_payload = betpawa_get(path)
