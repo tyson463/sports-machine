@@ -1,8 +1,12 @@
 name: Sports Machine Provider Sync
 
 on:
-  # Provider refresh is intentionally scheduled/manual only.
-  # Code pushes must never spend live odds-provider credits.
+  # A workflow-only push can run the quota-guarded OddsPapi refresh.
+  # Other paid provider calls require an explicit workflow_dispatch input.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/provider-sync.yml"
   schedule:
     # One controlled refresh per day; provider-native quota guards stay active.
     - cron: "17 6 * * *"
@@ -86,8 +90,8 @@ jobs:
             fi
           fi
 
-      - name: Record skipped run when provider credential is absent
-        if: steps.credentials.outputs.configured != 'true'
+      - name: Record skipped The Odds API run when not explicitly requested
+        if: steps.credentials.outputs.configured != 'true' || github.event_name != 'workflow_dispatch' || inputs.run_the_odds_api != true
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_ENABLED: ${{ vars.THE_ODDS_API_ENABLED || 'false' }}
@@ -140,15 +144,22 @@ jobs:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
         run: python oddspapi_discovery.py
 
-      - name: Record OddsPapi skipped discovery when credential is absent or run is scheduled
+      - name: Record OddsPapi discovery skipped when not requested
         if: steps.oddspapi_credentials.outputs.configured != 'true' || github.event_name != 'workflow_dispatch' || inputs.discover_oddspapi != true
+        env:
+          ODDSPAPI_CONFIGURED: ${{ steps.oddspapi_credentials.outputs.configured }}
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
+          configured = os.environ.get("ODDSPAPI_CONFIGURED") == "true"
+          event = os.environ.get("GITHUB_EVENT_NAME")
+          status = "not_configured" if not configured else (
+              "scheduled_catalogue_refresh_skipped" if event == "schedule" else "optional_discovery_not_requested"
+          )
           Path("oddspapi_discovery.json").write_text(json.dumps({
-              "provider": "oddspapi",
-              "status": ("not_configured" if __import__("os").environ.get("ODDSPAPI_CONFIGURED", "true") != "true" else ("scheduled_catalogue_refresh_skipped" if __import__("os").environ.get("GITHUB_EVENT_NAME") == "schedule" else "optional_discovery_not_requested")),
+              "provider": "oddspapi", "status": status,
               "sports_discovered": 0, "markets_discovered": 0,
               "odds_requested": False
           }, indent=2, sort_keys=True))
@@ -247,7 +258,7 @@ jobs:
           }, indent=2, sort_keys=True))
           PY
 
-      - name: Record API-Sports historical sync skipped on scheduled refresh
+      - name: Record API-Sports backfill skipped unless explicitly requested
         if: steps.api_sports_credentials.outputs.configured == 'true' && steps.api_sports_credentials.outputs.proxy_configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.run_api_sports_backfill != true)
         run: |
           python - <<'PY'
