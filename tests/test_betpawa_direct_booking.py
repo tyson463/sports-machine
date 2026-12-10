@@ -1,5 +1,7 @@
 import datetime
+import json
 from datetime import timedelta, timezone
+from urllib.parse import parse_qs
 
 import betpawa_direct_booking as adapter
 
@@ -18,13 +20,11 @@ def _slip():
 
 
 def test_market_resolver_requires_one_exact_market_outcome(monkeypatch):
-    event = {"id": "event-1"}
     monkeypatch.setattr(adapter, "_market_rows", lambda _: [{
         "marketType": {"name": "Match Result"},
         "row": [{"prices": [{"id": "price-1", "name": "1", "odds": 1.9}]}],
     }])
-    result = adapter._resolve_price(_slip()["legs"][0], event)
-    assert result == {"id": "price-1", "odds": 1.9}
+    assert adapter._resolve_price(_slip()["legs"][0], {"id": "event-1"}) == {"id": "price-1", "odds": 1.9}
 
 
 def test_market_resolver_rejects_ambiguous_duplicate_outcomes(monkeypatch):
@@ -44,8 +44,7 @@ def test_market_resolver_rejects_ambiguous_duplicate_outcomes(monkeypatch):
 
 
 def test_readback_ids_extracts_only_returned_selection_identifiers():
-    payload = {"items": [{"selections": [{"id": "p1"}, {"priceId": "p2"}, "p3"]}]}
-    assert adapter._readback_ids(payload) == ["p1", "p2", "p3"]
+    assert adapter._readback_ids({"items": [{"selections": [{"id": "p1"}, {"priceId": "p2"}, "p3"]}]}) == ["p1", "p2", "p3"]
 
 
 def test_betpawa_rejects_started_fixtures_before_any_network(monkeypatch):
@@ -70,14 +69,16 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
 
     def fake_request(method, path, payload=None):
         calls.append((method, path, payload))
-        if method == "GET" and path.startswith("v3/search?"):
-            query = path.split("=", 1)[1].lower()
-            event = next(({"id": eid, "home": home, "away": away,
-                           "startTime": int((datetime.datetime.now(timezone.utc) + timedelta(days=1)).timestamp() * 1000)}
+        if method == "GET" and path.startswith("v3/events/lists/by-queries?"):
+            query = parse_qs(path.split("?", 1)[1])["q"][0]
+            query_obj = json.loads(query)
+            start = query_obj["queries"][0]["query"]["startTime"]["gte"]
+            event = next(({"id": eid, "home": home, "away": away, "startTime": start}
                           for home, away, eid, pid, outcome in pairs
-                          if home.split()[0].lower() in query or away.split()[0].lower() in query), None)
-            return {"events": [event] if event else []}
-        if method == "GET" and path.startswith("v4/events/"):
+                          if home.split()[0].lower() in query.lower()
+                          or away.split()[0].lower() in query.lower()), None)
+            return {"responses": [{"responses": [event] if event else []}]}
+        if method == "GET" and path.startswith("v3/events/"):
             event_id = path.rsplit("/", 1)[1]
             row = next(row for row in pairs if row[2] == event_id)
             return {"markets": [{"marketType": {"name": "Match Result"},
@@ -95,3 +96,13 @@ def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
     assert result["code"] == "BP12345"
     assert result["selection_count"] == 3
     assert sum(1 for method, path, _ in calls if method == "POST" and path == "v3/booking-number") == 1
+
+
+def test_betpawa_health_check_uses_read_only_category_catalogue(monkeypatch):
+    calls = []
+    monkeypatch.setattr(adapter, "_request", lambda method, path, payload=None: (
+        calls.append((method, path)) or {"withRegions": [{"id": "football"}]}
+    ))
+    result = adapter.health_check()
+    assert result["ok"] is True
+    assert calls == [("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")]
