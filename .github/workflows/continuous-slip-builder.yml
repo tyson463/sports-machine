@@ -302,10 +302,11 @@ jobs:
         continue-on-error: true
         run: python sportybet_direct_booking.py --health-check >> "$GITHUB_OUTPUT"
 
-      - name: Probe BetPawa Kenya public booking API (read-only)
+      - name: Keep BetPawa direct automation disabled pending written operator authorization
         id: betpawa_region
-        continue-on-error: true
-        run: python betpawa_direct_booking.py --health-check >> "$GITHUB_OUTPUT"
+        run: |
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+          echo "BetPawa automated booking is disabled: published operator terms prohibit automated scripts and bots."
 
       - name: Publish verified football booking codes when available
         id: football_booking_publish
@@ -313,7 +314,7 @@ jobs:
         env:
           # SportyBet remains data-only until the owner explicitly confirms it is ready.
           SPORTYBET_DIRECT_BOOKING_ENABLED: "false"
-          BETPAWA_DIRECT_BOOKING_ENABLED: ${{ steps.betpawa_region.outputs.enabled }}
+          BETPAWA_DIRECT_BOOKING_ENABLED: "false"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
