@@ -379,22 +379,48 @@ def create_betpawa_kenya_booking_code(slip):
         odds.append(price["odds"])
 
     # This is a write operation. Never retry it automatically after timeout/HTTP failure.
-    booked = _request("POST", "v3/booking-number", {
-        "selections": {
-            "selections": [{
-                "type": "COMBO",
-                "selections": selections,
-            }]
-        }
-    })
+    try:
+        booked = _request("POST", "v3/booking-number", {
+            "selections": {
+                "selections": [{
+                    "type": "COMBO",
+                    "selections": selections,
+                }]
+            }
+        })
+    except Exception as exc:
+        raise BetPawaBookingError(
+            "BetPawa booking write attempted; outcome may be unknown and must not be retried immediately: " + str(exc)
+        ) from None
     code = str(booked.get("code") or "").strip()
     if not code:
-        raise BetPawaBookingError("BetPawa returned no booking code.")
+        raise BetPawaBookingError(
+            "BetPawa booking write attempted but returned no code; outcome may be unknown and must not be retried immediately."
+        )
 
-    checked = _request("GET", "v3/booking-number/" + urllib.parse.quote(code, safe=""))
+    try:
+        checked = _request("GET", "v3/booking-number/" + urllib.parse.quote(code, safe=""))
+    except Exception as exc:
+        raise BetPawaBookingError(
+            "BetPawa booking write attempted but load-back failed; do not retry immediately: " + str(exc)
+        ) from None
     returned_ids = _readback_ids(checked)
     if len(returned_ids) != 3 or set(returned_ids) != set(selections):
-        raise BetPawaBookingError("BetPawa code failed exact three-selection load-back verification.")
+        sample = []
+        for item in checked.get("items") or []:
+            for selection in item.get("selections") or []:
+                if isinstance(selection, dict):
+                    sample.append({
+                        "keys": sorted(selection.keys()),
+                        "event": selection.get("event"),
+                        "market": selection.get("market"),
+                        "outcome": selection.get("outcome"),
+                    })
+        raise BetPawaBookingError(
+            "BetPawa booking write attempted but exact load-back verification failed; "
+            "expected_ids=%s returned_ids=%s selection_sample=%s. Do not retry immediately." %
+            (selections, returned_ids, json.dumps(sample[:3], ensure_ascii=False, default=str)[:1000])
+        )
     total = 1.0
     for odd in odds:
         total *= odd
