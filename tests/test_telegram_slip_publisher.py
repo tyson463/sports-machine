@@ -341,3 +341,27 @@ def test_mixed_sport_publication_skips_booking_lookup_when_disabled(tmp_path, mo
     assert report["status"] == "sent"
     assert report["messages_sent"] == 1
     assert "Booking-code lookup is reserved for the football-compatible stream" in sent[0]
+
+
+
+def test_legacy_publication_ledger_migrates_only_with_complete_fingerprints(tmp_path):
+    path = tmp_path / "telegram_published_slips.json"
+    path.write_text(json.dumps({
+        "published": [{
+            "fingerprint": "known-fingerprint",
+            "event_ids": ["event-a", "event-b", "event-c"],
+            "message_ids": [2, 3, 4],
+        }]
+    }), encoding="utf-8")
+    ledger = _load_ledger(path)
+    assert ledger["version"] == 1
+    assert ledger["published"][0]["fingerprint"] == "known-fingerprint"
+
+
+def test_legacy_publication_ledger_with_incomplete_rows_fails_closed(tmp_path):
+    path = tmp_path / "telegram_published_slips.json"
+    path.write_text(json.dumps({
+        "published": [{"message_id": 12}]
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be safely migrated"):
+        _load_ledger(path)
