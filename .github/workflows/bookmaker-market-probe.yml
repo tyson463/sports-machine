@@ -27,6 +27,7 @@ jobs:
           import urllib.request
           from datetime import datetime, timedelta, timezone
           from sportybet_direct_booking import _fixtures, _events
+          from betpawa_direct_booking import _search_events, _request as betpawa_detail
 
           now = datetime.now(timezone.utc)
           query = {"queries": [{
@@ -123,4 +124,25 @@ jobs:
                       {"desc": o.get("desc"), "odds": o.get("odds"), "id": o.get("id")}
                       for o in outcomes[:3]
                   ])
+              leg = {
+                  "sport": "football",
+                  "participant_a": first.get("homeTeamName"),
+                  "participant_b": first.get("awayTeamName"),
+                  "kickoff": datetime.fromtimestamp(int(first.get("estimateStartTime")) / 1000, timezone.utc).isoformat()
+              }
+              try:
+                  matched = _search_events(leg)
+                  print("BetPawa fixture match:", matched.get("id"), matched.get("name"))
+                  detail = betpawa_detail("GET", "v3/events/" + str(matched["id"]))
+                  detail_markets = detail.get("markets") or []
+                  print("BetPawa v3 detail markets:", len(detail_markets))
+                  for market in detail_markets[:4]:
+                      mt = market.get("marketType") or {}
+                      rows = market.get("row") or []
+                      prices = rows[0].get("prices") or [] if rows else []
+                      print("BetPawa matched market:", mt.get("displayName"), "| outcomes:", [
+                          {"name": p.get("name"), "odds": p.get("odds")} for p in prices[:3]
+                      ])
+              except Exception as error:
+                  print("BetPawa fixture match unavailable:", str(error)[:300])
           PY
