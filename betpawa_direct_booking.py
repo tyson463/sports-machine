@@ -98,6 +98,9 @@ def _team_key(value):
         "sk sturm graz": "sturm graz",
         "sturm graz": "sturm graz",
         "az": "az alkmaar",
+        "real betis seville": "real betis",
+        "real racing club de santander": "racing santander",
+        "racing de santander": "racing santander",
     }
     return aliases.get(key, key)
 
