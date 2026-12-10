@@ -8,7 +8,7 @@ Sports Machine now has an opt-in direct adapter for the BetPawa Kenya storefront
 - Load-back: `GET /api/sportsbook/v3/booking-number/{code}`
 - Kenya brand header: `x-pawa-brand: betpawa-kenya`
 
-The Kenya storefront currently resolves at `ke.betpawa.com`; the old `.co.ke` hostname was retired. The adapter uses public prematch data only, makes exactly one booking POST, and accepts a code only if the returned slip contains the same three selection IDs. It never logs in, accesses a wallet, or places a wager.
+The Kenya storefront currently resolves at `ke.betpawa.com`; the old `.co.ke` hostname was retired. The adapter uses public prematch data only, makes exactly one booking POST, and accepts a code only if the returned slip contains exactly three loaded selections with the expected native market-type IDs. It never logs in, accesses a wallet, or places a wager.
 
 ## Safety and rollout
 
