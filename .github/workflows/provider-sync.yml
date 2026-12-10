@@ -482,7 +482,20 @@ jobs:
             echo "No new Telegram publications to record."
           else
             git commit -m "Record published Sports Machine slips"
-            git push origin HEAD:main
+            for attempt in 1 2 3; do
+              git fetch origin main
+              if git rebase origin/main; then
+                if git push origin HEAD:main; then
+                  echo "Publication ledger persisted."
+                  exit 0
+                fi
+              else
+                git rebase --abort || true
+              fi
+              sleep 2
+            done
+            echo "Could not safely persist publication ledger after three retries."
+            exit 1
           fi
 
       - name: Upload Telegram slip delivery report
