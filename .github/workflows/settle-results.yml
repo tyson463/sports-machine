@@ -6,6 +6,8 @@ on:
       - ".github/workflows/settle-results.yml"
       - "settle_telegram_slips.py"
       - "slip_results.py"
+      - "espn_score_api.py"
+      - "tests/test_espn_score_api.py"
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
