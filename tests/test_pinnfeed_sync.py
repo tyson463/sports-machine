@@ -1,0 +1,95 @@
+from datetime import datetime, timedelta, timezone
+
+from sports_market_store import connect, list_market_quotes
+from pinnfeed_sync import ingest_payload, normalize_snapshot
+
+
+def sample_payload():
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    updated = (now - timedelta(minutes=2)).isoformat()
+    cutoff = (now + timedelta(hours=3)).isoformat()
+    start = (now + timedelta(hours=4)).isoformat()
+    return now, {
+        "asOf": now.isoformat(),
+        "events": [
+            {
+                "id": 1001, "sport": "soccer",
+                "league": {"id": 1, "name": "Premier League", "group": "England"},
+                "home": "Arsenal", "away": "Chelsea", "startTime": start,
+                "live": False,
+                "markets": [
+                    {"type": "moneyline", "main": True, "live": False,
+                     "cutoffAt": cutoff, "updatedAt": updated, "line": None,
+                     "outcomes": [
+                         {"name": "home", "decimal": 2.1},
+                         {"name": "draw", "decimal": 3.4},
+                         {"name": "away", "decimal": 3.6},
+                     ]},
+                    {"type": "total", "main": True, "live": False,
+                     "cutoffAt": cutoff, "updatedAt": updated, "line": 2.5,
+                     "outcomes": [
+                         {"name": "over", "decimal": 1.9, "points": 2.5},
+                         {"name": "under", "decimal": 1.9, "points": 2.5},
+                     ]},
+                ],
+            },
+            {
+                "id": 2002, "sport": "tennis",
+                "league": {"id": 2, "name": "WTA Tour", "group": "Women"},
+                "home": "Player A", "away": "Player B", "startTime": start,
+                "live": False,
+                "markets": [
+                    {"type": "moneyline", "main": True, "live": False,
+                     "cutoffAt": cutoff, "updatedAt": updated, "line": None,
+                     "outcomes": [
+                         {"name": "home", "decimal": 1.8},
+                         {"name": "away", "decimal": 2.0},
+                     ]},
+                    {"type": "total", "main": True, "live": False,
+                     "cutoffAt": cutoff, "updatedAt": updated, "line": 21.5,
+                     "outcomes": [
+                         {"name": "over", "decimal": 1.9, "points": 21.5},
+                         {"name": "under", "decimal": 1.9, "points": 21.5},
+                     ]},
+                ],
+            },
+        ],
+    }
+
+
+def test_normalize_pinnfeed_soccer_and_tennis_main_markets():
+    now, payload = sample_payload()
+    result = normalize_snapshot(payload, now=now)
+
+    assert len(result["events"]) == 2
+    assert {event["sport"] for event in result["events"]} == {"football", "tennis"}
+    assert {event["competition_id"] for event in result["events"]} == {
+        "eng_premier_league", "wta_tour"
+    }
+    assert any(q["market"] == "1x2" and q["selection"] == "Draw" for q in result["quotes"])
+    assert any(q["market"] == "totals" and q["point"] == 2.5 for q in result["quotes"])
+    assert any(q["market"] == "match_winner" and q["selection"] == "Player A" for q in result["quotes"])
+    assert all(q["provider"] == "pinnfeed" and q["bookmaker"] == "pinnacle" for q in result["quotes"])
+
+
+def test_ingest_pinnfeed_quotes_into_normalized_store(tmp_path):
+    now, payload = sample_payload()
+    connection = connect(str(tmp_path / "sports.sqlite3"))
+    try:
+        report = ingest_payload(connection, payload, now=now)
+        assert report["events_inserted"] == 2
+        assert report["quotes_inserted"] == 9
+        soccer = list_market_quotes(connection, "pinnfeed:1001", include_payload=False)
+        tennis = list_market_quotes(connection, "pinnfeed:2002", include_payload=False)
+        assert len(soccer) == 5
+        assert len(tennis) == 4
+    finally:
+        connection.close()
+
+
+def test_skip_stale_or_closed_pinnfeed_markets():
+    now, payload = sample_payload()
+    market = payload["events"][0]["markets"][0]
+    market["cutoffAt"] = (now - timedelta(minutes=1)).isoformat()
+    result = normalize_snapshot(payload, now=now)
+    assert not any(q["event_id"] == "pinnfeed:1001" and q["market"] == "1x2" for q in result["quotes"])
