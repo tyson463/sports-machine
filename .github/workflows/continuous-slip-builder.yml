@@ -56,7 +56,6 @@ jobs:
         run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       - name: Restore and persist booking provider cooldowns
-        if: github.event_name != 'workflow_dispatch' || inputs.reset_booking_provider_cooldowns != true
         uses: actions/cache@v4
         with:
           path: booking_provider_cooldowns.json
@@ -67,7 +66,7 @@ jobs:
       - name: Reset booking provider cooldowns after explicit manual request
         if: github.event_name == 'workflow_dispatch' && inputs.reset_booking_provider_cooldowns == true
         run: |
-          printf '{"version": 1, "providers": {}}\\n' > booking_provider_cooldowns.json
+          printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
 
 
       - name: Check Telegram credentials
@@ -210,7 +209,7 @@ jobs:
           if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
             git show origin/main:telegram_published_slips.json > telegram_published_slips.json
           else
-            printf '{"version": 1, "published": []}\n' > telegram_published_slips.json
+          printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
           fi
 
       - name: Publish verified football booking codes when available
@@ -272,7 +271,7 @@ jobs:
             if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
               git show origin/main:telegram_published_slips.json > remote_publication_ledger.json
             else
-              printf '{"published": []}\n' > remote_publication_ledger.json
+          printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
             fi
             python - <<'PY'
           import json
