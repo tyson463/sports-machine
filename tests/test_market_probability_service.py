@@ -43,3 +43,44 @@ def test_invalid_expected_goal_rates_are_rejected(home, away):
 def test_invalid_lines_are_rejected():
     with pytest.raises(ValueError, match="unique"):
         derive_football_market_probabilities(1.2, 1.1, total_lines=(1.5, 1.5))
+
+
+
+def test_asian_handicap_quarter_line_splits_stake_and_tracks_half_loss():
+    from market_probability_service import asian_handicap_settlement_probabilities
+
+    grid = build_score_probability_grid(1.4, 1.2)
+    result = asian_handicap_settlement_probabilities(grid["scorelines"], -0.25)
+
+    assert result["half_loss"] > 0
+    assert result["full_win"] > 0
+    assert result["full_loss"] > 0
+    assert sum(result.values()) == pytest.approx(1.0)
+
+
+def test_asian_handicap_plus_quarter_line_tracks_half_win():
+    from market_probability_service import asian_handicap_settlement_probabilities
+
+    grid = build_score_probability_grid(1.4, 1.2)
+    result = asian_handicap_settlement_probabilities(grid["scorelines"], 0.25)
+
+    assert result["half_win"] > 0
+    assert sum(result.values()) == pytest.approx(1.0)
+
+
+def test_derived_market_output_includes_asian_handicap_settlement():
+    result = derive_football_market_probabilities(
+        1.5, 1.1, asian_handicap_lines=(-0.25, 0.5, 1.0)
+    )
+    markets = result["markets"]["asian_handicap_home"]
+    assert set(markets) == {"-0.25", "0.5", "1.0"}
+    assert sum(markets["-0.25"].values()) == pytest.approx(1.0)
+    assert markets["1.0"]["push"] > 0
+
+
+@pytest.mark.parametrize("line", [0.1, -0.1, 12.25, float("nan"), True])
+def test_invalid_asian_handicap_lines_are_rejected(line):
+    with pytest.raises(ValueError):
+        derive_football_market_probabilities(
+            1.2, 1.1, asian_handicap_lines=(line,)
+        )
