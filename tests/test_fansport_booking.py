@@ -73,7 +73,7 @@ def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
     result = fb.create_fansport_booking_code(sample_slip(), "test-key")
     assert result["code"] == "A1B2C"
     assert result["verified"] is True
-    assert [call[0] for call in calls] == ["/events/search", "/resolve", "/book"]
+    assert [call[0] for call in calls] == ["/bookmakers", "/events/search", "/resolve", "/book"]
     assert calls[1][1]["strict"] is True
     assert calls[2][1]["accept_odds_change"] is False
 
