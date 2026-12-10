@@ -1,7 +1,10 @@
 """Publish curated, exactly-three-leg Sports Machine proposals to Telegram.
 
 This publisher deliberately rejects any proposal that is not exactly three legs.
-It distinguishes multi-bookmaker research prices from bookmaker-specific booking-code prices. It never places bets.
+It distinguishes multi-bookmaker research prices from bookmaker-specific booking-code prices.
+The verified-code stream may use stale research quotes only as fixture/selection hints;
+the bookmaker must independently confirm current markets, strict resolution, and load-back.
+It never places bets.
 """
 from datetime import datetime, timedelta, timezone
 import hashlib
