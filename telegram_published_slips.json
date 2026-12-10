@@ -36,6 +36,9 @@
         }
       ],
       "message_id": 6,
+      "message_ids": [
+        6
+      ],
       "published_at": "2026-12-09T22:04:53.659994+00:00",
       "result_notified": false,
       "settlement_checked_at": "2026-12-09T22:10:51.325512+00:00",
@@ -170,6 +173,9 @@
       "fingerprint": "2447992198a4209dea6e152fe7de7ac1e903ba9611fd97cf2b7e4d522afa1244",
       "leg_results": [],
       "message_id": 7,
+      "message_ids": [
+        7
+      ],
       "published_at": "2026-12-10T00:13:49.126332+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -331,6 +337,9 @@
       "fingerprint": "c467c5fd342a081f18b09f14a05dd0ccf7e3dbbb4bb4e6456a2cd4f8d867bf83",
       "leg_results": [],
       "message_id": 12,
+      "message_ids": [
+        12
+      ],
       "published_at": "2026-12-10T00:21:06.815950+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -481,6 +490,9 @@
       "fingerprint": "699476797df6f2e4e1cf5949ccb607a93df34c9f34366c378a90be0be2d1bcb4",
       "leg_results": [],
       "message_id": 21,
+      "message_ids": [
+        21
+      ],
       "published_at": "2026-12-10T01:00:23.200127+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -626,6 +638,9 @@
       "fingerprint": "57f5e35219d7d47055a370105e909b40748ef6ea4ff2297d4f5abef367b66a73",
       "leg_results": [],
       "message_id": 22,
+      "message_ids": [
+        22
+      ],
       "published_at": "2026-12-10T01:08:33.510706+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -771,6 +786,10 @@
       "fingerprint": "4cabe5f56e556870c3c54e898c92e26c971b39026514affaa8772fa7b35f8ed0",
       "leg_results": [],
       "message_id": 24,
+      "message_ids": [
+        23,
+        24
+      ],
       "published_at": "2026-12-10T01:10:08.133071+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -901,11 +920,7 @@
           "football"
         ],
         "status": "proposed"
-      },
-      "message_ids": [
-        23,
-        24
-      ]
+      }
     }
   ],
   "version": 1
