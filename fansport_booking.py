@@ -71,7 +71,7 @@ def _team_key(value):
     # Common official/display variants returned by the bookmaker catalogue.
     # Exact aliases verified against the bookmaker event index.
     if parts in (["az", "alkmaar"], ["alkmaar"]):
-        parts = ["alkmaar"]
+        parts = ["az"]
     if parts in (["bc", "zalgiris", "kaunas"], ["zalgiris", "kaunas"], ["zalgiris"]):
         parts = ["zalgiris"]
     if parts in (["saski", "baskonia"], ["baskonia", "vitoria", "gasteiz"], ["baskonia"]):
