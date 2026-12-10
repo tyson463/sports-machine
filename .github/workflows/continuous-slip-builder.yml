@@ -80,15 +80,38 @@ jobs:
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
         run: |
-          if ! curl --fail --silent --show-error --connect-timeout 10 --max-time 55 \
+          set +e
+          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 55 \
             --retry 1 --retry-all-errors --retry-delay 3 \
             -X POST \
             -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
             -H "X-PinnFeed-Key: $PINNFEED_KEY" \
             -H "Cache-Control: no-cache" \
             "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
-            -o pinnfeed_refresh.json; then
-            echo "PinnFeed refresh unavailable; cached quotes remain eligible and slip generation continues."
+            -o pinnfeed_refresh.json -w "%{http_code}")
+          curl_exit=$?
+          set -e
+          if [ "$curl_exit" -ne 0 ] || [ "$http_status" != "200" ]; then
+            PINNFEED_HTTP_STATUS="$http_status" CURL_EXIT="$curl_exit" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          path = Path("pinnfeed_refresh.json")
+          try:
+              payload = json.loads(path.read_text()) if path.exists() else {}
+          except Exception:
+              payload = {}
+          detail = payload.get("detail", payload.get("error", payload)) if isinstance(payload, dict) else payload
+          if isinstance(detail, dict):
+              detail = detail.get("message") or detail.get("code") or str(detail)
+          message = str(detail or "No response body")
+          key = os.environ.get("PINNFEED_KEY", "")
+          if key:
+              message = message.replace(key, "[redacted]")
+          print("PinnFeed refresh unavailable: HTTP=%s; curl_exit=%s; detail=%s" % (
+              os.environ.get("PINNFEED_HTTP_STATUS"), os.environ.get("CURL_EXIT"), message[:350]))
+          PY
+            echo "Cached quotes remain eligible; slip generation continues."
             exit 0
           fi
           python - <<'PY'
