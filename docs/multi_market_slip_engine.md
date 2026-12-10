@@ -201,3 +201,12 @@ Use typed request/response schemas, validation errors, bounded candidate counts,
 - No hidden duplicate exposure across distributed slips.
 - Every output must be reproducible from saved quote, model, and objective snapshots.
 - The feature generates research slip proposals only; it does not place bets or guarantee outcomes.
+
+
+## 12. Experimental football score-grid market engine (December 2026)
+
+A new `market_probability_service.py` module now converts supplied home/away expected-goal rates into one normalized scoreline distribution and derives coherent marginal probabilities for 1X2, double chance, BTTS, match totals, and team totals. Integer totals preserve push probability. The module reports the omitted Poisson tail mass and marks every output `experimental_unvalidated`.
+
+This is a probability-distribution adapter, not a fitted forecasting model: it does not estimate expected goals, model injuries or lineup changes, correct low-score dependence, or calibrate outputs. It is deliberately not registered in `VALIDATED_MARKET_MODELS` and is not eligible to generate production selections. The next gates are: (1) fit league/team attack and defence rates using only pre-kickoff data; (2) add appropriate low-score correction and market-specific calibration; (3) chronological walk-forward evaluation against de-vigged closing prices; (4) only then submit a market-specific validation report for review.
+
+The continuous football booking-code scan has also been widened from 1X2-only to request stored 1X2, double-chance, draw-no-bet, totals, BTTS, Asian handicap, corners, and cards quotes. Its quote-age ceiling is now 60 minutes and the bookmaker minimum is three. The scan can only use markets actually ingested and normalized by connected providers; requesting a market does not create coverage. Current PinnFeed normalization maps football moneyline, total, and spread; SportyBet currently supplies 1X2 only. Other markets remain absent unless another connected provider supplies them. Same-fixture market combinations remain disabled until a joint model is validated.
