@@ -6,7 +6,7 @@ from daily_slip_queue import prepare_daily_queue, mark_queue_item
 
 
 def _slip(offset=0):
-    kickoff = (datetime.now(ZoneInfo("Africa/Nairobi")) + timedelta(hours=3 + offset)).astimezone(timezone.utc)
+    kickoff = datetime(2026, 12, 10, 15 + offset, 0, tzinfo=ZoneInfo("Africa/Nairobi")).astimezone(timezone.utc)
     legs = []
     for index, (home, away) in enumerate([
         ("Alpha FC", "Beta FC"),
@@ -21,7 +21,7 @@ def _slip(offset=0):
             "competition": "League One",
             "participant_a": home,
             "participant_b": away,
-            "kickoff": (kickoff + timedelta(minutes=index * 30)).isoformat(),
+            "kickoff": kickoff.isoformat(),
             "market": "1x2",
             "selection": "Home",
             "odds": 1.5,
@@ -33,7 +33,9 @@ def _write(path, value):
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
-def test_daily_queue_ingests_once_and_preserves_pending_items(tmp_path):
+def test_daily_queue_ingests_once_and_preserves_pending_items(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
     source = tmp_path / "source.json"
     queue = tmp_path / "daily_slip_queue.json"
     ledger = tmp_path / "telegram_published_slips.json"
@@ -49,7 +51,9 @@ def test_daily_queue_ingests_once_and_preserves_pending_items(tmp_path):
     assert second["generated_at"] == "first-run"
 
 
-def test_daily_queue_reconciles_sent_and_ambiguous_telegram_receipts(tmp_path):
+def test_daily_queue_reconciles_sent_and_ambiguous_telegram_receipts(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
     source = tmp_path / "source.json"
     queue = tmp_path / "daily_slip_queue.json"
     ledger = tmp_path / "telegram_published_slips.json"
@@ -69,14 +73,14 @@ def test_daily_queue_reconciles_sent_and_ambiguous_telegram_receipts(tmp_path):
     assert statuses[second["fingerprint"]] == "unknown"
 
 
-def test_daily_queue_rejects_slips_outside_nairobi_day(tmp_path):
+def test_daily_queue_rejects_slips_outside_nairobi_day(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
     source = tmp_path / "source.json"
     queue = tmp_path / "daily_slip_queue.json"
     ledger = tmp_path / "telegram_published_slips.json"
     slip = _slip(0)
-    tomorrow = (datetime.now(ZoneInfo("Africa/Nairobi")).replace(
-        hour=23, minute=50, second=0, microsecond=0
-    ) + timedelta(days=1)).astimezone(timezone.utc).isoformat()
+    tomorrow = datetime(2026, 12, 11, 15, 0, tzinfo=ZoneInfo("Africa/Nairobi")).astimezone(timezone.utc).isoformat()
     for leg in slip["legs"]:
         leg["kickoff"] = tomorrow
     _write(source, {"generated_at": "test", "slips": [slip]})
