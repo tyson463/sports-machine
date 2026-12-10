@@ -350,16 +350,24 @@ def _resolve_price(leg, event):
     return matches[0]
 
 
-def _readback_ids(response):
-    ids = []
+def _readback_rows(response):
+    rows = []
     for item in response.get("items") or []:
+        if not isinstance(item, dict):
+            continue
         for selection in item.get("selections") or []:
             if isinstance(selection, dict):
-                value = selection.get("id") or selection.get("priceId") or selection.get("selectionId")
-                if value is not None:
-                    ids.append(str(value))
-            elif selection is not None:
-                ids.append(str(selection))
+                rows.append(selection)
+    return rows
+
+
+def _readback_market_ids(rows):
+    ids = []
+    for selection in rows:
+        market = selection.get("market") or {}
+        value = market.get("typeId") or market.get("id")
+        if value is not None:
+            ids.append(str(value))
     return ids
 
 
@@ -408,21 +416,21 @@ def create_betpawa_kenya_booking_code(slip):
         raise BetPawaBookingError(
             "BetPawa booking write attempted but load-back failed; do not retry immediately: " + str(exc)
         ) from None
-    returned_ids = _readback_ids(checked)
-    if len(returned_ids) != 3 or set(returned_ids) != set(selections):
-        sample = []
-        for item in checked.get("items") or []:
-            for selection in item.get("selections") or []:
-                if isinstance(selection, dict):
-                    sample.append({
-                        "keys": sorted(selection.keys()),
-                        "market": selection.get("market"),
-                        "selectionInfo": selection.get("selectionInfo"),
-                    })
+    returned_rows = _readback_rows(checked)
+    returned_market_ids = _readback_market_ids(returned_rows)
+    expected_market_ids = [_betpawa_market_id(leg) for leg in legs]
+    if (len(returned_rows) != 3 or len(returned_market_ids) != 3
+            or sorted(returned_market_ids) != sorted(expected_market_ids)):
+        sample = [{
+            "market": selection.get("market"),
+            "selectionInfo": selection.get("selectionInfo"),
+        } for selection in returned_rows[:3]]
         raise BetPawaBookingError(
             "BetPawa booking write attempted but exact load-back verification failed; "
-            "expected_ids=%s returned_ids=%s selection_sample=%s. Do not retry immediately." %
-            (selections, returned_ids, json.dumps(sample[:3], ensure_ascii=False, default=str)[:1000])
+            "expected_market_ids=%s returned_market_ids=%s selection_count=%s selection_sample=%s. "
+            "Do not retry immediately." %
+            (expected_market_ids, returned_market_ids, len(returned_rows),
+             json.dumps(sample, ensure_ascii=False, default=str)[:1400])
         )
     total = 1.0
     for odd in odds:
