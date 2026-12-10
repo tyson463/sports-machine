@@ -4,21 +4,25 @@ This is a transparent, venue-adjusted Poisson baseline. It is not trained on
 future fixtures, does not use live squad news, and remains experimental until
 walk-forward validation demonstrates calibration and value.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from math import isfinite
 
 
 def _date_value(value):
     if isinstance(value, datetime):
-        return value
-    if isinstance(value, date):
-        return datetime.combine(value, datetime.min.time())
-    if isinstance(value, str):
+        parsed = value
+    elif isinstance(value, date):
+        parsed = datetime.combine(value, datetime.min.time())
+    elif isinstance(value, str):
         try:
-            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError:
             return None
-    return None
+    else:
+        return None
+    if parsed.tzinfo is not None:
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
 
 
 def _team(value):
@@ -138,4 +142,46 @@ def estimate_expected_goals(
             "No time decay or competition stratification",
             "Requires chronological walk-forward validation",
         ],
+    }
+
+
+
+def estimate_fixture_market_snapshot(
+    historical_matches,
+    home_team,
+    away_team,
+    kickoff,
+    *,
+    dixon_coles_rho=0.0,
+    min_venue_matches=3,
+    prior_matches=8.0,
+):
+    """Connect the experimental goal-rate baseline to coherent goal markets.
+
+    This is a research snapshot only. It must not be treated as eligible for
+    automated selection until walk-forward calibration and market validation.
+    """
+    estimate = estimate_expected_goals(
+        historical_matches,
+        home_team,
+        away_team,
+        kickoff,
+        min_venue_matches=min_venue_matches,
+        prior_matches=prior_matches,
+    )
+    if estimate.get("status") != "experimental_unvalidated":
+        return {"status": "insufficient_data", "expected_goals": estimate}
+    from market_probability_service import derive_football_market_probabilities
+
+    markets = derive_football_market_probabilities(
+        estimate["home_expected_goals"],
+        estimate["away_expected_goals"],
+        dixon_coles_rho=dixon_coles_rho,
+    )
+    return {
+        "status": "experimental_unvalidated",
+        "expected_goals": estimate,
+        "markets": markets,
+        "selection_eligible": False,
+        "warning": "Research-only estimates; not calibrated or approved for automated slips.",
     }
