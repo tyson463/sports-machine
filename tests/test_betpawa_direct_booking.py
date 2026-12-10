@@ -113,3 +113,14 @@ def test_betpawa_health_check_uses_read_only_catalogue_and_search(monkeypatch):
     assert calls[0] == ("GET", "v4/categories/list/2?withRegions=true&onlyMeta=false")
     assert calls[1][0] == "GET"
     assert calls[1][1].startswith("v3/search?")
+
+
+def test_betpawa_team_aliases_normalize_common_fixture_names():
+    assert adapter._team_key("Hapoel Be'er Sheva") == adapter._team_key("Hapoel Beer Sheva")
+    assert adapter._team_key("Juventus Turin") == adapter._team_key("Juventus")
+    assert adapter._team_key("SK Sturm Graz") == adapter._team_key("Sturm Graz")
+
+
+def test_betpawa_maps_core_football_market_to_native_market_id():
+    leg = _slip()["legs"][0]
+    assert adapter._betpawa_market_id(leg) == "3743"
