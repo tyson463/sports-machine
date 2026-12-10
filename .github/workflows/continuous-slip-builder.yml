@@ -268,7 +268,7 @@ jobs:
           ]
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("\n".join(lines) + "\n")
-        PY
+          PY
 
       - name: Upload proposal and delivery reports
         if: always()
