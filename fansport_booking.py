@@ -95,20 +95,66 @@ def _market_aliases(market):
     key = _normal(market)
     aliases = {
         "1x2": {"1x2", "match result", "full time result"},
-        "moneyline": {"moneyline", "match winner", "winner"},
-        "match winner": {"moneyline", "match winner", "winner"},
-        "totals": {"over under", "total", "totals"},
-        "game totals": {"over under", "game totals", "total"},
-        "match totals": {"over under", "match totals", "total"},
-        "period totals": {"over under", "period totals", "total"},
-        "both teams to score": {"both teams to score", "btts"},
-        "spread": {"handicap", "spread", "point spread"},
-        "asian handicap": {"asian handicap", "handicap"},
+        "moneyline": {"moneyline", "match winner", "winner", "1x2"},
+        "match winner": {"moneyline", "match winner", "winner", "1x2"},
+        "match_winner": {"moneyline", "match winner", "winner", "1x2"},
+        "fight_winner": {"fight winner", "winner", "moneyline", "match winner"},
+        "totals": {"over under", "total", "totals", "total points"},
+        "game totals": {"over under", "game totals", "total", "total points"},
+        "game_totals": {"over under", "game totals", "total", "total points"},
+        "match totals": {"over under", "match totals", "total", "total points"},
+        "match_totals": {"over under", "match totals", "total", "total points"},
+        "period totals": {"over under", "period totals", "period total", "total points"},
+        "period_totals": {"over under", "period totals", "period total", "total points"},
+        "quarter totals": {"over under", "quarter totals", "quarter total", "total points"},
+        "quarter_totals": {"over under", "quarter totals", "quarter total", "total points"},
+        "total games": {"total games", "games total", "over under", "total"},
+        "total_games": {"total games", "games total", "over under", "total"},
+        "team totals": {"team total", "team totals", "team total over under"},
+        "team_totals": {"team total", "team totals", "team total over under"},
+        "spread": {"handicap", "spread", "point spread", "asian handicap"},
+        "asian handicap": {"asian handicap", "handicap", "spread"},
+        "asian_handicap": {"asian handicap", "handicap", "spread"},
         "point spread": {"point spread", "spread", "handicap"},
+        "point_spread": {"point spread", "spread", "handicap"},
+        "run line": {"run line", "spread", "handicap", "point spread"},
+        "run_line": {"run line", "spread", "handicap", "point spread"},
+        "puck line": {"puck line", "spread", "handicap", "point spread"},
+        "puck_line": {"puck line", "spread", "handicap", "point spread"},
+        "game handicap": {"game handicap", "handicap", "spread", "point spread"},
+        "game_handicap": {"game handicap", "handicap", "spread", "point spread"},
+        "both teams to score": {"both teams to score", "btts"},
+        "both_teams_to_score": {"both teams to score", "btts"},
         "double chance": {"double chance"},
+        "draw no bet": {"draw no bet"},
+        "draw_no_bet": {"draw no bet"},
     }
     return aliases.get(key, {key})
 
+
+def _sport_key(leg):
+    """Return the Manage Bet Codes sport slug for a Sports Machine leg."""
+    raw = _normal(leg.get("sport") or leg.get("sport_name") or "football")
+    aliases = {
+        "soccer": "football",
+        "association football": "football",
+        "ice hockey": "ice_hockey",
+        "american football": "american_football",
+        "aussie rules": "aussie_rules",
+        "australian rules": "aussie_rules",
+        "mixed martial arts": "mma",
+    }
+    sport = aliases.get(raw, raw.replace(" ", "_"))
+    supported = {
+        "football", "basketball", "tennis", "baseball", "ice_hockey",
+        "american_football", "cricket", "rugby_league", "rugby_union",
+        "handball", "aussie_rules", "lacrosse", "mma", "boxing",
+    }
+    if sport not in supported:
+        raise FanSportBookingError(
+            f"Manage Bet Codes sport search is not configured for '{raw}'."
+        )
+    return sport
 
 def _desired_outcome(leg):
     market = _normal(leg.get("market"))
@@ -247,58 +293,73 @@ def _kenya_bookmaker_targets(api_key):
 
 
 def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
-    """Search exact fixtures, resolve all 3 picks, and mint a verified bookmaker code."""
+    """Search each sport separately, resolve all three picks, then load-back verify."""
     legs = slip.get("legs")
     if not isinstance(legs, list) or len(legs) != 3:
         raise FanSportBookingError("Booking-code creation requires exactly three slip legs.")
 
-    queries = []
-    for leg in legs:
-        kickoff = datetime.fromisoformat(str(leg["kickoff"]).replace("Z", "+00:00"))
-        if kickoff.tzinfo is None or kickoff.utcoffset() is None:
-            raise FanSportBookingError("A leg has no timezone-aware kickoff.")
-        day = kickoff.astimezone(timezone.utc).date().isoformat()
-        queries.append({
-            "q": f"{leg['participant_a']} vs {leg['participant_b']}",
-            "from": day,
-            "to": day,
-            "limit": 10,
+    # Manage Bet Codes event search accepts one sport per request. Grouping avoids
+    # silently searching basketball/tennis/etc as football in a mixed-sport slip.
+    grouped = {}
+    for index, leg in enumerate(legs):
+        sport = _sport_key(leg)
+        grouped.setdefault(sport, []).append((index, leg))
+
+    matched_events = {}
+    for sport, group in grouped.items():
+        queries = []
+        for _, leg in group:
+            kickoff = datetime.fromisoformat(str(leg["kickoff"]).replace("Z", "+00:00"))
+            if kickoff.tzinfo is None or kickoff.utcoffset() is None:
+                raise FanSportBookingError("A leg has no timezone-aware kickoff.")
+            day = kickoff.astimezone(timezone.utc).date().isoformat()
+            queries.append({
+                "q": f"{leg['participant_a']} vs {leg['participant_b']}",
+                "from": day,
+                "to": day,
+                "limit": 10,
+            })
+
+        search = _request("/events/search", api_key, {
+            "bookmaker": bookmaker_key,
+            "sport": sport,
+            "queries": queries,
+            "include_markets": True,
+            "include_unbookable": False,
+            "detail": "agent",
         })
-
-    search = _request("/events/search", api_key, {
-        "bookmaker": bookmaker_key,
-        "queries": queries,
-        "include_markets": True,
-        "include_unbookable": False,
-        "detail": "agent",
-    })
-    results = search.get("results")
-    if not isinstance(results, list) or len(results) != 3:
-        raise FanSportBookingError(f"{bookmaker_name} fixture search did not return all three queries.")
-
-    picks = []
-    for leg, result in zip(legs, results):
-        events = result.get("events", [])
-        exact = [
-            event for event in events
-            if event.get("confidence") == "exact"
-            and event.get("bookable") is True
-            and _team_key(event.get("home")) == _team_key(leg["participant_a"])
-            and _team_key(event.get("away")) == _team_key(leg["participant_b"])
-        ]
-        if len(exact) != 1:
-            candidate_summary = [
-                f"{event.get('home')} vs {event.get('away')} "
-                f"(confidence={event.get('confidence')}, bookable={event.get('bookable')})"
-                for event in events[:3]
-            ]
+        results = search.get("results")
+        if not isinstance(results, list) or len(results) != len(group):
             raise FanSportBookingError(
-                f"{bookmaker_name} fixture match is not uniquely exact for "
-                f"{leg['participant_a']} vs {leg['participant_b']} "
-                f"(matched={len(exact)}; candidates={candidate_summary})."
+                f"{bookmaker_name} {sport} fixture search did not return all requested queries."
             )
-        picks.append(_find_market(leg, exact[0], bookmaker_name=bookmaker_name))
 
+        for (index, leg), result in zip(group, results):
+            events = result.get("events", [])
+            exact = [
+                event for event in events
+                if event.get("confidence") == "exact"
+                and event.get("bookable") is True
+                and _team_key(event.get("home")) == _team_key(leg["participant_a"])
+                and _team_key(event.get("away")) == _team_key(leg["participant_b"])
+            ]
+            if len(exact) != 1:
+                candidate_summary = [
+                    f"{event.get('home')} vs {event.get('away')} "
+                    f"(confidence={event.get('confidence')}, bookable={event.get('bookable')})"
+                    for event in events[:3]
+                ]
+                raise FanSportBookingError(
+                    f"{bookmaker_name} {sport} fixture match is not uniquely exact for "
+                    f"{leg['participant_a']} vs {leg['participant_b']} "
+                    f"(matched={len(exact)}; candidates={candidate_summary})."
+                )
+            matched_events[index] = exact[0]
+
+    picks = [
+        _find_market(leg, matched_events[index], bookmaker_name=bookmaker_name)
+        for index, leg in enumerate(legs)
+    ]
     resolved = _request("/resolve", api_key, {
         "bookmaker": bookmaker_key,
         "picks": picks,
@@ -327,7 +388,6 @@ def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
         "total_odds": booked.get("total_odds"),
         "picks": booked.get("picks", []),
     }
-
 
 def create_fansport_booking_code(slip, api_key):
     """Try Kenya-capable bookmakers in order; return only a load-back-verified code.
