@@ -58,3 +58,40 @@ def test_betpawa_rejects_started_fixtures_before_any_network(monkeypatch):
         assert "Started fixtures" in str(exc)
     else:
         raise AssertionError("started fixtures must be rejected")
+
+
+def test_full_betpawa_flow_posts_once_and_verifies_all_three_ids(monkeypatch):
+    calls = []
+    pairs = [
+        ("Alpha FC", "Beta FC", "event-1", "p1", "1"),
+        ("Gamma FC", "Delta FC", "event-2", "p2", "2"),
+        ("Epsilon FC", "Zeta FC", "event-3", "p3", "X"),
+    ]
+
+    def fake_request(method, path, payload=None):
+        calls.append((method, path, payload))
+        if method == "GET" and path.startswith("v3/search?"):
+            query = path.split("=", 1)[1].lower()
+            event = next(({"id": eid, "home": home, "away": away,
+                           "startTime": int((datetime.datetime.now(timezone.utc) + timedelta(days=1)).timestamp() * 1000)}
+                          for home, away, eid, pid, outcome in pairs
+                          if home.split()[0].lower() in query or away.split()[0].lower() in query), None)
+            return {"events": [event] if event else []}
+        if method == "GET" and path.startswith("v4/events/"):
+            event_id = path.rsplit("/", 1)[1]
+            row = next(row for row in pairs if row[2] == event_id)
+            return {"markets": [{"marketType": {"name": "Match Result"},
+                                 "row": [{"prices": [{"id": row[3], "name": row[4], "odds": 1.9}]}]}]}
+        if method == "POST" and path == "v3/booking-number":
+            assert payload["selections"]["selections"][0]["selections"] == ["p1", "p2", "p3"]
+            return {"code": "BP12345"}
+        if method == "GET" and path == "v3/booking-number/BP12345":
+            return {"items": [{"selections": [{"id": "p1"}, {"id": "p2"}, {"id": "p3"}]}]}
+        raise AssertionError((method, path, payload))
+
+    monkeypatch.setattr(adapter, "_request", fake_request)
+    result = adapter.create_betpawa_kenya_booking_code(_slip())
+    assert result["verified"] is True
+    assert result["code"] == "BP12345"
+    assert result["selection_count"] == 3
+    assert sum(1 for method, path, _ in calls if method == "POST" and path == "v3/booking-number") == 1
