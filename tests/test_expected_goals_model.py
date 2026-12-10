@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from expected_goals_model import estimate_expected_goals, estimate_fixture_market_snapshot
 
 
@@ -47,7 +49,6 @@ def test_insufficient_venue_history_fails_closed():
 
 
 def test_invalid_teams_and_cutoff_are_rejected():
-    import pytest
     with pytest.raises(ValueError):
         estimate_expected_goals(history(), "A", "A", "2026-02-01")
     with pytest.raises(ValueError):
@@ -64,7 +65,6 @@ def test_bad_rows_and_negative_scores_are_ignored():
         rows, "A", "B", datetime(2026, 2, 1, tzinfo=timezone.utc)
     )
     assert result["sample_size"] == 24
-
 
 
 def test_fixture_snapshot_connects_goal_rates_to_coherent_markets():
