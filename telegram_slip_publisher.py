@@ -403,9 +403,9 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                         datetime.now(timezone.utc) + timedelta(hours=1)
                     ).isoformat()
 
-    # SportyBet booking is deliberately disabled by the production workflow
-    # until the owner explicitly confirms readiness. If enabled later, it remains
-    # behind BetPawa and the configured code providers.
+    # SportyBet direct booking is enabled only when the production workflow's
+    # read-only Kenya regional probe succeeds. BetPawa remains opt-in pending
+    # explicit operator authorization for automated share-code creation.
     if os.getenv("SPORTYBET_DIRECT_BOOKING_ENABLED", "false").strip().lower() == "true":
         try:
             from sportybet_direct_booking import create_sportybet_booking_code
