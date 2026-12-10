@@ -740,7 +740,7 @@
             "odds": 1.56,
             "participant_a": "Fenerbahce Istanbul",
             "participant_b": "Anadolu Efes SK",
-            "point": 0.0,
+            "point": 0,
             "price_checked_at": "2026-12-09T19:08:59.031000+00:00",
             "price_value_signal": "NO_CLEAR_PRICE_EDGE",
             "probability_source": "mean_no_vig_bookmaker_consensus",
@@ -901,7 +901,11 @@
           "football"
         ],
         "status": "proposed"
-      }
+      },
+      "message_ids": [
+        23,
+        24
+      ]
     }
   ],
   "version": 1
