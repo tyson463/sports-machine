@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 
 from oddspapi_sync import map_competition
 from sports_market_store import connect, record_event, record_market_quote
+from event_identity import canonical_event_id
 
 BASE_URL = "https://pinnfeed.io/v1"
 PROVIDER = "pinnfeed"
@@ -62,7 +63,7 @@ def normalize_snapshot(payload, *, now=None):
         if not competition_id:
             stats["unmapped_competition"] += 1
             continue
-        event_id = f"{PROVIDER}:{event['id']}"
+        event_id = canonical_event_id(sport, competition_id, str(event["home"]), str(event["away"]), start.isoformat())
         league = event.get("league") or {}
         events.append({
             "event_id": event_id, "competition_id": competition_id, "sport": sport,
