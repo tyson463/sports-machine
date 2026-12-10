@@ -88,6 +88,10 @@ def initialize(connection):
             ON sport_event_observations(competition_id, observed_at)
         """)
         connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_events_sport_time
+            ON sport_event_observations(sport, observed_at)
+        """)
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS sport_market_quotes (
                 id BIGSERIAL PRIMARY KEY,
                 event_id TEXT NOT NULL,
@@ -144,6 +148,10 @@ def initialize(connection):
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_sport_events_competition_time
         ON sport_event_observations(competition_id, observed_at)
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_events_sport_time
+        ON sport_event_observations(sport, observed_at)
     """)
 
     quote_columns = {
