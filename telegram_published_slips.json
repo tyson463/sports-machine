@@ -1902,7 +1902,20 @@
         "sportybet:sr:match:72513366"
       ],
       "fingerprint": "5e198decd21f00a46fcc675615b607c3140789c116f692b40f9a814b1e263a24",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 30,
       "message_ids": [
         30
@@ -2037,7 +2050,20 @@
         "fixture:89a9fadcf405a0110955597e"
       ],
       "fingerprint": "608858e7f749533afe548c4a9d928923c1b846520e4e8fcf866ff87fb3b9fdf1",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 31,
       "message_ids": [
         31
@@ -2175,7 +2201,20 @@
         "sportybet:sr:match:72221492"
       ],
       "fingerprint": "bcdbbcab1486ce644bb2f160652c2ac23d9242c0412577cea170e1a0f0036253",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 32,
       "message_ids": [
         32
@@ -2311,7 +2350,20 @@
         "sportybet:sr:match:72513376"
       ],
       "fingerprint": "976dff476efee23a9abb83d46894f4f5168244863b3901fc64015cbc1622f950",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 33,
       "message_ids": [
         33
@@ -2446,7 +2498,20 @@
         "sportybet:sr:match:72478772"
       ],
       "fingerprint": "f1a19adfae893694e58b0020b7f4be129903879003e0cd99fab476d9cab428c8",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 34,
       "message_ids": [
         34
@@ -2585,7 +2650,20 @@
         "sportybet:sr:match:72513372"
       ],
       "fingerprint": "0e558bace2921895ce525712e01b067f3e8e939c2745bb936206f8d5c0a58f55",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 35,
       "message_ids": [
         35
@@ -2721,7 +2799,20 @@
         "sportybet:sr:match:72513372"
       ],
       "fingerprint": "ab3b56c687a628901e6a33d3a2c97734be9de50d21bb0bf018285bc9d84e01a6",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 36,
       "message_ids": [
         36
@@ -2859,7 +2950,20 @@
         "sportybet:sr:match:72513366"
       ],
       "fingerprint": "6cc39700aba7d58a9f7a6400cc998a12ff4239cc801e53e21e8db3cf3b8d822f",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 37,
       "message_ids": [
         37
@@ -2997,7 +3101,20 @@
         "sportybet:sr:match:72513364"
       ],
       "fingerprint": "870a0684f3ebbf45e84f2579a6530fafbb561edcb8fe0021fd5ada1c3c21595c",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 38,
       "message_ids": [
         38
@@ -3135,7 +3252,20 @@
         "sportybet:sr:match:72478784"
       ],
       "fingerprint": "b773fb1c2c09c54d54678f19007e1421c692744ed1550716ee6e9e91aa53138d",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 39,
       "message_ids": [
         39
@@ -3273,7 +3403,20 @@
         "sportybet:sr:match:72221492"
       ],
       "fingerprint": "aac10ce941fde402e333598f09758d2241922c3bc38d43c668953c3a2bf2b8d5",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 40,
       "message_ids": [
         40
@@ -3412,7 +3555,20 @@
         "sportybet:sr:match:72478784"
       ],
       "fingerprint": "c15de2c6ceb38e1e3afa75c220a1031bf8e258252b31ca32b038a30e993bd1f9",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 41,
       "message_ids": [
         41
@@ -3550,8 +3706,24 @@
         "sportybet:sr:match:72513376"
       ],
       "fingerprint": "f86932e140b66c9f64c440dc752f652af6ac5f91e9ac7a9876304f676a024e32",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 42,
+      "message_ids": [
+        42
+      ],
       "published_at": "2026-12-10T10:42:07.939326+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
