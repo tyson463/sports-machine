@@ -553,12 +553,9 @@ def main():
             report["message"] = "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured."
         elif (
             not source.exists()
-            and not (
-                os.getenv("DAILY_SLIP_QUEUE_ENABLED", "false").strip().lower() == "true"
-                and Path(os.getenv("DAILY_SLIP_QUEUE_JSON", "daily_slip_queue.json")).exists()
-            )
+            and os.getenv("DAILY_SLIP_QUEUE_ENABLED", "false").strip().lower() != "true"
         ):
-            report.update(status="missing_slip_data", message="Automatic slip JSON and persistent daily queue are both missing.")
+            report.update(status="missing_slip_data", message="Automatic slip JSON was not produced.")
             raise RuntimeError(report["message"])
         else:
             queue_enabled = os.getenv("DAILY_SLIP_QUEUE_ENABLED", "false").strip().lower() == "true"
