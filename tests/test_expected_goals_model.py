@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from expected_goals_model import estimate_expected_goals
+from expected_goals_model import estimate_expected_goals, estimate_fixture_market_snapshot
 
 
 def history():
@@ -64,3 +64,14 @@ def test_bad_rows_and_negative_scores_are_ignored():
         rows, "A", "B", datetime(2026, 2, 1, tzinfo=timezone.utc)
     )
     assert result["sample_size"] == 24
+
+
+
+def test_fixture_snapshot_connects_goal_rates_to_coherent_markets():
+    result = estimate_fixture_market_snapshot(
+        history(), "A", "B", "2026-02-01T00:00:00Z"
+    )
+    assert result["status"] == "experimental_unvalidated"
+    assert result["selection_eligible"] is False
+    assert sum(result["markets"]["markets"]["1x2"].values()) == pytest.approx(1.0)
+    assert result["warning"]
