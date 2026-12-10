@@ -61,13 +61,18 @@ def _team_key(value):
     parts = re.sub(r"[^a-z0-9]+", " ", text).split()
     while parts and parts[0] in {"fc", "cf", "sk"}:
         parts.pop(0)
-    suffixes = {"fc", "sc", "club", "cf", "afc", "fk", "ac", "cd", "sk"}
+    suffixes = {"fc", "sc", "sfc", "club", "cf", "afc", "fk", "ac", "cd", "sk"}
     while parts and parts[-1] in suffixes:
         parts.pop()
     # FanSport labels this Saudi club "Al-Faisaly Harmah"; other feeds
     # commonly use "Al-Faisaly FC" or "Al-Faisaly".
     if parts == ["al", "faisaly", "harmah"]:
         parts.pop()
+    # Verified Saudi-club display variants in bookmaker event search results.
+    if parts in (["al", "qadsiah"], ["al", "qadisiyah"], ["al", "qadisiyah", "al", "ahsa"]):
+        parts = ["al", "qadsiah"]
+    if parts in (["al", "fateh", "al", "ahsa"], ["al", "fateh", "al", "hasa"]):
+        parts = ["al", "fateh"]
     # Common official/display variants returned by the bookmaker catalogue.
     # Exact aliases verified against the bookmaker event index.
     if parts in (["az", "alkmaar"], ["alkmaar"]):
