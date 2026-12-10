@@ -16,7 +16,7 @@ def test_score_grid_is_normalized_and_reports_truncation():
 
 
 def test_all_derived_markets_share_one_coherent_score_distribution():
-    result = derive_football_market_probabilities(1.6, 0.9)
+    result = derive_football_market_probabilities(1.6, 0.9, total_lines=(0.5, 1.5, 2.0, 2.5, 3.5))
     markets = result["markets"]
     assert sum(markets["1x2"].values()) == pytest.approx(1.0)
     assert sum(markets["both_teams_to_score"].values()) == pytest.approx(1.0)
