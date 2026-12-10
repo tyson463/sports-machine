@@ -504,3 +504,32 @@ def test_publisher_uses_betpawa_direct_after_sportybet_when_probe_enabled(monkey
     assert booking["verified"] is True
     assert booking["code"] == "BP12345"
     assert failures == []
+
+
+def test_betpawa_unverified_write_enters_persistent_cooldown(monkeypatch):
+    import telegram_slip_publisher as publisher
+    import betpawa_direct_booking
+
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
+    monkeypatch.setenv("SPORTYBET_DIRECT_BOOKING_ENABLED", "false")
+    monkeypatch.setenv("BETPAWA_DIRECT_BOOKING_ENABLED", "true")
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
+    calls = []
+
+    def failed_write(slip):
+        calls.append(1)
+        raise betpawa_direct_booking.BetPawaBookingError(
+            "BetPawa booking write attempted but exact load-back verification failed."
+        )
+
+    monkeypatch.setattr(betpawa_direct_booking, "create_betpawa_kenya_booking_code", failed_write)
+    cooldowns = {"version": 1, "providers": {}}
+    publisher._attempt_booking_code(sample_slip(), blocked_keys={}, cooldowns=cooldowns)
+    assert len(calls) == 1
+    assert "global" in cooldowns["providers"]["BetPawa Direct Kenya"]
+
+    publisher._attempt_booking_code(sample_slip(), blocked_keys={}, cooldowns=cooldowns)
+    assert len(calls) == 1
