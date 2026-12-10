@@ -230,6 +230,43 @@ def _safe_booking_error(error):
     return detail[:700]
 
 
+def _booking_is_verified(booking):
+    return isinstance(booking, dict) and booking.get("verified") is True and bool(booking.get("code"))
+
+
+def _attempt_booking_code(slip):
+    """Try configured booking providers without ever blocking slip generation."""
+    if os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() != "true":
+        return {"verified": False, "error": "Booking-code lookup is disabled for this stream."}, []
+    failures = []
+    booking = None
+    fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
+    if fansport_key:
+        try:
+            from fansport_booking import create_fansport_booking_code
+            booking = create_fansport_booking_code(slip, fansport_key)
+            booking["provider"] = "Manage Bet Codes"
+        except Exception as error:
+            safe_error = _safe_booking_error(error)
+            failures.append("Manage Bet Codes: " + safe_error)
+    else:
+        failures.append("Manage Bet Codes: API key is not configured.")
+    if not _booking_is_verified(booking):
+        mybetcode_key = os.getenv("MYBETCODE_API_KEY", "").strip()
+        if mybetcode_key:
+            try:
+                from mybetcode_booking import create_mybetcode_booking_code
+                booking = create_mybetcode_booking_code(slip, mybetcode_key)
+            except Exception as error:
+                safe_error = _safe_booking_error(error)
+                failures.append("MyBetCode: " + safe_error)
+        else:
+            failures.append("MyBetCode: API key is not configured.")
+    if not _booking_is_verified(booking):
+        booking = {"verified": False, "error": " | ".join(failures)}
+    return booking, failures
+
+
 def main():
     report = {
         "destination": "business_telegram",
