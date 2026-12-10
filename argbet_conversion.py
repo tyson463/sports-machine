@@ -15,7 +15,7 @@ API_BASE = os.getenv("ARGBET_API_BASE", "https://argbet.co/v1").rstrip("/")
 SUPPORTED_PLATFORMS = {
     "sportybet", "melbet", "bet9ja", "onexbet", "onexbet_global",
     "onexbet_ke", "betika", "sportpesa", "betpawa", "msport",
-    "betwinner", "megapari", "22bet", "paripesa", "helabet", "ggbet",
+    "betwinner", "megapari", "22bet", "paripesa", "helabet",
 }
 TIMEOUT = 20
 
