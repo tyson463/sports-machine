@@ -314,3 +314,30 @@ def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path
     assert report["slips_rejected_invalid_timing"] == 0
     assert "Stale/missing price timestamps: 1" in report["message"]
     assert sent == []
+
+
+def test_mixed_sport_publication_skips_booking_lookup_when_disabled(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=1)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(
+        json.dumps({"generated_at": now.isoformat(), "slips": [slip]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "false")
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
+    sent = []
+    monkeypatch.setattr(publisher, "_send", lambda token, chat, message: sent.append(message) or 404)
+
+    report = publisher.main()
+
+    assert report["status"] == "sent"
+    assert report["messages_sent"] == 1
+    assert "Booking-code lookup is reserved for the football-compatible stream" in sent[0]
