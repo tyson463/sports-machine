@@ -296,6 +296,6 @@ def test_booking_skips_before_search_when_fewer_than_two_credits_remain(monkeypa
         raise AssertionError("No fixture search should run without two booking credits.")
 
     monkeypatch.setattr(fb, "_request", fake_request)
-    with pytest.raises(fb.FanSportBookingError, match="1 credit"):
+    with pytest.raises(fb.FanSportBookingError, match="1 usable credit"):
         fb.create_fansport_booking_code(sample_slip(), "test-key")
     assert calls == ["/usage?charges_limit=1&charges_offset=0"]
