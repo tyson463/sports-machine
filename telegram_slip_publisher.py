@@ -237,15 +237,26 @@ def _send(token, chat_id, message):
 
 
 
+def _configured_api_keys(primary_name, plural_name):
+    """Read one or more independently credited provider accounts, preserving priority."""
+    values = []
+    for name in (primary_name, plural_name):
+        raw = os.getenv(name, "")
+        raw = raw.replace("\\n", ",").replace(";", ",")
+        values.extend(part.strip() for part in raw.split(",") if part.strip())
+    return list(dict.fromkeys(values))
+
+
 def _safe_booking_error(error):
-    """Keep useful provider diagnostics while redacting configured credentials."""
+    """Keep useful provider diagnostics while redacting every configured credential."""
     detail = str(error)
     for name in (
-        "FANSPORT_MBC_API_KEY", "MYBETCODE_API_KEY", "TELEGRAM_BOT_TOKEN",
+        "FANSPORT_MBC_API_KEY", "FANSPORT_MBC_API_KEYS",
+        "MYBETCODE_API_KEY", "MYBETCODE_API_KEYS", "TELEGRAM_BOT_TOKEN",
         "SPORTS_MACHINE_INGEST_TOKEN", "ODDSPAPI_API_KEY",
     ):
-        secret = os.getenv(name, "").strip()
-        if secret:
+        raw = os.getenv(name, "").replace("\\n", ",").replace(";", ",")
+        for secret in (part.strip() for part in raw.split(",") if part.strip()):
             detail = detail.replace(secret, "[redacted]")
     return detail[:700]
 
@@ -254,36 +265,62 @@ def _booking_is_verified(booking):
     return isinstance(booking, dict) and booking.get("verified") is True and bool(booking.get("code"))
 
 
-def _attempt_booking_code(slip):
-    """Try configured booking providers without ever blocking slip generation."""
+def _attempt_booking_code(slip, blocked_keys=None):
+    """Rotate independent booking API keys and cool down quota-limited keys per run."""
     if os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() != "true":
         return {"verified": False, "error": "Booking-code lookup is disabled for this stream."}, []
+    blocked_keys = blocked_keys if isinstance(blocked_keys, dict) else {}
+    blocked_keys.setdefault("Manage Bet Codes", set())
+    blocked_keys.setdefault("MyBetCode", set())
     failures = []
     booking = None
-    fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
-    if fansport_key:
-        try:
-            from fansport_booking import create_fansport_booking_code
-            booking = create_fansport_booking_code(slip, fansport_key)
-            booking["provider"] = "Manage Bet Codes"
-        except Exception as error:
-            safe_error = _safe_booking_error(error)
-            failures.append("Manage Bet Codes: " + safe_error)
+
+    fansport_keys = _configured_api_keys("FANSPORT_MBC_API_KEY", "FANSPORT_MBC_API_KEYS")
+    if not fansport_keys:
+        failures.append({"provider": "Manage Bet Codes", "error": "API key is not configured."})
     else:
-        failures.append("Manage Bet Codes: API key is not configured.")
-    if not _booking_is_verified(booking):
-        mybetcode_key = os.getenv("MYBETCODE_API_KEY", "").strip()
-        if mybetcode_key:
+        from fansport_booking import create_fansport_booking_code
+        for key in fansport_keys:
+            if key in blocked_keys["Manage Bet Codes"]:
+                continue
             try:
-                from mybetcode_booking import create_mybetcode_booking_code
-                booking = create_mybetcode_booking_code(slip, mybetcode_key)
+                booking = create_fansport_booking_code(slip, key)
+                booking["provider"] = "Manage Bet Codes"
+                break
             except Exception as error:
                 safe_error = _safe_booking_error(error)
-                failures.append("MyBetCode: " + safe_error)
-        else:
-            failures.append("MyBetCode: API key is not configured.")
+                failures.append({"provider": "Manage Bet Codes", "error": safe_error})
+                if any(marker in safe_error for marker in (
+                    "HTTP 401", "HTTP 403", "HTTP 429", "usable credit(s) remaining",
+                    "credit balance could not be verified",
+                )):
+                    blocked_keys["Manage Bet Codes"].add(key)
+
     if not _booking_is_verified(booking):
-        booking = {"verified": False, "error": " | ".join(failures)}
+        mybetcode_keys = _configured_api_keys("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS")
+        if not mybetcode_keys:
+            failures.append({"provider": "MyBetCode", "error": "API key is not configured."})
+        else:
+            from mybetcode_booking import create_mybetcode_booking_code
+            for key in mybetcode_keys:
+                if key in blocked_keys["MyBetCode"]:
+                    continue
+                try:
+                    booking = create_mybetcode_booking_code(slip, key)
+                    break
+                except Exception as error:
+                    safe_error = _safe_booking_error(error)
+                    failures.append({"provider": "MyBetCode", "error": safe_error})
+                    if any(marker in safe_error for marker in (
+                        "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
+                    )):
+                        blocked_keys["MyBetCode"].add(key)
+
+    if not _booking_is_verified(booking):
+        summary = " | ".join(
+            item["provider"] + ": " + item["error"] for item in failures
+        )
+        booking = {"verified": False, "error": summary or "All configured booking API keys are quota-limited for this run."}
     return booking, failures
 
 
@@ -370,44 +407,16 @@ def main():
                     ),
                 )
             else:
+                blocked_booking_keys = {"Manage Bet Codes": set(), "MyBetCode": set()}
                 for slip, fingerprint in publishable:
-                    booking = None
-                    failures = []
                     attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() == "true"
-                    fansport_key = os.getenv("FANSPORT_MBC_API_KEY", "").strip()
-                    if not attempt_booking_code:
+                    if attempt_booking_code:
+                        booking, failures = _attempt_booking_code(slip, blocked_booking_keys)
+                        report["booking_errors"].extend(failures)
+                    else:
                         booking = {"verified": False, "error": "Booking-code lookup is reserved for the football-compatible stream; this mixed-sport slip is published as research only."}
-                    if attempt_booking_code and fansport_key:
-                        try:
-                            from fansport_booking import create_fansport_booking_code
-                            booking = create_fansport_booking_code(slip, fansport_key)
-                            booking["provider"] = "Manage Bet Codes"
-                        except Exception as booking_error:
-                            safe_error = _safe_booking_error(booking_error)
-                            failures.append("Manage Bet Codes: " + safe_error)
-                            report["booking_errors"].append({
-                                "provider": "Manage Bet Codes",
-                                "error": safe_error,
-                            })
-                    elif attempt_booking_code:
-                        failures.append("Manage Bet Codes: API key is not configured.")
-                    if attempt_booking_code and not (booking and booking.get("verified") and booking.get("code")):
-                        mybetcode_key = os.getenv("MYBETCODE_API_KEY", "").strip()
-                        if mybetcode_key:
-                            try:
-                                from mybetcode_booking import create_mybetcode_booking_code
-                                booking = create_mybetcode_booking_code(slip, mybetcode_key)
-                            except Exception as booking_error:
-                                safe_error = _safe_booking_error(booking_error)
-                                failures.append("MyBetCode: " + safe_error)
-                                report["booking_errors"].append({
-                                    "provider": "MyBetCode",
-                                    "error": safe_error,
-                                })
-                        else:
-                            failures.append("MyBetCode: API key is not configured.")
-                    if attempt_booking_code and not (booking and booking.get("verified") and booking.get("code")):
-                        booking = {"verified": False, "error": " | ".join(failures)}
+                    if attempt_booking_code and not _booking_is_verified(booking):
+                        report["slips_skipped_fansport_unavailable"] += 1
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
