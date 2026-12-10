@@ -209,8 +209,10 @@ def _kenya_bookmaker_targets(api_key):
         ).split(",") if item.strip()
     ]
     labels = dict(BOOKMAKER_CANDIDATES)
+    # Keep preferred targets first, then discover additional Kenya-capable books.
+    ordered_keys = list(dict.fromkeys(preferred + sorted(by_key)))
     targets = []
-    for key in preferred:
+    for key in ordered_keys:
         item = by_key.get(key)
         if not item:
             continue
@@ -229,6 +231,8 @@ def _kenya_bookmaker_targets(api_key):
         )):
             continue
         targets.append((key, str(item.get("name") or labels.get(key) or key)))
+        if len(targets) >= 8:
+            break
     if not targets:
         raise FanSportBookingError(
             "No configured bookmaker currently advertises Kenya support and all required code capabilities."
