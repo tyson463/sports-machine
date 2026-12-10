@@ -379,3 +379,8 @@ def test_fight_winner_market_alias_includes_bookmaker_winner_markets():
     assert fb._market_aliases("fight_winner") == {
         "fight winner", "winner", "moneyline", "match winner"
     }
+
+
+
+def test_team_key_maps_az_alkmaar_bookmaker_alias():
+    assert fb._team_key("AZ Alkmaar") == fb._team_key("Alkmaar")
