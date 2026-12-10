@@ -192,3 +192,25 @@ def test_premium_message_formats_original_proposal_summary_without_raw_feed():
 
 def test_premium_message_is_not_sent_when_no_qualifying_slips():
     assert telegram.build_premium_slip_message({"slips": []}) is None
+
+
+
+def test_internal_publisher_passes_ingest_token_to_direct_route_helper(monkeypatch):
+    import main
+
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "internal-ingest-secret")
+    monkeypatch.setattr(telegram, "verify_delivery_token", lambda token: token == "delivery-secret")
+    captured = {}
+
+    def build(**kwargs):
+        captured.update(kwargs)
+        return {"slips": [], "generated_at": "2026-12-10T00:00:00+00:00"}
+
+    monkeypatch.setattr(main, "build_automatic_multi_sport_slip_proposals", build)
+    result = main.publish_latest_premium_telegram_update(
+        authorization="Bearer delivery-secret"
+    )
+
+    assert result["status"] == "no_qualifying_slips"
+    assert captured["preview"] is False
+    assert captured["authorization"] == "Bearer internal-ingest-secret"
