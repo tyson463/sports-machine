@@ -21,7 +21,7 @@ def _slip():
         events.append({
             "eventId": event_id, "homeTeamName": home, "awayTeamName": away,
             "estimateStartTime": int((kickoff + timedelta(minutes=i)).timestamp() * 1000),
-            "markets": [{"id": "1", "desc": "1X2", "status": "1", "outcomes": [
+            "markets": [{"id": "1", "desc": "1X2", "status": "0", "outcomes": [
                 {"id": "1", "desc": "Home", "isActive": True},
                 {"id": "2", "desc": "Draw", "isActive": True},
                 {"id": "3", "desc": "Away", "isActive": True},
