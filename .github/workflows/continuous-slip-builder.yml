@@ -22,6 +22,7 @@ on:
       - "pinnfeed_sync.py"
       - ".github/workflows/continuous-slip-builder.yml"
   # Re-check stored fresh market data independently of the results-settlement job.
+  # GitHub may delay scheduled starts under load; each run reports its own publication result.
   # PinnFeed refresh is best-effort through production; failure never blocks cached slip generation.
   schedule:
     - cron: "*/15 * * * *"
