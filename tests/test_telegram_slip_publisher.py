@@ -533,3 +533,49 @@ def test_betpawa_unverified_write_enters_persistent_cooldown(monkeypatch):
 
     publisher._attempt_booking_code(sample_slip(), blocked_keys={}, cooldowns=cooldowns)
     assert len(calls) == 1
+
+
+def test_ambiguous_telegram_send_is_recorded_and_not_reminted_on_rerun(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"ambiguous-event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=1)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(json.dumps({
+        "generated_at": now.isoformat(), "slips": [slip],
+    }), encoding="utf-8")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    booking_calls = []
+    send_calls = []
+
+    def create_code(*args, **kwargs):
+        booking_calls.append(1)
+        return {"verified": True, "code": "PRIVATE-CODE-DO-NOT-STORE",
+                "provider": "Test Provider", "bookmaker": "Test Book"}
+
+    def ambiguous_send(*args, **kwargs):
+        send_calls.append(1)
+        raise ConnectionResetError("connection reset after request")
+
+    monkeypatch.setattr(publisher, "_attempt_booking_code", create_code)
+    monkeypatch.setattr(publisher, "_send", ambiguous_send)
+    with pytest.raises(ConnectionResetError):
+        publisher.main()
+
+    ledger_path = tmp_path / "telegram_published_slips.json"
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    assert ledger["published"][0]["delivery_state"] == "unknown"
+    assert ledger["published"][0]["booking_provider"] == "Test Provider"
+    assert "PRIVATE-CODE-DO-NOT-STORE" not in ledger_path.read_text(encoding="utf-8")
+
+    def must_not_mint_again(*args, **kwargs):
+        raise AssertionError("ambiguous delivery must not mint a second booking code")
+
+    monkeypatch.setattr(publisher, "_attempt_booking_code", must_not_mint_again)
+    second = publisher.main()
+    assert second["slips_skipped_duplicate"] == 1
+    assert booking_calls == [1]
+    assert send_calls == [1]
