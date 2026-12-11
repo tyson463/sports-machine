@@ -115,7 +115,11 @@ def test_daily_queue_carries_pending_future_slips_across_midnight(tmp_path, monk
     queue = tmp_path / "daily_slip_queue.json"
     ledger = tmp_path / "telegram_published_slips.json"
     monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
-    _write(source, {"generated_at": "first", "slips": [_slip(0)]})
+    slip = _slip(0)
+    tomorrow = datetime(2026, 12, 11, 15, 0, tzinfo=ZoneInfo("Africa/Nairobi")).astimezone(timezone.utc).isoformat()
+    for leg in slip["legs"]:
+        leg["kickoff"] = tomorrow
+    _write(source, {"generated_at": "first", "slips": [slip]})
     first = prepare_daily_queue(source, queue, ledger)
     fingerprint = first["items"][0]["fingerprint"]
     monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 22, 0, tzinfo=timezone.utc))
