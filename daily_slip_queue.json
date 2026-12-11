@@ -644,7 +644,9 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "telegram_message_id": 58,
+      "updated_at": "2026-12-11T08:59:01.057194+00:00"
     }
   ],
   "last_run_added_count": 0,
@@ -654,6 +656,6 @@
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 4,
-  "updated_at": "2026-12-11T08:01:22.696462+00:00",
+  "updated_at": "2026-12-11T08:59:01.057198+00:00",
   "version": 1
 }
