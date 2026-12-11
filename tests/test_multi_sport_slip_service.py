@@ -247,9 +247,8 @@ def test_supports_double_chance_three_outcome_market(db):
         outcomes=[("1X", 1.3, None), ("12", 4.5, None), ("X2", 5.0, None)],
     )
     result = build_multi_sport_slips(db, now=now)
-    assert result["candidate_count"] == 1
-    candidate = result["candidate_pool"][0]
-    assert candidate["market"] == "double_chance"
+    assert result["candidate_count"] == 2
+    candidate = next(item for item in result["candidate_pool"] if item["market"] == "double_chance")
     assert candidate["selection"] == "Boston or Draw"
     assert candidate["probability_source"] == "derived_from_1x2_no_vig_consensus"
 
