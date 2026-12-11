@@ -47,9 +47,9 @@ def test_large_market_batch_is_uploaded_in_chunks(monkeypatch, tmp_path):
     assert report["status"] == "completed"
     assert report["chunks_sent"] == 3
     assert [len(payload["quotes"]) for _, payload, _ in requests] == [200, 200, 51]
-    assert [len(payload["events"]) for _, payload, _ in requests] == [1, 0, 0]
+    assert [len(payload["events"]) for _, payload, _ in requests] == [1, 1, 1]
     assert report["quotes_received"] == 451
-    assert report["events_received"] == 1
+    assert report["events_received"] == 3
     assert all(timeout == 120 for _, _, timeout in requests)
 
 
