@@ -112,7 +112,7 @@ def _quote_groups(connection, now, max_age_minutes):
     return grouped
 
 
-def _candidate_for_event(event, bookmaker_quotes, now):
+def _candidate_for_event(event, bookmaker_quotes, now, *, min_bookmakers=MIN_BOOKMAKERS):
     home = event.get("participant_a")
     away = event.get("participant_b")
     if not home or not away:
@@ -149,7 +149,7 @@ def _candidate_for_event(event, bookmaker_quotes, now):
         for key, item in zip(("home", "draw", "away"), selected):
             bookmaker_prices[key].append(item[1])
         accepted_books.append(bookmaker)
-    if len(accepted_books) < MIN_BOOKMAKERS:
+    if len(accepted_books) < min_bookmakers:
         return None
 
     consensus = {
@@ -211,7 +211,9 @@ def build_automatic_football_slips(
     quote_groups = _quote_groups(connection, now, max_quote_age_minutes)
     candidates = []
     for event_id, event in events.items():
-        candidate = _candidate_for_event(event, quote_groups.get(event_id, {}), now)
+        candidate = _candidate_for_event(
+            event, quote_groups.get(event_id, {}), now, min_bookmakers=min_bookmakers
+        )
         if candidate and candidate["bookmaker_count"] >= min_bookmakers:
             candidates.append(candidate)
     candidates.sort(key=lambda item: (
