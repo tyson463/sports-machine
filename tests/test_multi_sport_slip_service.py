@@ -237,6 +237,12 @@ def test_supports_double_chance_three_outcome_market(db):
     seed(
         db, now, event_id="soccer-double-chance", sport="football",
         competition="eng_premier_league", a="Boston", b="New York",
+        market="1x2",
+        outcomes=[("Boston", 1.4, None), ("Draw", 4.5, None), ("New York", 6.0, None)],
+    )
+    seed(
+        db, now, event_id="soccer-double-chance", sport="football",
+        competition="eng_premier_league", a="Boston", b="New York",
         market="double_chance",
         outcomes=[("1X", 1.3, None), ("12", 4.5, None), ("X2", 5.0, None)],
     )
@@ -245,6 +251,7 @@ def test_supports_double_chance_three_outcome_market(db):
     candidate = result["candidate_pool"][0]
     assert candidate["market"] == "double_chance"
     assert candidate["selection"] == "Boston or Draw"
+    assert candidate["probability_source"] == "mean_no_vig_bookmaker_consensus" or candidate["probability_source"] == "derived_from_1x2_no_vig_consensus"
 
 
 def test_supports_two_way_draw_no_bet_market(db):
