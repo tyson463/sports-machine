@@ -10554,6 +10554,9 @@
       "fingerprint": "ba7c6e5c5624b7487d45f4791eb9dc759fb82b4fa3d9c054bc2771ab8f9d80b0",
       "leg_results": [],
       "message_id": 89,
+      "message_ids": [
+        89
+      ],
       "published_at": "2026-12-11T23:24:13.176348+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -10692,6 +10695,9 @@
       "fingerprint": "e476e6c083c87ca01e05b60c68ed38580f5fe73f4044207a1f40336f482ddcb5",
       "leg_results": [],
       "message_id": 90,
+      "message_ids": [
+        90
+      ],
       "published_at": "2026-12-11T23:24:13.631426+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
@@ -10814,6 +10820,144 @@
         "sports": [
           "football",
           "tennis"
+        ],
+        "status": "proposed"
+      }
+    },
+    {
+      "booking_provider": "SportyBet Direct (unofficial endpoint)",
+      "bookmaker": "SportyBet Kenya",
+      "delivery_state": "sent",
+      "event_ids": [
+        "fixture:a39c9ef4e9ef557b9873a9dd",
+        "fixture:ab0b22df3b32781e5a398fb4",
+        "fixture:abfb0a98025199cb9b831107"
+      ],
+      "fingerprint": "33e54b81d4a2c3dd8deae2066f99b897d1672699e4d27fdefd105bc3391afbd7",
+      "leg_results": [],
+      "message_id": 91,
+      "published_at": "2026-12-11T23:25:44.401813+00:00",
+      "result_notified": false,
+      "settlement_status": "PENDING",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.5112,
+        "estimated_probability": 0.353218,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Aston Villa",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "b69e5e77c1a34877d6be0408",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:a39c9ef4e9ef557b9873a9dd",
+            "home_team": "Coventry City",
+            "kickoff": "2026-12-13T16:30:00+00:00",
+            "market": "double_chance",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.741674,
+            "market_price_edge": -0.035824,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.295,
+            "model_validation": "not_claimed",
+            "odds": 1.3,
+            "participant_a": "Coventry City",
+            "participant_b": "Aston Villa",
+            "point": null,
+            "price_checked_at": "2026-12-11T17:58:14.333342+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "derived_from_1x2_no_vig_consensus",
+            "selection": "Coventry City or Aston Villa",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Alaves",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "9f805ba2be23942cef892cef",
+            "competition": "La Liga",
+            "competition_id": "esp_la_liga",
+            "event_id": "fixture:abfb0a98025199cb9b831107",
+            "home_team": "Levante",
+            "kickoff": "2026-12-12T13:00:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.703873,
+            "market_price_edge": -0.035694,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.365,
+            "model_validation": "not_claimed",
+            "odds": 1.37,
+            "participant_a": "Levante",
+            "participant_b": "Alaves",
+            "point": 3.5,
+            "price_checked_at": "2026-12-11T17:58:14.333342+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Under",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "RB Leipzig",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "2c693204581fa92daaa0dcfb",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:ab0b22df3b32781e5a398fb4",
+            "home_team": "Cologne",
+            "kickoff": "2026-12-12T14:30:00+00:00",
+            "market": "both_teams_to_score",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.676606,
+            "market_price_edge": -0.045986,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.41,
+            "model_validation": "not_claimed",
+            "odds": 1.41,
+            "participant_a": "Cologne",
+            "participant_b": "RB Leipzig",
+            "point": null,
+            "price_checked_at": "2026-12-11T17:58:14.333342+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Yes",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 8,
+        "sports": [
+          "football"
         ],
         "status": "proposed"
       }
