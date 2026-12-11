@@ -12,6 +12,8 @@ on:
       - "sportybet_sync.py"
       - "tests/test_kenya_bookmaker_sync.py"
       - "tests/test_sportybet_sync.py"
+      - "ingest_kenya_batch_remote.py"
+      - "tests/test_ingest_kenya_batch_remote.py"
 
 permissions:
   contents: read
