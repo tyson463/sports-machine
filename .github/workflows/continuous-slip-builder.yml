@@ -294,7 +294,7 @@ jobs:
 # Run the code-required football stream before the research fallback. This ensures a
 # failed/no-code research post cannot enter the shared duplicate ledger first.
       - name: Generate football booking-code-compatible proposals
-        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event.schedule == '5 21 * * *' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
+        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
