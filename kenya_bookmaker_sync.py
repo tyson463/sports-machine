@@ -13,7 +13,9 @@ from pathlib import Path
 
 from betpawa_direct_booking import _request as betpawa_request, _search_events
 from event_identity import canonical_event_id
-from sportybet_sync import _competition_id
+from sportybet_sync import (
+    _competition_id, _market_kind, _normalize_market_outcome,
+)
 from sportybet_direct_booking import _fixtures
 from sports_data_contracts import validate_event_payload, validate_market_quote
 
@@ -53,70 +55,86 @@ def _competition(tournament, event):
     )
 
 
-def _sportybet_1x2(event, participant_a, participant_b):
-    quotes = []
+def _sportybet_markets(event, participant_a, participant_b):
+    quotes = {}
     for market in event.get("markets") or []:
-        description = str(market.get("desc") or "").strip().casefold()
-        market_id = str(market.get("id") or "")
-        status = str(market.get("status", "0")).casefold()
-        if market_id != "1" and description not in {"1x2", "match result", "full time result"}:
+        if not isinstance(market, dict):
             continue
-        if status not in {"0", "active", "open"}:
+        kind = _market_kind(market)
+        if kind is None and str(market.get("id") or "") == "1":
+            kind = "1x2"
+        if not kind or not _market_open(market):
             continue
         for outcome in market.get("outcomes") or []:
-            if outcome.get("isActive") is False:
+            if not isinstance(outcome, dict) or outcome.get("isActive") is False:
                 continue
-            outcome_id = str(outcome.get("id") or "")
-            label = str(outcome.get("desc") or "").strip().casefold()
-            selection = (
-                participant_a if outcome_id == "1" or label in {"home", "home win"}
-                else "Draw" if outcome_id == "2" or label in {"draw", "tie"}
-                else participant_b if outcome_id == "3" or label in {"away", "away win"}
-                else None
-            )
+            selection, point = _normalize_market_outcome(kind, outcome, market, participant_a, participant_b)
             try:
                 odds = float(outcome.get("odds"))
             except (TypeError, ValueError):
                 continue
-            if selection and odds > 1:
-                quotes.append({
-                    "market": "1x2", "selection": selection, "odds": odds,
-                    "provider": SPORTYBET_PROVIDER, "bookmaker": SPORTYBET_BOOKMAKER,
-                    "point": None,
-                })
-    unique = {item["selection"]: item for item in quotes}
-    return [unique[key] for key in (participant_a, "Draw", participant_b) if key in unique]
+            if not selection or odds <= 1:
+                continue
+            quote = {"market": kind, "selection": selection, "odds": odds,
+                     "provider": SPORTYBET_PROVIDER, "bookmaker": SPORTYBET_BOOKMAKER, "point": point}
+            quotes[(kind, point, selection)] = quote
+    return list(quotes.values())
 
 
-def _betpawa_1x2(detail, participant_a, participant_b):
-    quotes = []
+def _betpawa_markets(detail, participant_a, participant_b):
+    quotes = {}
     for market in detail.get("markets") or []:
+        if not isinstance(market, dict):
+            continue
         market_type = market.get("marketType") or {}
-        description = str(market_type.get("displayName") or "").casefold()
-        if "1x2" not in description or "1up" in description or "2up" in description or "first half" in description:
+        description = str(market_type.get("displayName") or "")
+        kind = _market_kind({"desc": description})
+        if not kind:
             continue
         for row in market.get("row") or []:
+            if not isinstance(row, dict):
+                continue
+            context = {**market, **row, "desc": description}
             for price in row.get("prices") or []:
-                label = str(price.get("name") or "").strip().casefold()
-                selection = (
-                    participant_a if label in {"1", "home", "home win"}
-                    else "Draw" if label in {"x", "draw", "tie"}
-                    else participant_b if label in {"2", "away", "away win"}
-                    else None
-                )
+                if not isinstance(price, dict):
+                    continue
+                selection, point = _normalize_market_outcome(kind, price, context, participant_a, participant_b)
                 try:
                     odds = float(price.get("odds"))
                 except (TypeError, ValueError):
                     continue
-                if selection and odds > 1:
-                    quotes.append({
-                        "market": "1x2", "selection": selection, "odds": odds,
-                        "provider": BETPAWA_PROVIDER, "bookmaker": BETPAWA_BOOKMAKER,
-                        "point": None,
-                    })
-    unique = {item["selection"]: item for item in quotes}
-    return [unique[key] for key in (participant_a, "Draw", participant_b) if key in unique]
+                if not selection or odds <= 1:
+                    continue
+                quote = {"market": kind, "selection": selection, "odds": odds,
+                         "provider": BETPAWA_PROVIDER, "bookmaker": BETPAWA_BOOKMAKER, "point": point}
+                quotes[(kind, point, selection)] = quote
+    return list(quotes.values())
 
+
+def _sportybet_1x2(event, participant_a, participant_b):
+    return [q for q in _sportybet_markets(event, participant_a, participant_b) if q["market"] == "1x2"]
+
+
+def _betpawa_1x2(detail, participant_a, participant_b):
+    return [q for q in _betpawa_markets(detail, participant_a, participant_b) if q["market"] == "1x2"]
+
+
+def _complete_market_quotes(quotes, market, point, participant_a, participant_b):
+    required = {
+        "1x2": {participant_a, "Draw", participant_b},
+        "totals": {"Over", "Under"},
+        "both_teams_to_score": {"Yes", "No"},
+        "double_chance": {"1X", "12", "X2"},
+        "draw_no_bet": {participant_a, participant_b},
+    }.get(market)
+    if required is None:
+        return []
+    by_selection = {
+        quote["selection"]: quote for quote in quotes
+        if quote["market"] == market and quote.get("point") == point
+        and quote["selection"] in required
+    }
+    return [by_selection[key] for key in sorted(required)] if required.issubset(by_selection) else []
 
 def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
     now = now or datetime.now(timezone.utc)
@@ -146,8 +164,9 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
             competition_name, category_name, competition_id = _competition(tournament, event)
             if not competition_id:
                 continue
-            sporty_quotes = _sportybet_1x2(event, home, away)
-            if len({q["selection"] for q in sporty_quotes}) != 3:
+            sporty_quotes = _sportybet_markets(event, home, away)
+            sporty_1x2 = _complete_market_quotes(sporty_quotes, "1x2", None, home, away)
+            if len(sporty_1x2) != 3:
                 continue
             candidates.append({
                 "event": event, "tournament": tournament, "kickoff": kickoff,
@@ -180,8 +199,9 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
         try:
             betpawa_event = _search_events(leg)
             detail = betpawa_request("GET", "v4/events/" + str(betpawa_event["id"]))
-            betpawa_quotes = _betpawa_1x2(detail, item["home"], item["away"])
-            if len({q["selection"] for q in betpawa_quotes}) != 3:
+            betpawa_quotes = _betpawa_markets(detail, item["home"], item["away"])
+            betpawa_1x2 = _complete_market_quotes(betpawa_quotes, "1x2", None, item["home"], item["away"])
+            if len(betpawa_1x2) != 3:
                 skipped.append({"event": event_id, "reason": "betpawa_mainline_1x2_incomplete"})
                 continue
         except Exception as error:
@@ -211,7 +231,19 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
                 "provider_category_name": item["category_name"],
             }),
         ])
-        for raw_quote in item["sporty_quotes"] + betpawa_quotes:
+        # Only ingest a market when both books offer its complete outcome set at the same line.
+        sporty_by_key, betpawa_by_key = {}, {}
+        for quote in item["sporty_quotes"]:
+            sporty_by_key.setdefault((quote["market"], quote.get("point")), []).append(quote)
+        for quote in betpawa_quotes:
+            betpawa_by_key.setdefault((quote["market"], quote.get("point")), []).append(quote)
+        paired_quotes = []
+        for market_name, point in (set(sporty_by_key) & set(betpawa_by_key)):
+            sporty_complete = _complete_market_quotes(sporty_by_key[(market_name, point)], market_name, point, item["home"], item["away"])
+            betpawa_complete = _complete_market_quotes(betpawa_by_key[(market_name, point)], market_name, point, item["home"], item["away"])
+            if sporty_complete and betpawa_complete:
+                paired_quotes.extend(sporty_complete + betpawa_complete)
+        for raw_quote in paired_quotes:
             quotes.append(validate_market_quote({
                 **raw_quote,
                 "event_id": event_id,
@@ -232,6 +264,7 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
             "two_bookmaker_fixtures": matched,
             "events_prepared": len(events),
             "quotes_prepared": len(quotes),
+            "markets_prepared": sorted({quote["market"] for quote in quotes}),
             "skipped_count": len(skipped),
             "skipped_sample": skipped[:12],
             "observed_at": observed_at,
