@@ -143,9 +143,9 @@ def _selection(leg, event):
         market_id = str(market.get("id") or "")
         if any(token in desc for token in ("first half", "1st half", "half time", "second half", "2nd half", "1up", "2up")):
             return None
-        if market_id == "1" or desc.startswith("1x2") or desc in {"match result", "full time result"}:
+        if market_id == "1" or desc in {"1x2", "1x2 | full time", "1x2 full time", "match result", "full time result"}:
             return "1x2"
-        if market_id == "18" or any(token in desc for token in ("total goals", "over under", "over/under", "goals total")):
+        if market_id == "18" or desc in {"over/under", "over/under | full time", "over/under full time", "total goals", "total goals over/under | full time", "goals total", "match goals"}:
             return "totals"
         if market_id == "10" or "double chance" in desc:
             return "double_chance"
