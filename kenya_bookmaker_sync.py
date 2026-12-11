@@ -55,6 +55,10 @@ def _competition(tournament, event):
     )
 
 
+def _market_open(market):
+    return str(market.get("status", "0")).casefold() in {"0", "active", "open"}
+
+
 def _sportybet_markets(event, participant_a, participant_b):
     quotes = {}
     for market in event.get("markets") or []:
@@ -98,7 +102,17 @@ def _betpawa_markets(detail, participant_a, participant_b):
             for price in row.get("prices") or []:
                 if not isinstance(price, dict):
                     continue
-                selection, point = _normalize_market_outcome(kind, price, context, participant_a, participant_b)
+                if kind == "1x2":
+                    label = str(price.get("name") or price.get("desc") or "").strip().casefold()
+                    selection = (
+                        participant_a if label in {"1", "home", "home win", participant_a.casefold()}
+                        else "Draw" if label in {"x", "draw", "tie"}
+                        else participant_b if label in {"2", "away", "away win", participant_b.casefold()}
+                        else None
+                    )
+                    point = None
+                else:
+                    selection, point = _normalize_market_outcome(kind, price, context, participant_a, participant_b)
                 try:
                     odds = float(price.get("odds"))
                 except (TypeError, ValueError):
