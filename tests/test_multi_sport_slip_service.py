@@ -35,10 +35,10 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-1", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
-         outcomes=[("Boston", 1.4, None), ("New York", 2.8, None)])
+         outcomes=[("Boston", 1.5, None), ("New York", 2.8, None)])
     seed(db, now, event_id="atp-1", sport="tennis", competition="atp_tour",
          a="Player A", b="Player B", market="match_winner",
-         outcomes=[("Player A", 1.4, None), ("Player B", 2.8, None)])
+         outcomes=[("Player A", 1.5, None), ("Player B", 2.8, None)])
     seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
          a="Arsenal", b="Chelsea", market="1x2",
          outcomes=[("Arsenal", 1.25, None), ("Chelsea", 5.0, None), ("Draw", 5.5, None)])
