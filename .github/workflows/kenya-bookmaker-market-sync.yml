@@ -2,7 +2,7 @@ name: Kenya Bookmaker Market Sync
 
 on:
   schedule:
-    - cron: "17 */4 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -34,7 +34,7 @@ jobs:
 
       - name: Collect BetPawa and SportyBet market quotes
         env:
-          KENYA_BOOKMAKER_MAX_FIXTURES: "15"
+          KENYA_BOOKMAKER_MAX_FIXTURES: "5"
           KENYA_BOOKMAKER_PAUSE_SECONDS: "0.5"
           KENYA_BOOKMAKER_BATCH_FILE: kenya_bookmaker_batch.json
           KENYA_BOOKMAKER_REPORT_FILE: kenya_bookmaker_sync.json
