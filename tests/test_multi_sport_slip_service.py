@@ -185,6 +185,8 @@ def test_supports_both_teams_to_score_binary_market(db):
     assert result["candidate_count"] == 1
     assert result["candidate_pool"][0]["market"] == "both_teams_to_score"
     assert result["candidate_pool"][0]["selection"] == "Yes"
+    assert result["candidate_pool"][0]["market_consensus_probability"] < 0.60
+    assert result["slip_eligible_candidate_count"] == 0
 
 
 
@@ -423,7 +425,7 @@ def test_event_scan_uses_only_latest_observation_per_fixture(db):
     assert result["candidate_pool"][0]["participant_a"] == "Current Home"
 
 
-def test_football_selector_rejects_market_with_less_than_55_percent_consensus(db):
+def test_football_selector_rejects_market_with_less_than_60_percent_consensus(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(
         db, now, event_id="low-prob-football", sport="football",
@@ -434,7 +436,7 @@ def test_football_selector_rejects_market_with_less_than_55_percent_consensus(db
     assert result["candidate_count"] == 1
     assert result["candidate_pool"][0]["market_consensus_probability"] < 0.55
     assert result["slip_eligible_candidate_count"] == 0
-    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.55
+    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.60
     assert result["eligible_slip_count"] == 0
 
 
