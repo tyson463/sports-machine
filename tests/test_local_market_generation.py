@@ -39,8 +39,8 @@ def test_local_batch_ingestion_persists_events_and_quotes(tmp_path, monkeypatch)
     }
     batch_path = tmp_path / "batch.json"
     batch_path.write_text(json.dumps({"events": [event], "quotes": [quote]}))
-    connection = connect(":memory:")
-    monkeypatch.setattr(local_ingest, "connect", lambda: connection)
+    database_path = tmp_path / "market-store.sqlite3"
+    monkeypatch.setattr(local_ingest, "connect", lambda: connect(str(database_path)))
 
     report = local_ingest.ingest_batch(batch_path)
 
@@ -48,6 +48,7 @@ def test_local_batch_ingestion_persists_events_and_quotes(tmp_path, monkeypatch)
     assert report["events_received"] == 1
     assert report["quotes_received"] == 1
     assert report["markets"] == ["totals"]
+    connection = connect(str(database_path))
     assert len(list_market_quotes(connection, "local-event", market="totals")) == 1
     connection.close()
 
