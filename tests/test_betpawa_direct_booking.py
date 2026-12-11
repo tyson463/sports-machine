@@ -138,6 +138,9 @@ def test_betpawa_team_aliases_normalize_common_fixture_names():
 def test_betpawa_team_aliases_cover_verified_provider_variants():
     pairs = [
         ("Hamburg", "Hamburger SV"),
+        ("Schalke", "Schalke 04"),
+        ("Schalke", "FC Schalke 04"),
+        ("Alaves", "Deportivo Alaves"),
         ("Udinese", "Udinese Calcio"),
         ("Levante", "Levante UD"),
         ("Cagliari", "Cagliari Calcio"),
