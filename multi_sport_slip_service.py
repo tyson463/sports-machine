@@ -464,8 +464,6 @@ def build_multi_sport_slips(
             sport_minimum = 2
         candidate = _candidate(event, market, point, books, now, sport_minimum)
         if candidate:
-            if sport == "football" and candidate["market_consensus_probability"] < MIN_FOOTBALL_MARKET_PROBABILITY:
-                continue
             raw_candidates.append(candidate)
 
     # Retain distinct qualifying markets as alternatives in the candidate pool.
@@ -479,10 +477,17 @@ def build_multi_sport_slips(
         ),
     )
 
+    # Keep all valid market candidates visible for audit, but only use football
+    # legs above the hit-probability floor when constructing customer slips.
+    slip_candidates = [
+        item for item in candidates
+        if item["sport"] != "football"
+        or item["market_consensus_probability"] >= MIN_FOOTBALL_MARKET_PROBABILITY
+    ]
     slips, evaluated, used_events = [], 0, set()
     possible = []
-    for size in range(MIN_LEGS, min(MAX_LEGS, len(candidates)) + 1):
-        for legs in combinations(candidates, size):
+    for size in range(MIN_LEGS, min(MAX_LEGS, len(slip_candidates)) + 1):
+        for legs in combinations(slip_candidates, size):
             evaluated += 1
             if evaluated > MAX_COMBINATIONS:
                 break
@@ -595,6 +600,7 @@ def build_multi_sport_slips(
         "sports_with_candidates": len({item["sport"] for item in candidates}),
         "sports_used_in_proposals": len({leg["sport"] for slip in slips for leg in slip["legs"]}),
         "candidate_count": len(candidates),
+        "slip_eligible_candidate_count": len(slip_candidates),
         "raw_market_candidate_count": len(raw_candidates),
         "eligible_slip_count": len(slips),
         "automated_bet_placement": False,
