@@ -548,6 +548,7 @@ def main():
     report.setdefault("booking_codes_created", 0)
     report.setdefault("booking_code_cache_hits", 0)
     report.setdefault("slips_skipped_delivery_unknown", 0)
+    queue_state = None
     try:
         if not token or not chat_id:
             report["message"] = "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured."
@@ -632,15 +633,34 @@ def main():
                     continue
                 publishable.append((slip, fingerprint))
             if not publishable:
-                report.update(
-                    status="no_qualifying_three_leg_slips",
-                    message=(
+                if report["slips_skipped_duplicate"]:
+                    message = (
+                        "Eligible three-leg proposal(s) were already published; duplicate "
+                        "protection prevented another message. No new slip was sent."
+                    )
+                elif (
+                    queue_enabled and isinstance(queue_state, dict)
+                    and queue_state.get("items")
+                    and not any(item.get("status") == "pending" for item in queue_state["items"] if isinstance(item, dict))
+                ):
+                    counts = {
+                        status: sum(1 for item in queue_state["items"]
+                                    if isinstance(item, dict) and item.get("status") == status)
+                        for status in ("sent", "unknown", "expired")
+                    }
+                    message = (
+                        "No new pending three-leg proposal is available. The rolling queue "
+                        f"contains {counts['sent']} sent, {counts['unknown']} uncertain, and "
+                        f"{counts['expired']} expired item(s); no duplicate was sent."
+                    )
+                else:
+                    message = (
                         "No proposal passed exact-three-leg, distinct-fixture, fresh-price "
                         "and future-kickoff checks; nothing was published. "
                         f"Stale/missing price timestamps: {report['slips_rejected_stale_price']}; "
                         f"invalid fixture timing: {report['slips_rejected_invalid_timing']}."
-                    ),
-                )
+                    )
+                report.update(status="no_qualifying_three_leg_slips", message=message)
             else:
                 blocked_booking_keys = {"Manage Bet Codes": set(), "MyBetCode": set()}
                 cooldowns_path = Path(os.getenv(
