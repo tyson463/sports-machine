@@ -60,7 +60,7 @@ def _market_kind(market):
     """Identify only supported full-time markets; never collapse specials into main markets."""
     desc = _norm(market.get("desc") or market.get("name"))
     market_id = str(market.get("id") or "")
-    if any(token in desc for token in (
+    if " and " in desc or any(token in desc for token in (
         "first half", "1st half", "half time", "second half", "2nd half",
         "1up", "2up", "interval", "correct score", "exact",
     )):
