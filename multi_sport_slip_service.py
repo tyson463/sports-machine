@@ -24,7 +24,7 @@ MIN_BOOKMAKERS = 3
 MIN_MARKET_PROBABILITY = 0.40
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
-MIN_FOOTBALL_MARKET_PROBABILITY = 0.55
+MIN_FOOTBALL_MARKET_PROBABILITY = 0.60
 MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
