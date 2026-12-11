@@ -251,7 +251,7 @@ def test_supports_double_chance_three_outcome_market(db):
     candidate = result["candidate_pool"][0]
     assert candidate["market"] == "double_chance"
     assert candidate["selection"] == "Boston or Draw"
-    assert candidate["probability_source"] == "mean_no_vig_bookmaker_consensus" or candidate["probability_source"] == "derived_from_1x2_no_vig_consensus"
+    assert candidate["probability_source"] == "derived_from_1x2_no_vig_consensus"
 
 
 def test_supports_two_way_draw_no_bet_market(db):
