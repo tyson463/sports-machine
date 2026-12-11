@@ -34,8 +34,8 @@ jobs:
 
       - name: Collect BetPawa and SportyBet market quotes
         env:
-          KENYA_BOOKMAKER_MAX_FIXTURES: "15"
-          KENYA_BOOKMAKER_PAUSE_SECONDS: "0.5"
+          KENYA_BOOKMAKER_MAX_FIXTURES: "25"
+          KENYA_BOOKMAKER_PAUSE_SECONDS: "0.75"
           KENYA_BOOKMAKER_BATCH_FILE: kenya_bookmaker_batch.json
           KENYA_BOOKMAKER_REPORT_FILE: kenya_bookmaker_sync.json
         run: python kenya_bookmaker_sync.py
