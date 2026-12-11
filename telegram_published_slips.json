@@ -215,7 +215,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T08:31:19.277029+00:00",
+          "checked_at": "2026-12-11T10:33:59.279470+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -396,7 +396,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T08:31:19.277029+00:00",
+          "checked_at": "2026-12-11T10:33:59.279470+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -588,7 +588,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T08:31:19.277029+00:00",
+          "checked_at": "2026-12-11T10:33:59.279470+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -764,7 +764,7 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-11T08:31:19.277029+00:00",
+          "checked_at": "2026-12-11T10:33:59.279470+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -940,7 +940,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T08:31:19.277029+00:00",
+          "checked_at": "2026-12-11T10:33:59.279470+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -5923,8 +5923,24 @@
         "fixture:abfb0a98025199cb9b831107"
       ],
       "fingerprint": "4680ba37d1e23ed17abcf473328a2bb7d945e13411f1253f9ebd82aaa7194c46",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 58,
+      "message_ids": [
+        58
+      ],
       "published_at": "2026-12-11T08:59:01.053529+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
