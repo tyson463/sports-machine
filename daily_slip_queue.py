@@ -1,7 +1,7 @@
-"""Persistent daily queue for verified-code football slip delivery.
+"""Persistent rolling queue for verified-code football slip delivery.
 
-The queue is generated once per Nairobi calendar day, stored in the repository,
-and consumed one slip per scheduled publisher refresh. It never places bets.
+The queue is topped up from each fresh generator snapshot, carries valid pending
+slips across Nairobi midnight, and never places bets.
 """
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -12,6 +12,8 @@ import json
 from event_identity import canonical_event_id
 
 NAIROBI = ZoneInfo("Africa/Nairobi")
+MAX_QUEUE_HORIZON_HOURS = 72
+MIN_KICKOFF_BUFFER_MINUTES = 5
 
 
 def _now():
@@ -86,21 +88,33 @@ def _ledger_states(path):
         if state == "sent":
             states[str(item["fingerprint"])] = "sent"
         elif state in {"pending", "unknown"}:
-            # Telegram sendMessage is not idempotent. Ambiguous sends are held,
-            # never automatically retried.
             states[str(item["fingerprint"])] = "unknown"
     return states
 
 
+def _valid_future_slip(slip, now):
+    legs = slip.get("legs") if isinstance(slip, dict) else None
+    if not isinstance(legs, list) or len(legs) != 3:
+        return False
+    kickoffs = [_parse_time(leg.get("kickoff")) for leg in legs if isinstance(leg, dict)]
+    if len(kickoffs) != 3:
+        return False
+    earliest = now + timedelta(minutes=MIN_KICKOFF_BUFFER_MINUTES)
+    latest = now + timedelta(hours=MAX_QUEUE_HORIZON_HOURS)
+    return all(value is not None and earliest < value <= latest for value in kickoffs)
+
+
 def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=False):
-    """Create today's Nairobi-date queue once; reconcile receipts on every run."""
-    today = _now().astimezone(NAIROBI).date().isoformat()
+    """Incrementally top up today's Nairobi queue and reconcile delivery receipts."""
+    now = _now()
+    today = now.astimezone(NAIROBI).date().isoformat()
     queue_file_exists = Path(queue_path).exists()
     queue = _read_json(queue_path, {
         "version": 1,
         "timezone": "Africa/Nairobi",
         "active_date": today,
         "generated_at": None,
+        "last_source_generated_at": None,
         "items": [],
         "history": [],
     })
@@ -109,27 +123,44 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         raise ValueError("Daily slip queue schema is invalid; refusing to overwrite it.")
 
     if queue.get("active_date") != today:
-        old = {
-            "date": queue.get("active_date"),
-            "generated_at": queue.get("generated_at"),
-            "items": queue.get("items", []),
-        }
+        old_items = list(queue.get("items", []))
+        carry, archived = [], []
+        for item in old_items:
+            slip = item.get("slip") if isinstance(item, dict) else None
+            if item.get("status") == "pending" and _valid_future_slip(slip, now):
+                carry.append(item)
+            else:
+                archived.append(item)
         history = list(queue.get("history", []))
-        if old.get("date") and old.get("items"):
-            history.append(old)
+        if archived:
+            history.append({
+                "date": queue.get("active_date"),
+                "generated_at": queue.get("generated_at"),
+                "items": archived,
+            })
         queue = {
             "version": 1,
             "timezone": "Africa/Nairobi",
             "active_date": today,
-            "generated_at": None,
-            "items": [],
+            "generated_at": queue.get("generated_at"),
+            "last_source_generated_at": None,
+            "items": carry,
             "history": history[-7:],
         }
         dirty = True
 
+    # Reconcile receipts before ingesting new proposals, so sent/ambiguous slips
+    # can never be reintroduced if they are absent from the queue file.
+    states = _ledger_states(ledger_path)
+    for item in queue["items"]:
+        state = states.get(item.get("fingerprint"))
+        if state in {"sent", "unknown"} and item.get("status") == "pending":
+            item["status"] = state
+            item["updated_at"] = now.isoformat()
+            dirty = True
+
     source = Path(source_path)
-    should_ingest = not queue.get("generated_at") or force_rebuild
-    if should_ingest and source.exists():
+    if source.exists():
         try:
             data = json.loads(source.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as error:
@@ -137,56 +168,54 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         slips = data.get("slips", [])
         if not isinstance(slips, list):
             raise ValueError("Daily generator output has no valid slips list.")
-        existing = {item.get("fingerprint") for item in queue["items"] if isinstance(item, dict)}
-        now = _now()
-        added = 0
-        rejected = 0
-        for slip in slips:
-            try:
-                fingerprint = _fingerprint(slip)
-                kickoffs = [_parse_time(leg.get("kickoff")) for leg in slip["legs"]]
-                if any(value is None or value <= now + timedelta(minutes=5) for value in kickoffs):
+        source_generated_at = data.get("generated_at")
+        should_ingest = (
+            force_rebuild
+            or not queue.get("last_source_generated_at")
+            or source_generated_at != queue.get("last_source_generated_at")
+        )
+        if should_ingest:
+            existing = {
+                item.get("fingerprint") for item in queue["items"]
+                if isinstance(item, dict)
+            }
+            added = 0
+            rejected = 0
+            for slip in slips:
+                try:
+                    fingerprint = _fingerprint(slip)
+                    if not _valid_future_slip(slip, now):
+                        rejected += 1
+                        continue
+                    if fingerprint in existing or fingerprint in states:
+                        continue
+                    queue["items"].append({
+                        "fingerprint": fingerprint,
+                        "status": "pending",
+                        "added_at": now.isoformat(),
+                        "slip": slip,
+                    })
+                    existing.add(fingerprint)
+                    added += 1
+                except (KeyError, TypeError, ValueError):
                     rejected += 1
-                    continue
-                # The daily queue is scoped to the user's Nairobi calendar day.
-                if any(value.astimezone(NAIROBI).date().isoformat() != today for value in kickoffs):
-                    rejected += 1
-                    continue
-                if fingerprint in existing:
-                    continue
-                queue["items"].append({
-                    "fingerprint": fingerprint,
-                    "status": "pending",
-                    "added_at": now.isoformat(),
-                    "slip": slip,
-                })
-                existing.add(fingerprint)
-                added += 1
-            except (KeyError, TypeError, ValueError):
-                rejected += 1
-        queue["generated_at"] = data.get("generated_at") or now.isoformat()
-        queue["generator_candidate_count"] = len(slips)
-        queue["queue_added_count"] = added
-        queue["queue_rejected_count"] = rejected
-        queue.pop("awaiting_daily_generation", None)
-        dirty = True
-    elif should_ingest and not source.exists():
+            if queue.get("generated_at") is None:
+                queue["generated_at"] = source_generated_at or now.isoformat()
+            queue["last_source_generated_at"] = source_generated_at or now.isoformat()
+            queue["last_run_added_count"] = added
+            queue["last_run_rejected_count"] = rejected
+            queue["total_added_count"] = int(queue.get("total_added_count", 0)) + added
+            queue["generator_candidate_count"] = len(slips)
+            queue.pop("awaiting_daily_generation", None)
+            dirty = True
+    elif not queue.get("generated_at"):
         # A midnight refresh can arrive before the daily producer starts.
-        # Keep an empty, retryable queue until generator output becomes available.
         if not queue.get("awaiting_daily_generation"):
             queue["awaiting_daily_generation"] = True
             dirty = True
 
-    # Reconcile delivery receipts after every run so a restart cannot resend a slip.
-    states = _ledger_states(ledger_path)
-    for item in queue["items"]:
-        state = states.get(item.get("fingerprint"))
-        if state in {"sent", "unknown"} and item.get("status") == "pending":
-            item["status"] = state
-            item["updated_at"] = _now().isoformat()
-            dirty = True
     if dirty:
-        queue["updated_at"] = _now().isoformat()
+        queue["updated_at"] = now.isoformat()
         _write_json(queue_path, queue)
     return queue
 
