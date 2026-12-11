@@ -116,7 +116,7 @@ def test_verified_kenya_two_bookmaker_pair_can_qualify(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="kenya-pair", sport="football", competition="eng_premier_league",
          a="Arsenal", b="Chelsea", market="1x2",
-         outcomes=[("Arsenal", 1.8, None), ("Chelsea", 2.6, None), ("Draw", 3.8, None)],
+         outcomes=[("Arsenal", 1.4, None), ("Chelsea", 3.8, None), ("Draw", 5.5, None)],
          provider="kenya_bookmakers", bookmakers=("BetPawa Kenya", "SportyBet Kenya"))
     result = build_multi_sport_slips(db, now=now, sports=["football"])
     assert result["candidate_count"] == 1
@@ -291,17 +291,9 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["candidate_count"] == 3
-    assert result["eligible_slip_count"] == 1
-    slip = result["slips"][0]
-    assert slip["leg_count"] == 3
-    assert slip["combined_odds"] == pytest.approx(8.0)
-    assert slip["odds_tier"] == "HIGH_ODDS"
-    assert slip["market_estimate_band"] == "LOWER"
-    assert slip["match_intensity_status"] == "PARTIAL_OR_NOT_ASSESSED"
-    assert all(leg["match_intensity_status"] == "NOT_ASSESSED" for leg in slip["legs"])
-    assert all(leg["market_consensus_band"] == "LOWER" for leg in slip["legs"])
-    assert all(leg["probability_source"] == "mean_no_vig_bookmaker_consensus" for leg in slip["legs"])
+    assert result["candidate_count"] == 0
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
 
 
 def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
@@ -428,3 +420,29 @@ def test_event_scan_uses_only_latest_observation_per_fixture(db):
     result = build_multi_sport_slips(db, now=now)
     assert result["sport_coverage"]["football"]["events_in_horizon"] == 1
     assert result["candidate_pool"][0]["participant_a"] == "Current Home"
+
+
+def test_football_selector_rejects_market_with_less_than_55_percent_consensus():
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="low-prob-football", sport="football",
+        competition="eng_premier_league", a="Home", b="Away", market="1x2",
+        outcomes=[("Home", 2.0, None), ("Away", 2.0, None), ("Draw", 4.0, None)],
+    )
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    assert result["candidate_count"] == 0
+    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.55
+    assert result["eligible_slip_count"] == 0
+
+
+def test_football_goal_market_is_retained_when_consensus_probability_is_high():
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="high-prob-goals", sport="football",
+        competition="eng_premier_league", a="Home", b="Away", market="totals",
+        outcomes=[("Over", 1.35, 2.5), ("Under", 3.2, 2.5)],
+    )
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    assert result["candidate_count"] == 1
+    assert result["candidate_pool"][0]["market"] == "totals"
+    assert result["candidate_pool"][0]["selection"] == "Over"
