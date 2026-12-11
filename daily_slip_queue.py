@@ -127,7 +127,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         carry, archived = [], []
         for item in old_items:
             slip = item.get("slip") if isinstance(item, dict) else None
-            if item.get("status") == "pending" and _valid_future_slip(slip, now):
+            if isinstance(item, dict) and item.get("status") == "pending" and _valid_future_slip(slip, now):
                 carry.append(item)
             else:
                 archived.append(item)
@@ -204,6 +204,8 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             queue["last_source_generated_at"] = source_generated_at or now.isoformat()
             queue["last_run_added_count"] = added
             queue["last_run_rejected_count"] = rejected
+            queue["queue_rejected_count"] = rejected
+            queue["queue_added_count"] = added
             queue["total_added_count"] = int(queue.get("total_added_count", 0)) + added
             queue["generator_candidate_count"] = len(slips)
             queue.pop("awaiting_daily_generation", None)
