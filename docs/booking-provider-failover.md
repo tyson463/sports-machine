@@ -40,3 +40,12 @@ The publisher can rotate multiple independent API keys for Manage Bet Codes and 
 - A timeout after a booking write is ambiguous. Do not blindly repeat the same write; use provider-specific cooldown/reconciliation before retrying.
 - Provider keys remain in GitHub Actions secrets only and must never be committed.
 - Confirm each provider's terms allow commercial use and redistribution of generated booking codes before paid rollout.
+
+
+## Current live verification and authorization status — 11 December 2026
+
+- The continuous football pipeline generated one exact-three-fixture proposal, created one code through the SportyBet Direct adapter, and Telegram confirmed delivery. The publication ledger records the route as `SportyBet Direct (unofficial endpoint)`.
+- This proves the current adapter path worked for one run; it does **not** establish an official SportyBet API partnership, permission for automated use, stable availability, or commercial redistribution rights. Keep this route classified as experimental until written authorization or official API documentation confirms the intended use.
+- BetPawa Direct Kenya remains disabled. Do not enable it until written operator authorization and a safe, supported integration path are confirmed.
+- Manage Bet Codes / FanSport is a third-party booking-code API destination, not proof of an official FanSport bookmaker API relationship. Confirm both the service's commercial terms and the destination bookmaker's permission before paid rollout.
+- Keep `REQUIRE_VERIFIED_BOOKING_CODE=true`. No unverified code, partial slip, or research-only proposal should enter the customer booking-code channel.
