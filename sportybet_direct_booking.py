@@ -58,7 +58,7 @@ def _events(payload):
 
 def _fixtures():
     return _request(f"/api/{REGION}/factsCenter/pcUpcomingEvents", params={
-        "sportId": "sr:sport:1", "marketId": "1", "pageSize": "100",
+        "sportId": "sr:sport:1", "marketId": "1,18,10,29", "pageSize": "100",
         "pageNum": "1", "todayGames": "false", "timeline": "720", "option": "1",
         "_t": str(int(time.time() * 1000)),
     })
