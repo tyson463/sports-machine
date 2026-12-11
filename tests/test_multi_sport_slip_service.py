@@ -122,7 +122,7 @@ def test_verified_kenya_two_bookmaker_pair_can_qualify(db):
     assert result["candidate_count"] == 1
     candidate = result["candidate_pool"][0]
     assert candidate["bookmaker_count"] == 2
-    assert set(candidate["bookmakers"]) == {"BetPawa Kenya", "SportyBet Kenya"}
+    assert set(candidate["bookmakers"]) == {"betpawa kenya", "sportybet kenya"}
     assert candidate["probability_source"] == "two_bookmaker_kenya_consensus"
 
 
