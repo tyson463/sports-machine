@@ -190,6 +190,12 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
             })
 
     candidates.sort(key=lambda item: item["kickoff"])
+    sportybet_market_descriptions = sorted({
+        str(market.get("desc") or market.get("name") or market.get("id") or "")
+        for item in candidates for market in (item["event"].get("markets") or [])
+        if isinstance(market, dict)
+    })
+    betpawa_market_descriptions = set()
     events, quotes, matched, skipped = [], [], 0, []
     observed_at = now.isoformat()
     seen = set()
@@ -213,6 +219,10 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
         try:
             betpawa_event = _search_events(leg)
             detail = betpawa_request("GET", "v4/events/" + str(betpawa_event["id"]))
+            betpawa_market_descriptions.update(
+                str((market.get("marketType") or {}).get("displayName") or "")
+                for market in detail.get("markets") or [] if isinstance(market, dict)
+            )
             betpawa_quotes = _betpawa_markets(detail, item["home"], item["away"])
             betpawa_1x2 = _complete_market_quotes(betpawa_quotes, "1x2", None, item["home"], item["away"])
             if len(betpawa_1x2) != 3:
@@ -279,6 +289,12 @@ def build_batch(*, now=None, max_fixtures=MAX_FIXTURES, pause_seconds=0.35):
             "events_prepared": len(events),
             "quotes_prepared": len(quotes),
             "markets_prepared": sorted({quote["market"] for quote in quotes}),
+            "market_counts": {
+                market: sum(1 for quote in quotes if quote["market"] == market)
+                for market in sorted({quote["market"] for quote in quotes})
+            },
+            "sportybet_market_descriptions": sportybet_market_descriptions,
+            "betpawa_market_descriptions": sorted(betpawa_market_descriptions),
             "skipped_count": len(skipped),
             "skipped_sample": skipped[:12],
             "observed_at": observed_at,
