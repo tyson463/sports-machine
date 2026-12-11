@@ -291,7 +291,8 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["candidate_count"] == 0
+    assert result["candidate_count"] == 3
+    assert result["slip_eligible_candidate_count"] == 0
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
 
@@ -430,7 +431,9 @@ def test_football_selector_rejects_market_with_less_than_55_percent_consensus():
         outcomes=[("Home", 2.0, None), ("Away", 2.0, None), ("Draw", 4.0, None)],
     )
     result = build_multi_sport_slips(db, now=now, sports=["football"])
-    assert result["candidate_count"] == 0
+    assert result["candidate_count"] == 1
+    assert result["candidate_pool"][0]["market_consensus_probability"] < 0.55
+    assert result["slip_eligible_candidate_count"] == 0
     assert result["filters"]["minimum_football_market_consensus_probability"] == 0.55
     assert result["eligible_slip_count"] == 0
 
