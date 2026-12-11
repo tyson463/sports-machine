@@ -48,18 +48,9 @@ jobs:
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-        run: |
-          test -n "$SPORTS_MACHINE_INGEST_TOKEN"
-          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 120 \
-            -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @kenya_bookmaker_batch.json \
-            "${SPORTS_MACHINE_API_URL%/}/sports/data/ingest/provider-batch" \
-            -o kenya_bookmaker_ingest_result.json)
-          echo "Production ingestion HTTP status: $http_status"
-          cat kenya_bookmaker_ingest_result.json
-          test "$http_status" = "200"
+          KENYA_BOOKMAKER_BATCH_FILE: kenya_bookmaker_batch.json
+          KENYA_BOOKMAKER_INGEST_REPORT: kenya_bookmaker_ingest_result.json
+        run: python ingest_kenya_batch_remote.py
 
       - name: Upload sync diagnostics
         if: always()
