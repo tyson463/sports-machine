@@ -59,7 +59,9 @@ def _outcome_selection(outcome, home, away):
 def _market_kind(market):
     """Identify only explicitly named full-time football markets."""
     desc = _norm(market.get("desc") or market.get("name"))
-    if desc in {"1x2", "match result", "full time result", "fulltime result"}:
+    if any(token in desc for token in ("first half", "1st half", "half time", "second half", "2nd half", "1up", "2up")):
+        return None
+    if desc.startswith("1x2") or desc in {"match result", "full time result", "fulltime result"}:
         return "1x2"
     if "both teams to score" in desc or "btts" in desc:
         return "both_teams_to_score"
