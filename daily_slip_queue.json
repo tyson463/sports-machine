@@ -1418,17 +1418,16 @@
         "status": "proposed"
       },
       "status": "sent",
-      "telegram_message_id": 67,
-      "updated_at": "2026-12-11T17:39:33.299045+00:00"
+      "updated_at": "2026-12-11T17:39:56.487802+00:00"
     }
   ],
   "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-11T17:39:29.615472+00:00",
+  "last_source_generated_at": "2026-12-11T17:39:55.140718+00:00",
   "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 10,
-  "updated_at": "2026-12-11T17:39:33.299051+00:00",
+  "updated_at": "2026-12-11T17:39:56.487802+00:00",
   "version": 1
 }

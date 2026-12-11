@@ -7117,6 +7117,9 @@
       "fingerprint": "2f3b4f19995dd37670dda6bf0e0545c5939f2c34b0efe8bd89d73ef183421936",
       "leg_results": [],
       "message_id": 67,
+      "message_ids": [
+        67
+      ],
       "published_at": "2026-12-11T17:39:33.293295+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
