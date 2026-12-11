@@ -33,7 +33,7 @@ def _write(path, value):
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
-def test_daily_queue_ingests_once_and_preserves_pending_items(tmp_path, monkeypatch):
+def test_daily_queue_incrementally_adds_new_proposals_and_preserves_pending_items(tmp_path, monkeypatch):
     import daily_slip_queue
     monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
     source = tmp_path / "source.json"
@@ -47,8 +47,10 @@ def test_daily_queue_ingests_once_and_preserves_pending_items(tmp_path, monkeypa
 
     _write(source, {"generated_at": "second-run", "slips": [_slip(2)]})
     second = prepare_daily_queue(source, queue, ledger)
-    assert len(second["items"]) == 2
+    assert len(second["items"]) == 3
     assert second["generated_at"] == "first-run"
+    assert second["last_source_generated_at"] == "second-run"
+    assert second["last_run_added_count"] == 1
 
 
 def test_daily_queue_reconciles_sent_and_ambiguous_telegram_receipts(tmp_path, monkeypatch):
@@ -73,7 +75,7 @@ def test_daily_queue_reconciles_sent_and_ambiguous_telegram_receipts(tmp_path, m
     assert statuses[second["fingerprint"]] == "unknown"
 
 
-def test_daily_queue_rejects_slips_outside_nairobi_day(tmp_path, monkeypatch):
+def test_daily_queue_accepts_valid_slips_across_nairobi_dates(tmp_path, monkeypatch):
     import daily_slip_queue
     monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
     source = tmp_path / "source.json"
@@ -86,5 +88,39 @@ def test_daily_queue_rejects_slips_outside_nairobi_day(tmp_path, monkeypatch):
     _write(source, {"generated_at": "test", "slips": [slip]})
 
     state = prepare_daily_queue(source, queue, ledger)
+    assert len(state["items"]) == 1
+    assert state["items"][0]["status"] == "pending"
+    assert state["queue_rejected_count"] == 0
+
+
+def test_daily_queue_does_not_readd_slips_already_in_publication_ledger(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    slip = _slip(0)
+    from daily_slip_queue import _fingerprint
+    _write(source, {"generated_at": "fresh", "slips": [slip]})
+    _write(ledger, {"version": 1, "published": [{
+        "fingerprint": _fingerprint(slip), "delivery_state": "sent",
+    }]})
+    state = prepare_daily_queue(source, queue, ledger)
     assert state["items"] == []
-    assert state["queue_rejected_count"] == 1
+
+
+def test_daily_queue_carries_pending_future_slips_across_midnight(tmp_path, monkeypatch):
+    import daily_slip_queue
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+    _write(source, {"generated_at": "first", "slips": [_slip(0)]})
+    first = prepare_daily_queue(source, queue, ledger)
+    fingerprint = first["items"][0]["fingerprint"]
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 22, 0, tzinfo=timezone.utc))
+    next_day = prepare_daily_queue(source, queue, ledger)
+    assert next_day["active_date"] == "2026-12-11"
+    assert len(next_day["items"]) == 1
+    assert next_day["items"][0]["fingerprint"] == fingerprint
+    assert next_day["items"][0]["status"] == "pending"
