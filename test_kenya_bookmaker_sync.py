@@ -84,14 +84,21 @@ def test_build_batch_joins_both_bookmakers_for_one_fixture():
                 "tournament": {"id": "sr:tournament:17", "name": "Premier League"},
             },
         },
-        "markets": [{
-            "id": "1", "desc": "1X2", "status": "0",
-            "outcomes": [
+        "markets": [
+            {"id": "1", "desc": "1X2", "status": "0", "outcomes": [
                 {"id": "1", "desc": "Home", "odds": "3.10"},
                 {"id": "2", "desc": "Draw", "odds": "3.60"},
                 {"id": "3", "desc": "Away", "odds": "2.35"},
-            ],
-        }],
+            ]},
+            {"id": "totals", "desc": "Total Goals Over/Under", "status": "0", "outcomes": [
+                {"desc": "Over 2.5", "odds": "1.85"},
+                {"desc": "Under 2.5", "odds": "1.95"},
+            ]},
+            {"id": "btts", "desc": "Both Teams to Score", "status": "0", "outcomes": [
+                {"desc": "Yes", "odds": "1.75"},
+                {"desc": "No", "odds": "2.05"},
+            ]},
+        ],
     }
     sporty_payload = {
         "data": {
@@ -102,14 +109,24 @@ def test_build_batch_joins_both_bookmakers_for_one_fixture():
         }
     }
     betpawa_detail = {
-        "markets": [{
-            "marketType": {"displayName": "1X2 | Full Time"},
-            "row": [{"prices": [
-                {"name": "1", "odds": 3.09},
-                {"name": "X", "odds": 3.60},
-                {"name": "2", "odds": 2.38},
-            ]}],
-        }]
+        "markets": [
+            {"marketType": {"displayName": "1X2 | Full Time"},
+             "row": [{"prices": [
+                 {"name": "1", "odds": 3.09},
+                 {"name": "X", "odds": 3.60},
+                 {"name": "2", "odds": 2.38},
+             ]}]},
+            {"marketType": {"displayName": "Total Goals"},
+             "row": [{"prices": [
+                 {"name": "Over 2.5", "odds": 1.90},
+                 {"name": "Under 2.5", "odds": 1.90},
+             ]}]},
+            {"marketType": {"displayName": "Both Teams to Score"},
+             "row": [{"prices": [
+                 {"name": "Yes", "odds": 1.80},
+                 {"name": "No", "odds": 2.00},
+             ]}]},
+        ]
     }
     now = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
     with patch("kenya_bookmaker_sync._fixtures", return_value=sporty_payload), \
@@ -120,8 +137,14 @@ def test_build_batch_joins_both_bookmakers_for_one_fixture():
 
     assert batch["report"]["two_bookmaker_fixtures"] == 1
     assert len(batch["events"]) == 2
-    assert len(batch["quotes"]) == 6
+    assert len(batch["quotes"]) == 14
     assert len({event["event_id"] for event in batch["events"]}) == 1
     assert {quote["bookmaker"] for quote in batch["quotes"]} == {
         "SportyBet Kenya", "BetPawa Kenya"
     }
+    assert {quote["market"] for quote in batch["quotes"]} == {
+        "1x2", "totals", "both_teams_to_score"
+    }
+    assert batch["report"]["markets_prepared"] == [
+        "1x2", "both_teams_to_score", "totals"
+    ]
