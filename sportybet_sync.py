@@ -51,9 +51,9 @@ def _market_open(market):
 
 def _outcome_selection(outcome, home, away):
     label, outcome_id = _norm(outcome.get("desc") or outcome.get("name")), str(outcome.get("id") or "")
-    if label in {"home", "home win", _norm(home)} or outcome_id == "1": return home
-    if label in {"draw", "tie"} or outcome_id == "2": return "Draw"
-    if label in {"away", "away win", _norm(away)} or outcome_id == "3": return away
+    if label in {"home", "home win", "1", _norm(home)} or outcome_id == "1": return home
+    if label in {"draw", "tie", "x"} or outcome_id == "2": return "Draw"
+    if label in {"away", "away win", "2", _norm(away)} or outcome_id == "3": return away
     return None
 
 def _market_kind(market):
