@@ -451,3 +451,33 @@ def test_football_goal_market_is_retained_when_consensus_probability_is_high(db)
     assert result["candidate_count"] == 1
     assert result["candidate_pool"][0]["market"] == "totals"
     assert result["candidate_pool"][0]["selection"] == "Over"
+
+
+def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db):
+    now = datetime(2026, 12, 11, 10, tzinfo=timezone.utc)
+    books = ("SportyBet Kenya", "BetPawa Kenya")
+    for bookmaker in books:
+        seed(
+            db, now, event_id="dc-derived-1", sport="football",
+            competition="eng_premier_league", a="Home", b="Away",
+            market="1x2",
+            outcomes=[("Home", 1.5, None), ("Draw", 4.0, None), ("Away", 6.0, None)],
+            bookmakers=(bookmaker,),
+        )
+        seed(
+            db, now, event_id="dc-derived-1", sport="football",
+            competition="eng_premier_league", a="Home", b="Away",
+            market="double_chance",
+            outcomes=[("1X", 1.2, None), ("12", 1.5, None), ("X2", 2.0, None)],
+            bookmakers=(bookmaker,),
+        )
+
+    result = build_multi_sport_slips(
+        db, now=now, sports=["football"],
+        allowed_markets=["1x2", "double_chance"],
+    )
+    candidates = [item for item in result["candidate_pool"] if item["market"] == "double_chance"]
+    assert len(candidates) == 1
+    assert candidates[0]["selection"] == "Home or Draw"
+    assert candidates[0]["market_consensus_probability"] == pytest.approx(0.846153, abs=1e-5)
+    assert candidates[0]["probability_source"] == "derived_from_1x2_no_vig_consensus"
