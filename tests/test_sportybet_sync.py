@@ -39,3 +39,36 @@ def test_far_future_events_are_excluded():
     payload["data"]["tournaments"][0]["events"][0]["estimateStartTime"] = int((now + timedelta(days=5)).timestamp() * 1000)
     result = sync.normalize_payload(payload, now=now)
     assert result["events"] == [] and result["quotes"] == []
+
+
+def test_normalizes_available_goals_and_btts_markets():
+    now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    payload = _payload(now)
+    markets = payload["data"]["tournaments"][0]["events"][0]["markets"]
+    markets.extend([
+        {"id": "totals-market", "desc": "Total Goals Over/Under", "status": "0", "outcomes": [
+            {"desc": "Over 2.5", "odds": "1.85", "isActive": True},
+            {"desc": "Under 2.5", "odds": "1.95", "isActive": True},
+        ]},
+        {"id": "btts-market", "desc": "Both Teams to Score", "status": "0", "outcomes": [
+            {"desc": "Yes", "odds": "1.75", "isActive": True},
+            {"desc": "No", "odds": "2.05", "isActive": True},
+        ]},
+    ])
+    result = sync.normalize_payload(payload, now=now)
+    goals = [q for q in result["quotes"] if q["market"] == "totals"]
+    btts = [q for q in result["quotes"] if q["market"] == "both_teams_to_score"]
+    assert {(q["selection"], q["point"]) for q in goals} == {("Over", 2.5), ("Under", 2.5)}
+    assert {q["selection"] for q in btts} == {"Yes", "No"}
+    assert len(result["events"]) == 1
+
+
+def test_ignores_unrecognized_sportybet_markets():
+    now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    payload = _payload(now)
+    payload["data"]["tournaments"][0]["events"][0]["markets"].append({
+        "id": "unknown", "desc": "Correct Score", "status": "0",
+        "outcomes": [{"desc": "2-1", "odds": "8.0", "isActive": True}],
+    })
+    result = sync.normalize_payload(payload, now=now)
+    assert {q["market"] for q in result["quotes"]} == {"1x2"}
