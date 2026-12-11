@@ -32,3 +32,15 @@ The daily-picks workflow now invokes the slip builder after picks are generated,
 ## Honest status
 
 Fixture/event ingestion has been exercised. Odds-provider synchronization now has explicit 1X2 mappings, but transfer to the deployed API now successfully inserts events and odds quotes through atomic event-plus-quote batches. However, a 12-request concurrent storage diagnostic found inconsistent quote counts across requests (4,000 versus 4,200), indicating isolated per-instance SQLite stores. The deployed data layer is not production-safe until the service uses one persistent shared database. Until that transfer is verified, the deployed quote count must be treated as unconfirmed. The platform is not yet production-validated and no profit or betting outcome is guaranteed.
+
+
+## Kenya regulatory review gate
+
+Before a paid launch that generates or distributes bookmaker booking codes, facilitates bookmaker selection, or otherwise integrates with gambling operators, obtain a written Kenyan legal assessment and, where appropriate, confirmation from the Gambling Regulatory Authority of Kenya. Do not assume that describing Sports Machine as an analytics product automatically removes it from gambling-software or platform rules.
+
+The Gambling Control Act, 2025 includes licensing provisions for bookmaking, online gambling, and gambling software/platform services. The 2026 Licensing Regulations include a licence category for gambling software or platforms. The exact classification of this product and its proposed features requires qualified Kenyan legal review; this document is not a legal determination.
+
+References:
+- Gambling Control Act, 2025: https://kenyalaw.org/akn/ke/act/2025/14/eng@2025-08-12
+- Gambling Control (Licensing) Regulations, 2026: https://kenyalaw.org/akn/ke/act/ln/2026/111/eng@2026-06-29
+- Gambling Control (Conduct of Gambling Operations) Regulations, 2026: https://kenyalaw.org/akn/ke/act/ln/2026/112/eng@2026-06-29
