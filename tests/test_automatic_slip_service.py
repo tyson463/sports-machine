@@ -60,6 +60,20 @@ def test_automatically_builds_slips_from_fresh_multi_bookmaker_data(database):
     assert all(leg["bookmaker_count"] == 3 for leg in slip["legs"])
 
 
+
+def test_configured_two_bookmaker_threshold_is_respected(database):
+    now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
+    _seed_event(database, now, "event_1", "Home One", "Away One", books=("book_a", "book_b"))
+    _seed_event(database, now, "event_2", "Home Two", "Away Two", books=("book_a", "book_b"))
+
+    result = build_automatic_football_slips(database, now=now, min_bookmakers=2)
+
+    assert result["candidate_count"] == 2
+    assert result["eligible_slip_count"] == 1
+    assert all(leg["bookmaker_count"] == 2 for leg in result["slips"][0]["legs"])
+    assert result["filters"]["minimum_bookmakers_per_event"] == 2
+
+
 def test_no_slips_when_bookmaker_coverage_is_insufficient(database):
     now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
     _seed_event(database, now, "event_1", "Home One", "Away One", books=("only_book",))
