@@ -423,7 +423,7 @@ def test_event_scan_uses_only_latest_observation_per_fixture(db):
     assert result["candidate_pool"][0]["participant_a"] == "Current Home"
 
 
-def test_football_selector_rejects_market_with_less_than_55_percent_consensus():
+def test_football_selector_rejects_market_with_less_than_55_percent_consensus(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(
         db, now, event_id="low-prob-football", sport="football",
@@ -438,7 +438,7 @@ def test_football_selector_rejects_market_with_less_than_55_percent_consensus():
     assert result["eligible_slip_count"] == 0
 
 
-def test_football_goal_market_is_retained_when_consensus_probability_is_high():
+def test_football_goal_market_is_retained_when_consensus_probability_is_high(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(
         db, now, event_id="high-prob-goals", sport="football",
