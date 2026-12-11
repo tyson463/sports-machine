@@ -30,6 +30,11 @@ on:
     # Daily production at 00:05 East Africa Time; the other runs only drain the queue.
     - cron: "5 21 * * *"
     - cron: "*/15 * * * *"
+  # Run immediately after the hourly verified Kenya bookmaker refresh completes.
+  workflow_run:
+    workflows: ["Kenya Bookmaker Market Sync"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       rebuild_daily_queue:
@@ -54,6 +59,7 @@ concurrency:
 
 jobs:
   build-and-publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -288,7 +294,7 @@ jobs:
 # Run the code-required football stream before the research fallback. This ensures a
 # failed/no-code research post cannot enter the shared duplicate ledger first.
       - name: Generate football booking-code-compatible proposals
-        if: github.event_name == 'push' || github.event.schedule == '5 21 * * *' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
+        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event.schedule == '5 21 * * *' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
