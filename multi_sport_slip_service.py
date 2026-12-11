@@ -37,6 +37,8 @@ MAX_COMBINATIONS = 100000
 # These sources are prediction markets or betting exchanges, not fixed-odds
 # sportsbooks. Excluding them prevents their prices from being presented as
 # bookmaker prices in a sportsbook booking-code workflow.
+KENYA_TWO_BOOKMAKER_PAIR = {"betpawa kenya", "sportybet kenya"}
+
 NON_SPORTSBOOK_SOURCES = {
     "4casters", "betdex", "betfair-ex", "duel", "fanaticsmarkets",
     "kalshi", "matchbook", "novig.us", "overtime.io", "polymarket",
@@ -341,7 +343,10 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         "bookmakers": sorted(accepted),
         "probability_source": (
             "single_bookmaker_no_vig_implied_probability"
-            if len(accepted) == 1 else "mean_no_vig_bookmaker_consensus"
+            if len(accepted) == 1 else
+            "two_bookmaker_kenya_consensus"
+            if len(accepted) == 2 and KENYA_TWO_BOOKMAKER_PAIR.issubset({_norm(name) for name in accepted})
+            else "mean_no_vig_bookmaker_consensus"
         ),
         "model_validation": "not_claimed",
     }
@@ -449,6 +454,11 @@ def build_multi_sport_slips(
         # PinnFeed currently supplies a single sharp book for tennis only.
         # Keep the multi-book minimum for other sports and label tennis honestly.
         sport_minimum = 1 if event.get("sport") == "tennis" else min_bookmakers
+        available_books = {_norm(name) for name in books}
+        # Only the verified independent Kenya pair receives a two-book threshold.
+        if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
+                and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
+            sport_minimum = 2
         candidate = _candidate(event, market, point, books, now, sport_minimum)
         if candidate:
             raw_candidates.append(candidate)
@@ -596,7 +606,10 @@ def build_multi_sport_slips(
                 WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
             ),
             "minimum_bookmakers_per_event": min_bookmakers,
-            "sport_specific_minimum_bookmakers": {"tennis": 1},
+            "sport_specific_minimum_bookmakers": {
+                "tennis": 1,
+                "football_kenya_verified_pair": 2,
+            },
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
             "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
