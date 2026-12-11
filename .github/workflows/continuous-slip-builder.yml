@@ -236,38 +236,42 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Refresh free SportyBet Kenya 1X2 markets into shared storage
+      - name: Refresh free SportyBet Kenya multi-market quotes into shared storage
         id: sportybet_sync
         continue-on-error: true
         env:
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          SPORTYBET_SYNC_REPORT: sportybet_sync_report.json
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MACHINE_PUSH_REPORT: sportybet_push_report.json
+          QUOTE_FRESHNESS_MINUTES: "360"
         run: |
           if [ -z "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
-            echo "Ingestion token is absent; SportyBet refresh skipped."
+            echo "Ingestion token is absent; SportyBet refresh and transfer skipped."
             exit 0
           fi
-          status=$(curl --silent --show-error --connect-timeout 10 --max-time 60 \
-            -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
-            -H "Content-Type: application/json" --data '{}' \
-            "${SPORTS_MACHINE_API_URL%/}/sports/providers/sportybet/sync" \
-            -o sportybet_sync_report.json)
-          echo "SportyBet sync HTTP status: $status"
-          export SPORTYBET_SYNC_HTTP_STATUS="$status"
+          python sportybet_sync.py
           python - <<'PY'
           import json
-          import os
           from pathlib import Path
-          path = Path("sportybet_sync_report.json")
-          report = json.loads(path.read_text()) if path.exists() else {}
-          print("SportyBet sync:", report.get("status", "unavailable"))
+          report = json.loads(Path("sportybet_sync_report.json").read_text())
+          print("SportyBet sync:", report.get("status"))
+          print("Markets observed:", report.get("markets", []))
           print("Events inserted:", report.get("events_inserted", 0))
           print("Quotes inserted:", report.get("quotes_inserted", 0))
-          if int(os.environ["SPORTYBET_SYNC_HTTP_STATUS"]) >= 400:
-              raise SystemExit("SportyBet sync endpoint returned an HTTP error.")
           if report.get("status") not in {"ingested", "no_eligible_quotes"}:
-              raise SystemExit("SportyBet refresh did not complete.")
+              raise SystemExit("Local SportyBet multi-market refresh did not complete.")
+          PY
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("sportybet_push_report.json").read_text())
+          print("Shared-store quote transfer:", report.get("status"))
+          print("Quotes transferred:", report.get("quotes_received", 0))
+          if report.get("status") != "completed":
+              raise SystemExit("SportyBet market observations were not transferred to production.")
           PY
 
       - name: Generate and archive proposals from already-ingested market data
