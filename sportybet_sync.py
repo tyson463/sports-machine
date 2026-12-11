@@ -3,6 +3,8 @@ Only exact registered tournament/category mappings are accepted. This feed is
 one bookmaker, so generated proposals are labelled single-book implied estimates.
 """
 from datetime import datetime, timedelta, timezone
+import math
+import re
 from event_identity import canonical_event_id
 from sport_market_registry import COMPETITIONS
 from sports_market_store import connect, record_event, record_market_quote
@@ -54,6 +56,76 @@ def _outcome_selection(outcome, home, away):
     if label in {"away", "away win", _norm(away)} or outcome_id == "3": return away
     return None
 
+def _market_kind(market):
+    """Identify only explicitly named full-time football markets."""
+    desc = _norm(market.get("desc") or market.get("name"))
+    if desc in {"1x2", "match result", "full time result", "fulltime result"}:
+        return "1x2"
+    if "both teams to score" in desc or "btts" in desc:
+        return "both_teams_to_score"
+    if "double chance" in desc:
+        return "double_chance"
+    if "draw no bet" in desc or desc == "dnb":
+        return "draw_no_bet"
+    if any(token in desc for token in ("total goals", "over under", "over/under", "goals total", "match goals")):
+        return "totals"
+    return None
+
+
+def _line_point(outcome, market):
+    """Read a total-goals line from structured fields or an explicit label."""
+    for source in (outcome, market):
+        for key in ("point", "handicap", "specifier", "line", "value"):
+            raw = source.get(key)
+            if raw is None:
+                continue
+            try:
+                return float(raw)
+            except (TypeError, ValueError):
+                match = re.search(r"(?:total|goals?)\s*[=:]?\s*(\d+(?:\.\d+)?)", str(raw), re.I)
+                if match:
+                    return float(match.group(1))
+    label = str(outcome.get("desc") or outcome.get("name") or "")
+    match = re.search(r"(?:over|under)\s*(\d+(?:\.\d+)?)", label, re.I)
+    if match:
+        return float(match.group(1))
+    return None
+
+
+def _normalize_market_outcome(kind, outcome, market, home, away):
+    label = _norm(outcome.get("desc") or outcome.get("name"))
+    if kind == "1x2":
+        return _outcome_selection(outcome, home, away), None
+    if kind == "totals":
+        if label.startswith("over") or label in {"o", "over"}:
+            selection = "Over"
+        elif label.startswith("under") or label in {"u", "under"}:
+            selection = "Under"
+        else:
+            return None, None
+        point = _line_point(outcome, market)
+        return (selection, point) if point is not None else (None, None)
+    if kind == "both_teams_to_score":
+        if label in {"yes", "y", "both teams to score yes"}:
+            return "Yes", None
+        if label in {"no", "n", "both teams to score no"}:
+            return "No", None
+        return None, None
+    if kind == "double_chance":
+        aliases = {
+            "1x": "1X", "1 x": "1X", "home/draw": "1X", "home or draw": "1X",
+            "12": "12", "1 2": "12", "home/away": "12", "home or away": "12",
+            "x2": "X2", "x 2": "X2", "draw/away": "X2", "draw or away": "X2",
+        }
+        return aliases.get(label), None
+    if kind == "draw_no_bet":
+        if label in {"home", "home win", _norm(home)}:
+            return home, None
+        if label in {"away", "away win", _norm(away)}:
+            return away, None
+    return None, None
+
+
 def normalize_payload(payload, *, now=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
@@ -61,44 +133,59 @@ def normalize_payload(payload, *, now=None):
     now = now.astimezone(timezone.utc)
     events, quotes, unmapped, seen = [], [], 0, set()
     for tournament in (payload.get("data") or {}).get("tournaments") or []:
-        if not isinstance(tournament, dict): continue
+        if not isinstance(tournament, dict):
+            continue
         competition_id = _competition_id(tournament.get("name"), tournament.get("categoryName"))
         if not competition_id:
             unmapped += len(tournament.get("events") or [])
             continue
         for item in tournament.get("events") or []:
-            if not isinstance(item, dict): continue
+            if not isinstance(item, dict):
+                continue
             event_id = str(item.get("eventId") or "").strip()
             home, away = item.get("homeTeamName"), item.get("awayTeamName")
-            if not event_id or not isinstance(home, str) or not isinstance(away, str): continue
-            try: kickoff = datetime.fromtimestamp(int(item["estimateStartTime"]) / 1000, tz=timezone.utc)
-            except (KeyError, TypeError, ValueError, OverflowError): continue
-            if not now < kickoff <= now + timedelta(hours=MAX_HORIZON_HOURS): continue
+            if not event_id or not isinstance(home, str) or not isinstance(away, str):
+                continue
+            try:
+                kickoff = datetime.fromtimestamp(int(item["estimateStartTime"]) / 1000, tz=timezone.utc)
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            if not now < kickoff <= now + timedelta(hours=MAX_HORIZON_HOURS):
+                continue
             internal_id = canonical_event_id("football", competition_id, home.strip(), away.strip(), kickoff.isoformat())
-            if internal_id in seen: continue
-            seen.add(internal_id)
-            events.append({
-                "event_id": internal_id, "competition_id": competition_id, "sport": "football",
-                "start_time": kickoff.isoformat(), "participant_a": home.strip(), "participant_b": away.strip(),
-                "status": "scheduled", "provider": PROVIDER, "source_observed_at": now.isoformat(),
-                "provider_tournament_name": str(tournament.get("name") or ""),
-                "provider_category_name": str(tournament.get("categoryName") or ""),
-            })
-            markets = [m for m in (item.get("markets") or []) if isinstance(m, dict)
-                       and (str(m.get("id")) == "1" or _norm(m.get("desc")) in {"1x2", "match result", "full time result"})
-                       and _market_open(m)]
-            if len(markets) != 1: continue
-            for outcome in markets[0].get("outcomes") or []:
-                if not isinstance(outcome, dict) or outcome.get("isActive") is False: continue
-                selection = _outcome_selection(outcome, home.strip(), away.strip())
-                try: odds = float(outcome.get("odds"))
-                except (TypeError, ValueError): continue
-                if not selection or odds <= 1: continue
-                quotes.append({
+            if internal_id not in seen:
+                seen.add(internal_id)
+                events.append({
                     "event_id": internal_id, "competition_id": competition_id, "sport": "football",
-                    "market": "1x2", "selection": selection, "odds": odds, "provider": PROVIDER,
-                    "bookmaker": BOOKMAKER, "captured_at": now.isoformat(),
+                    "start_time": kickoff.isoformat(), "participant_a": home.strip(), "participant_b": away.strip(),
+                    "status": "scheduled", "provider": PROVIDER, "source_observed_at": now.isoformat(),
+                    "provider_tournament_name": str(tournament.get("name") or ""),
+                    "provider_category_name": str(tournament.get("categoryName") or ""),
                 })
+            # Normalize every explicitly recognized market, not just market id=1.
+            for market in item.get("markets") or []:
+                if not isinstance(market, dict) or not _market_open(market):
+                    continue
+                kind = _market_kind(market)
+                if not kind:
+                    continue
+                for outcome in market.get("outcomes") or []:
+                    if not isinstance(outcome, dict) or outcome.get("isActive") is False:
+                        continue
+                    selection, point = _normalize_market_outcome(
+                        kind, outcome, market, home.strip(), away.strip()
+                    )
+                    try:
+                        odds = float(outcome.get("odds"))
+                    except (TypeError, ValueError):
+                        continue
+                    if not selection or not math.isfinite(odds) or odds <= 1:
+                        continue
+                    quotes.append({
+                        "event_id": internal_id, "competition_id": competition_id, "sport": "football",
+                        "market": kind, "selection": selection, "odds": odds, "provider": PROVIDER,
+                        "bookmaker": BOOKMAKER, "point": point, "captured_at": now.isoformat(),
+                    })
     return {"events": events, "quotes": quotes, "unmapped_events": unmapped}
 
 def sync(*, now=None):
@@ -127,5 +214,5 @@ def sync(*, now=None):
             "events_inserted": sum(row["inserted"] for row in event_results),
             "quotes_received": len(quotes), "quotes_inserted": sum(row["inserted"] for row in quote_results),
             "unmapped_events": normalized["unmapped_events"], "bookmaker": BOOKMAKER,
-            "markets": ["1x2"],
+            "markets": sorted({quote["market"] for quote in quotes}),
             "probability_note": "Single-bookmaker no-vig implied probability; not multi-bookmaker consensus or a validated prediction."}
