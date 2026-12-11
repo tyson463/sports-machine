@@ -515,7 +515,9 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "telegram_message_id": 57,
+      "updated_at": "2026-12-11T08:01:22.696457+00:00"
     },
     {
       "added_at": "2026-12-11T06:36:19.856738+00:00",
@@ -645,13 +647,13 @@
       "status": "pending"
     }
   ],
-  "last_run_added_count": 4,
+  "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-11T06:36:18.163866+00:00",
-  "queue_added_count": 4,
+  "last_source_generated_at": "2026-12-11T08:01:18.354212+00:00",
+  "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 4,
-  "updated_at": "2026-12-11T06:59:43.131375+00:00",
+  "updated_at": "2026-12-11T08:01:22.696462+00:00",
   "version": 1
 }
