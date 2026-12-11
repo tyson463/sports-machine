@@ -216,3 +216,21 @@ def sync(*, now=None):
             "unmapped_events": normalized["unmapped_events"], "bookmaker": BOOKMAKER,
             "markets": sorted({quote["market"] for quote in quotes}),
             "probability_note": "Single-bookmaker no-vig implied probability; not multi-bookmaker consensus or a validated prediction."}
+
+
+if __name__ == "__main__":
+    import json
+    import os
+    import sys
+
+    report = sync()
+    report_path = os.getenv("SPORTYBET_SYNC_REPORT", "sportybet_sync_report.json")
+    with open(report_path, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+    print(json.dumps({
+        key: value for key, value in report.items()
+        if key not in {"error"}
+    }, sort_keys=True))
+    if report.get("status") == "provider_error":
+        print(report.get("error", "SportyBet sync failed"), file=sys.stderr)
+        raise SystemExit(1)
