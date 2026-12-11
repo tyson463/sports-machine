@@ -192,9 +192,13 @@ def _market_groups(connection, now, max_age_minutes, selected_sports):
     return grouped, sports_with_quotes
 
 
-def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
+def _candidate(
+    event, market, point, bookmaker_quotes, now, min_bookmakers, *, reference_1x2=None
+):
     if market in DOUBLE_CHANCE_MARKETS:
         required = {"1X", "12", "X2"}
+        if not reference_1x2:
+            return None
     elif market in WINNER_MARKETS:
         required = {"a", "b"}
         has_draw = market == "1x2" or any(
@@ -210,8 +214,6 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
             line = float(point)
         except (TypeError, ValueError):
             return None
-        # Quarter/whole-number handicap lines can settle partially or push.
-        # Keep only half-point lines so the two-way consensus is interpretable.
         if not math.isfinite(line) or abs(line * 2 - round(line * 2)) > 1e-8 or abs(line - round(line)) < 1e-8:
             return None
     elif market in TOTAL_MARKETS:
@@ -231,15 +233,42 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
                 outcomes[mapped] = quote
         if not required.issubset(outcomes):
             continue
+
         selected = [outcomes[name] for name in sorted(required)]
         stamps = [item[0] for item in selected]
-        if (max(stamps) - min(stamps)).total_seconds() > MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES * 60:
-            continue
-        inverse = [1 / item[1] for item in selected]
-        total = sum(inverse)
-        if total <= 0:
-            continue
-        by_book.append({name: value / total for name, value in zip(sorted(required), inverse)})
+        if market in DOUBLE_CHANCE_MARKETS:
+            # 1X, 12 and X2 overlap; derive them from the same bookmaker's 1X2 vector.
+            raw_reference = (reference_1x2 or {}).get(bookmaker, {})
+            reference_outcomes = {}
+            for quote in raw_reference.values():
+                mapped = _outcome("1x2", quote[2].get("selection"), event)
+                if mapped:
+                    reference_outcomes[mapped] = quote
+            if not {"a", "b", "draw"}.issubset(reference_outcomes):
+                continue
+            reference_selected = [reference_outcomes[name] for name in ("a", "b", "draw")]
+            stamps.extend(item[0] for item in reference_selected)
+            if (max(stamps) - min(stamps)).total_seconds() > MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES * 60:
+                continue
+            inverse = [1 / item[1] for item in reference_selected]
+            total = sum(inverse)
+            if total <= 0:
+                continue
+            p_a, p_b, p_draw = (value / total for value in inverse)
+            by_book.append({
+                "1X": p_a + p_draw,
+                "12": p_a + p_b,
+                "X2": p_draw + p_b,
+            })
+        else:
+            if (max(stamps) - min(stamps)).total_seconds() > MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES * 60:
+                continue
+            inverse = [1 / item[1] for item in selected]
+            total = sum(inverse)
+            if total <= 0:
+                continue
+            by_book.append({name: value / total for name, value in zip(sorted(required), inverse)})
+
         for name, item in outcomes.items():
             if name in required:
                 prices[name].append(item[1])
@@ -265,8 +294,6 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         key=lambda item: item[0],
         default=(median_odds, ""),
     )
-    # Use the best currently observed bookmaker price for the customer-facing
-    # quote, while retaining the median market price for comparison.
     odds, best_bookmaker = best_price
     if probability < MIN_MARKET_PROBABILITY or not MIN_LEG_ODDS <= odds <= MAX_LEG_ODDS:
         return None
@@ -280,10 +307,10 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
 
     if market in SPREAD_MARKETS:
         line = float(point)
-        if chosen == "a":
-            selection = f"{event['participant_a']} ({line:+g})"
-        else:
-            selection = f"{event['participant_b']} ({-line:+g})"
+        selection = (
+            f"{event['participant_a']} ({line:+g})"
+            if chosen == "a" else f"{event['participant_b']} ({-line:+g})"
+        )
     elif market in DOUBLE_CHANCE_MARKETS:
         selection = {
             "1X": f"{event['participant_a']} or Draw",
@@ -345,6 +372,8 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         "bookmaker_count": len(accepted),
         "bookmakers": sorted(accepted),
         "probability_source": (
+            "derived_from_1x2_no_vig_consensus"
+            if market in DOUBLE_CHANCE_MARKETS else
             "single_bookmaker_no_vig_implied_probability"
             if len(accepted) == 1 else
             "two_bookmaker_kenya_consensus"
@@ -353,7 +382,6 @@ def _candidate(event, market, point, bookmaker_quotes, now, min_bookmakers):
         ),
         "model_validation": "not_claimed",
     }
-
 
 def build_multi_sport_slips(
     connection, *, now=None, max_quote_age_minutes=MAX_QUOTE_AGE_MINUTES,
@@ -462,7 +490,11 @@ def build_multi_sport_slips(
         if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
                 and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
             sport_minimum = 2
-        candidate = _candidate(event, market, point, books, now, sport_minimum)
+        reference_1x2 = grouped.get((event_id, sport, "1x2", ""), {}) if market in DOUBLE_CHANCE_MARKETS else None
+        candidate = _candidate(
+            event, market, point, books, now, sport_minimum,
+            reference_1x2=reference_1x2,
+        )
         if candidate:
             raw_candidates.append(candidate)
 
