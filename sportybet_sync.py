@@ -50,7 +50,7 @@ def _market_open(market):
     return str(market.get("status", "0")).casefold() in {"0", "active", "open"}
 
 def _outcome_selection(outcome, home, away):
-    label, outcome_id = _norm(outcome.get("desc")), str(outcome.get("id") or "")
+    label, outcome_id = _norm(outcome.get("desc") or outcome.get("name")), str(outcome.get("id") or "")
     if label in {"home", "home win", _norm(home)} or outcome_id == "1": return home
     if label in {"draw", "tie"} or outcome_id == "2": return "Draw"
     if label in {"away", "away win", _norm(away)} or outcome_id == "3": return away
