@@ -189,6 +189,7 @@ def test_main_sends_once_and_skips_same_fixture_set_on_rerun(tmp_path, monkeypat
     assert first["messages_sent"] == 1
     assert second["messages_sent"] == 0
     assert second["slips_skipped_duplicate"] == 1
+    assert "already published" in second["message"]
     assert len(sent) == 1
     ledger = json.loads((tmp_path / "telegram_published_slips.json").read_text(encoding="utf-8"))
     archived = ledger["published"][0]
