@@ -41,7 +41,7 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
          outcomes=[("Player A", 1.4, None), ("Player B", 2.8, None)])
     seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
          a="Arsenal", b="Chelsea", market="1x2",
-         outcomes=[("Arsenal", 1.4, None), ("Chelsea", 3.2, None), ("Draw", 4.0, None)])
+         outcomes=[("Arsenal", 1.25, None), ("Chelsea", 5.0, None), ("Draw", 5.5, None)])
 
     result = build_multi_sport_slips(db, now=now)
 
