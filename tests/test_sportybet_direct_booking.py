@@ -50,14 +50,14 @@ def test_create_code_calls_book_once_and_loads_back(monkeypatch):
     assert calls[-1][0].endswith("/orders/share/SMTEST123")
 
 
-def test_non_1x2_market_rejected_before_network(monkeypatch):
+def test_unsupported_market_rejected_before_network(monkeypatch):
     slip, _ = _slip()
-    slip["legs"][0]["market"] = "double chance"
+    slip["legs"][0]["market"] = "corners"
     monkeypatch.setattr(provider, "_request", lambda *a, **k: (_ for _ in ()).throw(AssertionError("network called")))
     try:
         provider.create_sportybet_booking_code(slip)
     except provider.SportyBetBookingError as exc:
-        assert "1X2 only" in str(exc)
+        assert "does not support this market" in str(exc)
     else:
         raise AssertionError("unsupported market was accepted")
 
@@ -86,3 +86,41 @@ def test_team_key_normalizes_known_bookmaker_name_variants():
     assert provider._team_key("AZ Alkmaar") == provider._team_key("AZ")
     assert provider._team_key("Juventus Turin") == provider._team_key("Juventus")
     assert provider._team_key("SK Sturm Graz") == provider._team_key("Sturm Graz")
+
+
+def test_totals_selection_uses_market_specifier_and_live_outcome_id():
+    market = {
+        "id": "18", "desc": "Over/Under", "specifier": "total=2.5", "status": "0",
+        "outcomes": [
+            {"id": "12", "desc": "Over 2.5", "isActive": True},
+            {"id": "13", "desc": "Under 2.5", "isActive": True},
+        ],
+    }
+    event = {"eventId": "sr:match:123", "homeTeamName": "Alpha FC",
+             "awayTeamName": "Beta FC", "markets": [market]}
+    result = provider._selection({"market": "totals", "selection": "Over", "point": 2.5}, event)
+    assert result == {
+        "eventId": "sr:match:123", "marketId": "18",
+        "specifier": "total=2.5", "outcomeId": "12",
+    }
+
+
+def test_btts_and_double_chance_outcomes_map_from_returned_market_ids():
+    event = {
+        "eventId": "sr:match:456", "homeTeamName": "Alpha FC", "awayTeamName": "Beta FC",
+        "markets": [
+            {"id": "29", "desc": "GG/NG", "status": "0", "outcomes": [
+                {"id": "74", "desc": "GG", "isActive": True},
+                {"id": "76", "desc": "NG", "isActive": True},
+            ]},
+            {"id": "10", "desc": "Double Chance", "status": "0", "outcomes": [
+                {"id": "9", "desc": "1X", "isActive": True},
+                {"id": "10", "desc": "12", "isActive": True},
+                {"id": "11", "desc": "X2", "isActive": True},
+            ]},
+        ],
+    }
+    btts = provider._selection({"market": "both_teams_to_score", "selection": "Yes"}, event)
+    double_chance = provider._selection({"market": "double_chance", "selection": "Alpha FC or Draw"}, event)
+    assert (btts["marketId"], btts["outcomeId"]) == ("29", "74")
+    assert (double_chance["marketId"], double_chance["outcomeId"]) == ("10", "9")
