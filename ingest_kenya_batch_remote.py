@@ -32,7 +32,7 @@ def push_batch(batch_path=None, *, api_url=None, token=None, chunk_size=DEFAULT_
     endpoint = api_url + "/sports/data/ingest/provider-batch"
     for index, quote_chunk in enumerate(chunks):
         payload = {
-            "events": events if index == 0 else [],
+            "events": events,
             "quotes": quote_chunk,
         }
         request = Request(
