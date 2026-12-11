@@ -212,9 +212,9 @@ def _selection(leg, event):
                 )
             elif target == "double_chance":
                 aliases = {
-                    "1x": {"1x", "1 x", "1/x", "home/draw", "home or draw"},
-                    "12": {"12", "1 2", "1/2", "home/away", "home or away"},
-                    "x2": {"x2", "x 2", "x/2", "draw/away", "draw or away"},
+                    "1x": {"1x", "1 x", "1/x", "home/draw", "home or draw", f"{home} or draw"},
+                    "12": {"12", "1 2", "1/2", "home/away", "home or away", f"{home} or {away}"},
+                    "x2": {"x2", "x 2", "x/2", "draw/away", "draw or away", f"draw or {away}"},
                 }
                 desired = next((key for key, values in aliases.items() if pick in values), None)
                 accepted = desired is not None and label in aliases[desired]
@@ -249,6 +249,12 @@ def create_sportybet_booking_code(slip):
             "football", "soccer", "association football"
         }:
             raise SportyBetBookingError("SportyBet direct provider accepts football only.")
+        if _norm(leg.get("market")) not in {
+            "1x2", "match result", "full time result", "totals", "total goals",
+            "over under", "over/under", "both teams to score", "btts",
+            "double chance", "draw no bet", "dnb",
+        }:
+            raise SportyBetBookingError("SportyBet direct provider does not support this market.")
         if _kickoff_ms(leg.get("kickoff")) <= int(time.time() * 1000):
             raise SportyBetBookingError("Started fixtures cannot be booked.")
     if len({str(x.get("event_id")) for x in legs}) != 3:
