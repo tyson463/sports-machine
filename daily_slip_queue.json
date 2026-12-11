@@ -1,7 +1,7 @@
 {
   "active_date": "2026-12-11",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
-  "generator_candidate_count": 7,
+  "generator_candidate_count": 0,
   "history": [],
   "items": [
     {
@@ -2834,7 +2834,9 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "telegram_message_id": 80,
+      "updated_at": "2026-12-11T20:47:24.445388+00:00"
     },
     {
       "added_at": "2026-12-11T17:53:59.044553+00:00",
@@ -2966,6 +2968,7 @@
     {
       "added_at": "2026-12-11T17:53:59.044553+00:00",
       "fingerprint": "3698f820b7683eab35c069e5eef5ddde815ba60d8eeb912627817cf2378ffb8a",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -3088,7 +3091,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-11T20:47:21.297842+00:00"
     },
     {
       "added_at": "2026-12-11T17:53:59.044553+00:00",
@@ -3474,6 +3478,7 @@
     {
       "added_at": "2026-12-11T17:58:36.994869+00:00",
       "fingerprint": "961991fd7ad4a760c0f08ef89a88e45eb06e2ca753e3467368bd09003d486352",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -3596,7 +3601,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-11T20:47:21.303287+00:00"
     },
     {
       "added_at": "2026-12-11T17:58:36.994869+00:00",
@@ -3850,7 +3856,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "updated_at": "2026-12-11T20:47:21.287228+00:00"
     },
     {
       "added_at": "2026-12-11T19:40:52.301863+00:00",
@@ -4361,13 +4368,13 @@
       "status": "pending"
     }
   ],
-  "last_run_added_count": 5,
-  "last_run_rejected_count": 1,
-  "last_source_generated_at": "2026-12-11T19:40:49.584550+00:00",
-  "queue_added_count": 5,
-  "queue_rejected_count": 1,
+  "last_run_added_count": 0,
+  "last_run_rejected_count": 0,
+  "last_source_generated_at": "2026-12-11T20:47:19.021223+00:00",
+  "queue_added_count": 0,
+  "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 33,
-  "updated_at": "2026-12-11T19:40:55.437784+00:00",
+  "updated_at": "2026-12-11T20:47:24.445395+00:00",
   "version": 1
 }
