@@ -118,43 +118,127 @@ def _event_for(leg, events):
 
 
 def _selection(leg, event):
-    if _norm(leg.get("market")) not in {"1x2", "match result", "full time result"}:
-        raise SportyBetBookingError("SportyBet direct provider currently supports football 1X2 only.")
-    pick = _norm(leg.get("selection"))
-    home, away = _norm(event.get("homeTeamName")), _norm(event.get("awayTeamName"))
-    desired = "home" if pick in {home, "home", "home team", "1"} else (
-        "away" if pick in {away, "away", "away team", "2"} else (
-            "draw" if pick in {"draw", "tie", "x"} else None
-        )
+    market_name = _norm(leg.get("market"))
+    target = (
+        "1x2" if market_name in {"1x2", "match result", "full time result"}
+        else "totals" if market_name in {"totals", "total goals", "over under", "over/under"}
+        else "double_chance" if market_name in {"double chance", "double_chance"}
+        else "both_teams_to_score" if market_name in {"both teams to score", "both_teams_to_score", "btts"}
+        else "draw_no_bet" if market_name in {"draw no bet", "draw_no_bet", "dnb"}
+        else None
     )
-    if desired is None:
-        raise SportyBetBookingError("Selection does not exactly map to a SportyBet 1X2 outcome.")
-    id_by_pick = {"home": "1", "draw": "2", "away": "3"}
-    aliases = {
-        "home": {"1", "home", "home win", home},
-        "draw": {"x", "draw", "tie"},
-        "away": {"2", "away", "away win", away},
-    }
+    if target is None:
+        raise SportyBetBookingError("SportyBet direct provider does not support this market.")
+
+    pick = _norm(leg.get("selection"))
+    home_raw, away_raw = str(event.get("homeTeamName") or ""), str(event.get("awayTeamName") or "")
+    home, away = _norm(home_raw), _norm(away_raw)
+    try:
+        requested_point = float(leg.get("point")) if leg.get("point") is not None else None
+    except (TypeError, ValueError):
+        requested_point = None
+
+    def market_kind(market):
+        desc = _norm(market.get("desc") or market.get("name"))
+        market_id = str(market.get("id") or "")
+        if any(token in desc for token in ("first half", "1st half", "half time", "second half", "2nd half", "1up", "2up")):
+            return None
+        if market_id == "1" or desc.startswith("1x2") or desc in {"match result", "full time result"}:
+            return "1x2"
+        if market_id == "18" or any(token in desc for token in ("total goals", "over under", "over/under", "goals total")):
+            return "totals"
+        if market_id == "10" or "double chance" in desc:
+            return "double_chance"
+        if market_id == "29" or any(token in desc for token in ("both teams to score", "btts", "gg/ng")):
+            return "both_teams_to_score"
+        if "draw no bet" in desc or desc == "dnb":
+            return "draw_no_bet"
+        return None
+
+    def total_line(market, outcome):
+        specifier = str(market.get("specifier") or "")
+        match = re.search(r"(?:total|goals?)\s*=\s*(\d+(?:\.\d+)?)", specifier, re.I)
+        if match:
+            return float(match.group(1))
+        label = _norm(outcome.get("desc") or outcome.get("name"))
+        match = re.search(r"(?:over|under)\s*(\d+(?:\.\d+)?)", label, re.I)
+        return float(match.group(1)) if match else None
+
     found = []
     for market in event.get("markets") or []:
-        if str(market.get("id")) != "1" and _norm(market.get("desc")) not in {
-            "1x2", "match result", "full time result"
-        }:
+        if not isinstance(market, dict) or market_kind(market) != target:
             continue
         if str(market.get("status", "0")).casefold() not in {"0", "active", "open"}:
             continue
+        specifier = str(market.get("specifier") or "")
+        if target == "totals" and requested_point is not None:
+            line_match = re.search(r"(?:total|goals?)\s*=\s*(\d+(?:\.\d+)?)", specifier, re.I)
+            market_point = float(line_match.group(1)) if line_match else None
+            if market_point is not None and abs(market_point - requested_point) > 1e-8:
+                continue
         for outcome in market.get("outcomes") or []:
-            label, oid = _norm(outcome.get("desc")), str(outcome.get("id") or "")
             if outcome.get("isActive") is False:
                 continue
-            if label in aliases[desired] or oid == id_by_pick[desired]:
+            label = _norm(outcome.get("desc") or outcome.get("name"))
+            accepted = False
+            if target == "1x2":
+                desired = (
+                    "home" if pick in {home, "home", "home team", "1"}
+                    else "away" if pick in {away, "away", "away team", "2"}
+                    else "draw" if pick in {"draw", "tie", "x"} else None
+                )
+                aliases = {
+                    "home": {"1", "home", "home win", home},
+                    "draw": {"x", "draw", "tie"},
+                    "away": {"2", "away", "away win", away},
+                }
+                accepted = desired is not None and label in aliases[desired]
+            elif target == "totals":
+                desired = "over" if pick in {"over", "o"} or pick.startswith("over ") else (
+                    "under" if pick in {"under", "u"} or pick.startswith("under ") else None
+                )
+                accepted = desired is not None and (
+                    label == desired or label.startswith(desired + " ")
+                )
+                if accepted and requested_point is not None:
+                    outcome_point = total_line(market, outcome)
+                    accepted = outcome_point is None or abs(outcome_point - requested_point) <= 1e-8
+            elif target == "both_teams_to_score":
+                desired = "yes" if pick in {"yes", "y", "gg"} else (
+                    "no" if pick in {"no", "n", "ng"} else None
+                )
+                accepted = desired is not None and label in (
+                    {"yes", "y", "gg"} if desired == "yes" else {"no", "n", "ng"}
+                )
+            elif target == "double_chance":
+                aliases = {
+                    "1x": {"1x", "1 x", "1/x", "home/draw", "home or draw"},
+                    "12": {"12", "1 2", "1/2", "home/away", "home or away"},
+                    "x2": {"x2", "x 2", "x/2", "draw/away", "draw or away"},
+                }
+                desired = next((key for key, values in aliases.items() if pick in values), None)
+                accepted = desired is not None and label in aliases[desired]
+            elif target == "draw_no_bet":
+                desired = "home" if pick in {home, "home", "home team"} else (
+                    "away" if pick in {away, "away", "away team"} else None
+                )
+                accepted = desired is not None and label in (
+                    {home, "home", "home win"} if desired == "home" else {away, "away", "away win"}
+                )
+            if accepted:
                 found.append((market, outcome))
     if len(found) != 1:
-        raise SportyBetBookingError("SportyBet 1X2 outcome is missing, inactive, or ambiguous.")
+        raise SportyBetBookingError("SportyBet market outcome is missing, inactive, or ambiguous.")
     market, outcome = found[0]
-    return {"eventId": str(event["eventId"]), "marketId": str(market["id"]),
-            "specifier": str(market.get("specifier") or ""), "outcomeId": str(outcome["id"])}
-
+    request_specifier = str(market.get("specifier") or "")
+    if target == "totals" and not request_specifier and requested_point is not None:
+        request_specifier = f"total={requested_point:g}"
+    return {
+        "eventId": str(event["eventId"]),
+        "marketId": str(market["id"]),
+        "specifier": request_specifier,
+        "outcomeId": str(outcome["id"]),
+    }
 
 def create_sportybet_booking_code(slip):
     legs = slip.get("legs")
@@ -165,8 +249,6 @@ def create_sportybet_booking_code(slip):
             "football", "soccer", "association football"
         }:
             raise SportyBetBookingError("SportyBet direct provider accepts football only.")
-        if _norm(leg.get("market")) not in {"1x2", "match result", "full time result"}:
-            raise SportyBetBookingError("SportyBet direct provider currently supports football 1X2 only.")
         if _kickoff_ms(leg.get("kickoff")) <= int(time.time() * 1000):
             raise SportyBetBookingError("Started fixtures cannot be booked.")
     if len({str(x.get("event_id")) for x in legs}) != 3:
