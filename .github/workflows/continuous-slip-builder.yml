@@ -355,7 +355,10 @@ jobs:
             echo "Reusing the verified paired market batch."
           else
             echo "Latest artifact lacks goals and BTTS prices; refreshing with the expanded market request."
-            python kenya_bookmaker_sync.py
+            if ! python kenya_bookmaker_sync.py; then
+              echo "Live market refresh was blocked; suppressing football slip generation rather than using stale winner-only quotes."
+              printf '{"events":[],"quotes":[]}' > kenya_bookmaker_batch.json
+            fi
           fi
           test -s kenya_bookmaker_batch.json
 
