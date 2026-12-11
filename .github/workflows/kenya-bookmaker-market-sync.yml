@@ -8,6 +8,10 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/kenya-bookmaker-market-sync.yml"
+      - "kenya_bookmaker_sync.py"
+      - "sportybet_sync.py"
+      - "tests/test_kenya_bookmaker_sync.py"
+      - "tests/test_sportybet_sync.py"
 
 permissions:
   contents: read
