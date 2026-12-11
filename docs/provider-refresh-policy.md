@@ -2,7 +2,8 @@
 
 ## Current safe schedule
 
-- Provider sync runs once daily at 06:17 UTC.
+- General quota-metered provider sync runs once daily at 06:17 UTC.
+- The read-only Kenya BetPawa + SportyBet collector runs hourly, capped at five matched fixtures per run, to keep its two-bookmaker prices within the football selector 60-minute freshness gate.
 - OddsPapi is capped at 6 requests per run: account check, market catalogue, two sport fixture lists, and at most one odds lookup for each selected sport.
 - Football is selected every day. The second sport rotates daily.
 - The Odds API is disabled by default through the `THE_ODDS_API_ENABLED` repository variable because its latest provider report showed zero requests remaining. Re-enable it only after its quota reset is verified.
@@ -28,3 +29,8 @@ A once-daily feed refresh cannot guarantee quotes remain under 15 minutes old th
 3. Confirm the odds provider permits the intended use and redistribution.
 4. Increase cadence only within a defined daily and monthly request budget.
 5. Verify deployed PostgreSQL quote counts and latest quote timestamps before generating slips.
+
+
+## Kenya two-bookmaker football path
+
+The Kenya collector independently verifies matching 1X2 prices from BetPawa Kenya and SportyBet Kenya. The football selector may use this exact pair as a two-bookmaker consensus source; arbitrary two-bookmaker feeds retain the default three-bookmaker minimum. The estimate is labelled `two_bookmaker_kenya_consensus`, not an independently validated prediction. The hourly collection cap is five matched fixtures to control public-endpoint load. The downstream 60-minute quote-age gate remains unchanged; if collection fails or the quotes age out, the system publishes nothing.
