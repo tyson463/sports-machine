@@ -309,7 +309,7 @@ jobs:
             --retry 3 --retry-all-errors --retry-delay 5 \
             -H "Cache-Control: no-cache" \
             "${auth_args[@]}" \
-            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=60&horizon_hours=24&min_bookmakers=3&min_combined_odds=1.01&max_combined_odds=100.00&sports=football&markets=1x2,double_chance,draw_no_bet,totals,both_teams_to_score,asian_handicap,corners,cards&preview=$preview&run=${GITHUB_RUN_ID}-football" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=60&horizon_hours=72&min_bookmakers=3&min_combined_odds=1.01&max_combined_odds=100.00&sports=football&markets=1x2,double_chance,draw_no_bet,totals,both_teams_to_score,asian_handicap,corners,cards&preview=$preview&run=${GITHUB_RUN_ID}-football" \
             -o football_booking_slips.json
           python - <<'PY'
           import json
