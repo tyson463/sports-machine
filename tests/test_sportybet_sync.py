@@ -46,20 +46,27 @@ def test_normalizes_available_goals_and_btts_markets():
     payload = _payload(now)
     markets = payload["data"]["tournaments"][0]["events"][0]["markets"]
     markets.extend([
-        {"id": "totals-market", "desc": "Total Goals Over/Under", "status": "0", "outcomes": [
+        {"id": "18", "desc": "Over/Under", "specifier": "total=2.5", "status": "0", "outcomes": [
             {"desc": "Over 2.5", "odds": "1.85", "isActive": True},
             {"desc": "Under 2.5", "odds": "1.95", "isActive": True},
         ]},
-        {"id": "btts-market", "desc": "Both Teams to Score", "status": "0", "outcomes": [
-            {"desc": "Yes", "odds": "1.75", "isActive": True},
-            {"desc": "No", "odds": "2.05", "isActive": True},
+        {"id": "29", "desc": "GG/NG", "status": "0", "outcomes": [
+            {"desc": "GG", "odds": "1.75", "isActive": True},
+            {"desc": "NG", "odds": "2.05", "isActive": True},
+        ]},
+        {"id": "10", "desc": "Double Chance", "status": "0", "outcomes": [
+            {"desc": "1X", "odds": "1.30", "isActive": True},
+            {"desc": "12", "odds": "4.50", "isActive": True},
+            {"desc": "X2", "odds": "5.00", "isActive": True},
         ]},
     ])
     result = sync.normalize_payload(payload, now=now)
     goals = [q for q in result["quotes"] if q["market"] == "totals"]
     btts = [q for q in result["quotes"] if q["market"] == "both_teams_to_score"]
+    double_chance = [q for q in result["quotes"] if q["market"] == "double_chance"]
     assert {(q["selection"], q["point"]) for q in goals} == {("Over", 2.5), ("Under", 2.5)}
     assert {q["selection"] for q in btts} == {"Yes", "No"}
+    assert {q["selection"] for q in double_chance} == {"1X", "12", "X2"}
     assert len(result["events"]) == 1
 
 
