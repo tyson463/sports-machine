@@ -22,6 +22,9 @@ MAX_EVENT_OBSERVATION_AGE_HOURS = 336
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
 MIN_MARKET_PROBABILITY = 0.40
+# Football slips prioritize hit probability: lower-confidence markets remain visible
+# in diagnostics only and cannot become published legs.
+MIN_FOOTBALL_MARKET_PROBABILITY = 0.55
 MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
@@ -461,6 +464,8 @@ def build_multi_sport_slips(
             sport_minimum = 2
         candidate = _candidate(event, market, point, books, now, sport_minimum)
         if candidate:
+            if sport == "football" and candidate["market_consensus_probability"] < MIN_FOOTBALL_MARKET_PROBABILITY:
+                continue
             raw_candidates.append(candidate)
 
     # Retain distinct qualifying markets as alternatives in the candidate pool.
@@ -606,6 +611,7 @@ def build_multi_sport_slips(
                 WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
             ),
             "minimum_bookmakers_per_event": min_bookmakers,
+            "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
             "sport_specific_minimum_bookmakers": {
                 "tennis": 1,
                 "football_kenya_verified_pair": 2,
