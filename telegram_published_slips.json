@@ -215,7 +215,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-10T23:04:49.666271+00:00",
+          "checked_at": "2026-12-11T00:33:38.328309+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -396,7 +396,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-10T23:04:49.666271+00:00",
+          "checked_at": "2026-12-11T00:33:38.328309+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -588,7 +588,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-10T23:04:49.666271+00:00",
+          "checked_at": "2026-12-11T00:33:38.328309+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -764,7 +764,7 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-10T23:04:49.666271+00:00",
+          "checked_at": "2026-12-11T00:33:38.328309+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -940,7 +940,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-10T23:04:49.666271+00:00",
+          "checked_at": "2026-12-11T00:33:38.328309+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -5153,7 +5153,20 @@
         "fixture:8367dc82bf907b512bc55d26"
       ],
       "fingerprint": "57cb4f6a87fe0fb9cd584d121173a605fa2a2f90339a4a489232cbe770b05b19",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 53,
       "message_ids": [
         53
@@ -5294,7 +5307,20 @@
         "fixture:ab0b22df3b32781e5a398fb4"
       ],
       "fingerprint": "c7dabe20107074c4d37ab5183ab9377973f0c0c5bad1d206f539e7fe835b94e0",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 54,
       "message_ids": [
         54
