@@ -5155,6 +5155,9 @@
       "fingerprint": "57cb4f6a87fe0fb9cd584d121173a605fa2a2f90339a4a489232cbe770b05b19",
       "leg_results": [],
       "message_id": 53,
+      "message_ids": [
+        53
+      ],
       "published_at": "2026-12-11T00:17:05.347870+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
