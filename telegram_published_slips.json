@@ -215,7 +215,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T12:16:35.453305+00:00",
+          "checked_at": "2026-12-11T14:10:53.355315+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -396,7 +396,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T12:16:35.453305+00:00",
+          "checked_at": "2026-12-11T14:10:53.355315+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -588,7 +588,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T12:16:35.453305+00:00",
+          "checked_at": "2026-12-11T14:10:53.355315+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -764,7 +764,7 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-11T12:16:35.453305+00:00",
+          "checked_at": "2026-12-11T14:10:53.355315+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -940,7 +940,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-11T12:16:35.453305+00:00",
+          "checked_at": "2026-12-11T14:10:53.355315+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -1447,9 +1447,15 @@
       "fingerprint": "ccd097ed9a7fb37ea9d5dac007cde45e028acd9578fcf935a8874aa8638e7322",
       "leg_results": [
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-11T14:10:53.355315+00:00",
+          "final_score_confirmed": true,
+          "home_score": 2,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401900857",
+          "score_observed_at": "2026-12-11T14:10:53.355315+00:00",
+          "score_provider": "espn",
+          "status": "WON"
         },
         {
           "checked_at": null,
