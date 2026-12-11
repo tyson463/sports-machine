@@ -59,17 +59,18 @@ def _outcome_selection(outcome, home, away):
 def _market_kind(market):
     """Identify only explicitly named full-time football markets."""
     desc = _norm(market.get("desc") or market.get("name"))
+    market_id = str(market.get("id") or "")
     if any(token in desc for token in ("first half", "1st half", "half time", "second half", "2nd half", "1up", "2up")):
         return None
     if desc.startswith("1x2") or desc in {"match result", "full time result", "fulltime result"}:
         return "1x2"
-    if "both teams to score" in desc or "btts" in desc:
+    if "both teams to score" in desc or "btts" in desc or "gg/ng" in desc or market_id == "29":
         return "both_teams_to_score"
-    if "double chance" in desc:
+    if "double chance" in desc or market_id == "10":
         return "double_chance"
     if "draw no bet" in desc or desc == "dnb":
         return "draw_no_bet"
-    if any(token in desc for token in ("total goals", "over under", "over/under", "goals total", "match goals")):
+    if any(token in desc for token in ("total goals", "over under", "over/under", "goals total", "match goals")) or market_id == "18":
         return "totals"
     return None
 
@@ -108,16 +109,16 @@ def _normalize_market_outcome(kind, outcome, market, home, away):
         point = _line_point(outcome, market)
         return (selection, point) if point is not None else (None, None)
     if kind == "both_teams_to_score":
-        if label in {"yes", "y", "both teams to score yes"}:
+        if label in {"yes", "y", "gg", "both teams to score yes"}:
             return "Yes", None
-        if label in {"no", "n", "both teams to score no"}:
+        if label in {"no", "n", "ng", "both teams to score no"}:
             return "No", None
         return None, None
     if kind == "double_chance":
         aliases = {
-            "1x": "1X", "1 x": "1X", "home/draw": "1X", "home or draw": "1X",
-            "12": "12", "1 2": "12", "home/away": "12", "home or away": "12",
-            "x2": "X2", "x 2": "X2", "draw/away": "X2", "draw or away": "X2",
+            "1x": "1X", "1 x": "1X", "1/x": "1X", "home/draw": "1X", "home or draw": "1X",
+            "12": "12", "1 2": "12", "1/2": "12", "home/away": "12", "home or away": "12",
+            "x2": "X2", "x 2": "X2", "x/2": "X2", "draw/away": "X2", "draw or away": "X2",
         }
         return aliases.get(label), None
     if kind == "draw_no_bet":
