@@ -79,3 +79,19 @@ def test_ignores_unrecognized_sportybet_markets():
     })
     result = sync.normalize_payload(payload, now=now)
     assert {q["market"] for q in result["quotes"]} == {"1x2"}
+
+
+def test_market_kind_accepts_only_full_time_main_markets():
+    assert sync._market_kind({"desc": "1X2 | Full Time"}) == "1x2"
+    assert sync._market_kind({"id": "18", "desc": "Over/Under"}) == "totals"
+    assert sync._market_kind({"desc": "Over/Under | Full Time"}) == "totals"
+    assert sync._market_kind({"id": "29", "desc": "GG/NG"}) == "both_teams_to_score"
+    assert sync._market_kind({"id": "10", "desc": "Double Chance"}) == "double_chance"
+
+
+def test_market_kind_rejects_intervals_combined_and_non_goal_totals():
+    assert sync._market_kind({"desc": "1X2 Intervals"}) is None
+    assert sync._market_kind({"desc": "1X2 and Both Teams To Score | Full Time"}) is None
+    assert sync._market_kind({"desc": "Total Bookings Over/Under | Full Time"}) is None
+    assert sync._market_kind({"desc": "Total Corners Over/Under | Full Time"}) is None
+    assert sync._market_kind({"desc": "Over/Under | {home} | Full Time"}) is None
