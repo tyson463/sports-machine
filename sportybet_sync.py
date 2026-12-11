@@ -57,12 +57,18 @@ def _outcome_selection(outcome, home, away):
     return None
 
 def _market_kind(market):
-    """Identify only explicitly named full-time football markets."""
+    """Identify only supported full-time markets; never collapse specials into main markets."""
     desc = _norm(market.get("desc") or market.get("name"))
     market_id = str(market.get("id") or "")
-    if any(token in desc for token in ("first half", "1st half", "half time", "second half", "2nd half", "1up", "2up")):
+    if any(token in desc for token in (
+        "first half", "1st half", "half time", "second half", "2nd half",
+        "1up", "2up", "interval", "correct score", "exact",
+    )):
         return None
-    if desc.startswith("1x2") or desc in {"match result", "full time result", "fulltime result"}:
+    if market_id == "1" or desc in {
+        "1x2", "1x2 | full time", "1x2 full time",
+        "match result", "full time result",
+    }:
         return "1x2"
     if "both teams to score" in desc or "btts" in desc or "gg/ng" in desc or market_id == "29":
         return "both_teams_to_score"
@@ -70,10 +76,20 @@ def _market_kind(market):
         return "double_chance"
     if "draw no bet" in desc or desc == "dnb":
         return "draw_no_bet"
-    if any(token in desc for token in ("total goals", "over under", "over/under", "goals total", "match goals")) or market_id == "18":
+    if market_id == "18":
+        return "totals"
+    # BetPawa's full-time match-goals market. Exclude team, corner and card totals.
+    if desc in {
+        "over/under", "over/under | full time", "over/under full time",
+        "total goals", "total goals over/under | full time",
+        "total goals over under full time", "goals total", "match goals",
+    }:
+        return "totals"
+    if desc.startswith("total goals over/under") and not any(
+        token in desc for token in ("home", "away", "team", "first half", "second half")
+    ):
         return "totals"
     return None
-
 
 def _line_point(outcome, market):
     """Read a total-goals line from structured fields or an explicit label."""
