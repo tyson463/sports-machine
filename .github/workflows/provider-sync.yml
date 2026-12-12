@@ -17,6 +17,11 @@ on:
         required: false
         type: string
         default: ""
+      run_moviodds:
+        description: "Explicitly run MoviOdds bet365 basketball ingestion (separate from bookmaker booking-code verification)"
+        required: false
+        type: boolean
+        default: false
       run_the_odds_api:
         description: "Explicitly run The Odds API ingestion"
         required: false
@@ -59,11 +64,12 @@ jobs:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           THE_ODDS_API_ENABLED: ${{ vars.THE_ODDS_API_ENABLED || 'false' }}
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+          MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
           API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
           API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
         shell: bash
         run: |
-          if { [ -n "$THE_ODDS_API_KEY" ] && [ "$THE_ODDS_API_ENABLED" = "true" ]; } || [ -n "$ODDSPAPI_API_KEY" ] || { [ -n "$API_SPORTS_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; }; then
+          if { [ -n "$THE_ODDS_API_KEY" ] && [ "$THE_ODDS_API_ENABLED" = "true" ]; } || [ -n "$ODDSPAPI_API_KEY" ] || [ -n "$MOVIODDS_API_KEY" ] || { [ -n "$API_SPORTS_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; }; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
             echo "At least one provider can supply or transfer market data."
           else
@@ -71,6 +77,43 @@ jobs:
             echo "No usable market-data provider is configured."
           fi
  
+      - name: Check MoviOdds credential
+        id: moviodds_credentials
+        env:
+          MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
+        shell: bash
+        run: |
+          if [ -n "$MOVIODDS_API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "MoviOdds credential is configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "MoviOdds credential is absent; no request will be made."
+          fi
+
+      - name: Ingest MoviOdds basketball board
+        if: github.event_name == 'workflow_dispatch' && inputs.run_moviodds == true && steps.moviodds_credentials.outputs.configured == 'true'
+        env:
+          MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
+          MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba"}' }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+        run: python moviodds_sync.py
+
+      - name: Record skipped MoviOdds run
+        if: steps.moviodds_credentials.outputs.configured != 'true' || github.event_name != 'workflow_dispatch' || inputs.run_moviodds != true
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("moviodds_sync.json").write_text(json.dumps({
+              "provider": "moviodds",
+              "status": "not_requested_or_not_configured",
+              "events_received": 0,
+              "quotes_received": 0,
+              "message": "MoviOdds is opt-in and requires the manual run_moviodds switch plus MOVIODDS_API_KEY."
+          }, indent=2, sort_keys=True))
+          PY
+
       - name: Check provider credential
         id: credentials
         env:
@@ -602,6 +645,15 @@ jobs:
           done
           echo "Could not persist publication ledger after five merge-and-push attempts."
           exit 1
+
+      - name: Upload MoviOdds ingestion report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moviodds-ingestion-report
+          path: moviodds_sync.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload Telegram slip delivery report
         if: always()
