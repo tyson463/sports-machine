@@ -92,3 +92,21 @@ def test_unknown_sport_key_is_rejected_by_adapter_before_database_write(tmp_path
             fetcher=fake_fetcher,
         )
     assert not (tmp_path / "results.sqlite3").exists()
+
+
+def test_mismatched_feed_identity_is_rejected_before_database_write(tmp_path):
+    def fake_fetcher(**kwargs):
+        return {
+            "provider": "different_provider",
+            "sport_key": "soccer_epl",
+            "fetched_at": "2026-12-12T22:00:00Z",
+            "events": [],
+        }
+
+    with pytest.raises(ValueError, match="does not match"):
+        run_ingestion(
+            sport_key="soccer_epl",
+            db_path=tmp_path / "results.sqlite3",
+            fetcher=fake_fetcher,
+        )
+    assert not (tmp_path / "results.sqlite3").exists()
