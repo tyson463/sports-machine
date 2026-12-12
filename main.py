@@ -21,6 +21,7 @@ from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
 from premium_dashboard import premium_account_page
+from booking_provider_readiness import provider_readiness_report
 import premium_access as premium
 import premium_telegram as premium_telegram
 from sports_market_store import (
@@ -57,6 +58,13 @@ def home():
 @app.get("/health")
 def health():
     return {"healthy": True}
+
+
+@app.get("/booking-providers/readiness")
+def booking_providers_readiness(sport: str = ""):
+    """Return static provider readiness; never calls providers or authorizes a write."""
+    requested_sports = [item.strip() for item in sport.split(",") if item.strip()]
+    return provider_readiness_report(sports=requested_sports)
 
 
 @app.post("/booking-codes/convert")
