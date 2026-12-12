@@ -99,4 +99,4 @@ def test_fixture_congestion_ignores_matches_at_or_after_target():
 
     assert result["matches_previous_7_days"] == 0
     assert result["days_since_last_match"] is None
-    assert result["short_rest"] is False
+    assert result["short_rest"] is None
