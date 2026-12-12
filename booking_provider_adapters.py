@@ -25,7 +25,7 @@ class ManageBetCodesProvider:
             if any(marker in lowered for marker in (
                 "booking code was not verified by load-back",
                 "request failed",
-                "http 5",
+                "http 5", "invalid response", "returned no data object",
             )):
                 return ProviderAttempt.failure(
                     self.provider_id, AttemptStatus.AMBIGUOUS, message
@@ -86,6 +86,8 @@ class MyBetCodeProvider:
                 or "request failed" in lowered
                 or "http 5" in lowered
                 or "did not return a booking code" in lowered
+                or "returned no data object" in lowered
+                or "invalid response" in lowered
             ):
                 # A generation request may have reached the provider even when
                 # the response/load-back failed. Do not trigger a second engine.
@@ -115,6 +117,7 @@ class MyBetCodeProvider:
             if any(marker in lowered for marker in (
                 "code failed validity or exact-three-selection verification",
                 "request failed", "http 5", "did not return a booking code",
+                "returned no data object", "invalid response",
             )):
                 return ProviderAttempt.failure(
                     self.provider_id, AttemptStatus.AMBIGUOUS, message
