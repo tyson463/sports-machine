@@ -446,7 +446,22 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
         active_cooldowns = cooldowns["providers"].setdefault("Manage Bet Codes", {})
         for key in fansport_keys:
             key_id = _booking_key_id(key)
-            if key in blocked_keys["Manage Bet Codes"] or key_id in active_cooldowns:
+            if key in blocked_keys["Manage Bet Codes"]:
+                failures.append({
+                    "provider": "Manage Bet Codes",
+                    "key_id": key_id,
+                    "skip_reason": "blocked_after_provider_response_in_this_run",
+                    "error": "Key was blocked after an earlier provider response; no repeat request attempted.",
+                })
+                continue
+            if key_id in active_cooldowns:
+                failures.append({
+                    "provider": "Manage Bet Codes",
+                    "key_id": key_id,
+                    "cooldown_until": active_cooldowns[key_id],
+                    "skip_reason": "active_persisted_cooldown",
+                    "error": "Key is in a persisted cooldown; no provider request attempted.",
+                })
                 continue
             try:
                 booking = create_fansport_booking_code(slip, key)
@@ -482,7 +497,22 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
             active_cooldowns = cooldowns["providers"].setdefault("MyBetCode", {})
             for key in mybetcode_keys:
                 key_id = _booking_key_id(key)
-                if key in blocked_keys["MyBetCode"] or key_id in active_cooldowns:
+                if key in blocked_keys["MyBetCode"]:
+                    failures.append({
+                        "provider": "MyBetCode",
+                        "key_id": key_id,
+                        "skip_reason": "blocked_after_provider_response_in_this_run",
+                        "error": "Key was blocked after an earlier provider response; no repeat request attempted.",
+                    })
+                    continue
+                if key_id in active_cooldowns:
+                    failures.append({
+                        "provider": "MyBetCode",
+                        "key_id": key_id,
+                        "cooldown_until": active_cooldowns[key_id],
+                        "skip_reason": "active_persisted_cooldown",
+                        "error": "Key is in a persisted cooldown; no provider request attempted.",
+                    })
                     continue
                 try:
                     booking = create_mybetcode_booking_code(slip, key)
