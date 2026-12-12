@@ -149,3 +149,24 @@ def test_stops_destination_rotation_after_code_fails_loadback(monkeypatch):
     with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
         adapter.create_mybetcode_booking_code(slip, "secret", bookmakers=["sportybet:ke", "bangbet"])
     assert attempts == ["sportybet:ke"]
+
+
+def test_stops_destination_rotation_after_uncertain_generate_transport_failure(monkeypatch):
+    calls = []
+
+    def failed_request(path, api_key, payload=None, params=None, timeout=25):
+        calls.append((path, payload, params))
+        raise adapter.MyBetCodeError("MyBetCode request failed: connection reset")
+
+    monkeypatch.setattr(adapter, "_request", failed_request)
+    slip = {"legs": [
+        leg(),
+        leg("Liverpool", "Everton", selection="Liverpool"),
+        leg("Roma", "Lazio", selection="Roma"),
+    ]}
+    with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
+        adapter.create_mybetcode_booking_code(
+            slip, "secret", bookmakers=["sportybet:ke", "bangbet", "nairabet"]
+        )
+    assert len(calls) == 1
+    assert calls[0][0] == "/generate"

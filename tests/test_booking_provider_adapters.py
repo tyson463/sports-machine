@@ -98,3 +98,55 @@ def test_mybetcode_unsupported_sport_is_not_ambiguous(monkeypatch):
     result = MyBetCodeProvider().create_booking_code({"legs": []}, "secret")
     assert result.status is AttemptStatus.UNSUPPORTED
     assert result.stop_fallback is False
+
+
+def test_manage_bet_codes_transport_failure_is_ambiguous(monkeypatch):
+    import fansport_booking
+
+    def fail(*args):
+        raise fansport_booking.FanSportBookingError(
+            "Manage Bet Codes API request failed: connection reset"
+        )
+
+    monkeypatch.setattr(fansport_booking, "create_fansport_booking_code", fail)
+    result = ManageBetCodesProvider().create_booking_code({"legs": []}, "secret")
+    assert result.status is AttemptStatus.AMBIGUOUS
+    assert result.stop_fallback is True
+
+
+def test_manage_bet_codes_unexpected_exception_is_ambiguous(monkeypatch):
+    import fansport_booking
+
+    def fail(*args):
+        raise RuntimeError("unexpected transport-layer failure")
+
+    monkeypatch.setattr(fansport_booking, "create_fansport_booking_code", fail)
+    result = ManageBetCodesProvider().create_booking_code({"legs": []}, "secret")
+    assert result.status is AttemptStatus.AMBIGUOUS
+    assert result.stop_fallback is True
+
+
+def test_mybetcode_unexpected_exception_is_ambiguous(monkeypatch):
+    import mybetcode_booking
+
+    def fail(*args):
+        raise RuntimeError("unexpected transport-layer failure")
+
+    monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", fail)
+    result = MyBetCodeProvider().create_booking_code({"legs": []}, "secret")
+    assert result.status is AttemptStatus.AMBIGUOUS
+    assert result.stop_fallback is True
+
+
+def test_mybetcode_unsupported_market_remains_unsupported(monkeypatch):
+    import mybetcode_booking
+
+    def fail(*args):
+        raise mybetcode_booking.MyBetCodeError(
+            "MyBetCode does not support market 'cards'."
+        )
+
+    monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", fail)
+    result = MyBetCodeProvider().create_booking_code({"legs": []}, "secret")
+    assert result.status is AttemptStatus.UNSUPPORTED
+    assert result.stop_fallback is False
