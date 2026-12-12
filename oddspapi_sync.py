@@ -465,12 +465,14 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 sport_report["status"] = "not_attempted_quota_guard"
             report.update(
                 status="skipped_quota_guard",
-                quota_guard_required_requests=minimum_calls,
-                quota_guard_available_requests=budget,
+                quota_guard_required_requests=minimum_calls - 1,
+                quota_guard_available_requests=remaining,
+                quota_guard_total_plan_requests=minimum_calls,
                 message=(
-                    f"Insufficient remaining requests for the planned snapshot "
-                    f"({minimum_calls} required; {budget} available). "
-                    "No catalogue, fixture, or odds requests were made."
+                    f"Insufficient additional requests for the planned snapshot "
+                    f"({minimum_calls - 1} required after the account check; "
+                    f"{remaining} available). No catalogue, fixture, or odds "
+                    "requests were made."
                 ),
             )
             report["requests_made"] = 1
@@ -489,7 +491,14 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             max(0, min(int(max_odds_requests), per_sport_calls - 1)),
         )
         if odds_per_sport < 1:
-            report.update(status="skipped_quota_guard", message="Request budget leaves no safe odds lookups.")
+            for sport_report in report["sport_diagnostics"].values():
+                sport_report["status"] = "not_attempted_quota_guard"
+            report.update(
+                status="skipped_quota_guard",
+                quota_guard_required_requests=max(0, 1 + len(selected)),
+                quota_guard_available_requests=max(0, budget - 2),
+                message="Request budget leaves no safe odds lookups; remaining sports were not queried.",
+            )
             report["requests_made"] = 2
             Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
@@ -622,9 +631,9 @@ if __name__ == "__main__":
         print(
             "Quota guard:",
             result.get("quota_guard_available_requests", 0),
-            "available /",
+            "additional requests available /",
             result.get("quota_guard_required_requests", 0),
-            "required requests",
+            "additional requests required",
         )
     for sport, diagnostic in result.get("sport_diagnostics", {}).items():
         print(
