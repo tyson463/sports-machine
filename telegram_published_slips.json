@@ -17529,6 +17529,9 @@
       "fingerprint": "9167d4564180e5c2e0e8e85b5c4fb905334d2a42c7c2e07ffa117a1607f10fd6",
       "leg_results": [],
       "message_id": 147,
+      "message_ids": [
+        147
+      ],
       "published_at": "2026-12-12T19:27:49.539928+00:00",
       "result_notified": false,
       "settlement_status": "PENDING",
