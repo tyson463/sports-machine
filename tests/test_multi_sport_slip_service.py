@@ -474,7 +474,9 @@ def test_event_scan_uses_only_latest_observation_per_fixture(db):
          competition="eng_premier_league", a="Current Home", b="Current Away", market="1x2",
          outcomes=[("Current Home", 1.5, None), ("Current Away", 2.5, None), ("Draw", 3.5, None)])
 
-    result = build_multi_sport_slips(db, now=now)
+    # This test isolates event-observation selection; use a wider quote window
+    # so the one-hour-old snapshot remains eligible independently of the 15m default.
+    result = build_multi_sport_slips(db, now=now, max_quote_age_minutes=360)
     assert result["sport_coverage"]["football"]["events_in_horizon"] == 1
     assert result["candidate_pool"][0]["participant_a"] == "Current Home"
 
