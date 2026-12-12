@@ -288,3 +288,19 @@ def test_one_shot_and_retry_booking_workflows_require_manual_credit_approval():
         assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
     retry = (root / "retry-booking-from-candidate-artifact.yml").read_text(encoding="utf-8")
     assert "run-id: ${{ inputs.candidate_run_id }}" in retry
+
+
+def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
+    from pathlib import Path
+
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "moviodds-nba-refresh.yml"
+    ).read_text(encoding="utf-8")
+
+    assert 'cron: "*/15 * * * *"' in workflow
+    assert "python moviodds_sync.py" in workflow
+    assert "python push_provider_data.py" in workflow
+    assert 'QUOTE_FRESHNESS_MINUTES: "15"' in workflow
+    assert "telegram_slip_publisher.py" not in workflow
+    assert "ATTEMPT_BOOKING_CODE" not in workflow
