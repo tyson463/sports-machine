@@ -1,7 +1,9 @@
 import csv
 import glob
 import io
+import json
 import os
+import sqlite3
 from datetime import datetime, timedelta
 
 from fixture_identity import fixture_identity
@@ -13,8 +15,11 @@ WINDOW_DAYS = 3
 TOP_COUNT = 20
 
 
-def load_results():
-    """Load settled results, quarantining any fixture with conflicting scores."""
+def load_results(tracker_db=None):
+    """Load CSV and tracked results, quarantining disputed fixture identities.
+
+    The tracker database is read only and is never created by a reporting run.
+    """
     results = {}
     conflicted = set()
 
@@ -50,6 +55,44 @@ def load_results():
 
     for key, outcome in load_extra_results().items():
         add_result(key, outcome)
+
+    tracker_db = tracker_db or os.environ.get(
+        "SPORTS_MACHINE_RESULTS_DB", "sports_machine_results.sqlite3"
+    )
+    if os.path.isfile(tracker_db):
+        # Read directly rather than calling result_status(), whose public
+        # helper initializes the schema when used with a new writable DB.
+        uri = "file:" + os.path.abspath(tracker_db).replace("?", "%3f") + "?mode=ro"
+        connection = sqlite3.connect(uri, uri=True)
+        try:
+            rows = connection.execute(
+                """SELECT fixture_key, outcome, home_goals, away_goals
+                   FROM result_observations ORDER BY observed_at, id"""
+            ).fetchall()
+        except sqlite3.Error as error:
+            raise RuntimeError(
+                f"Unable to read results tracker database {tracker_db!r}: {error}"
+            ) from error
+        finally:
+            connection.close()
+
+        tracked = {}
+        for fixture_key, outcome, home_goals, away_goals in rows:
+            try:
+                identity = fixture_identity(*json.loads(fixture_key))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            item = tracked.setdefault(identity, {"outcomes": set(), "scores": set()})
+            item["outcomes"].add(outcome)
+            if home_goals is not None and away_goals is not None:
+                item["scores"].add((home_goals, away_goals))
+
+        for identity, item in tracked.items():
+            if len(item["outcomes"]) != 1 or len(item["scores"]) > 1:
+                results.pop(identity, None)
+                conflicted.add(identity)
+                continue
+            add_result(identity, next(iter(item["outcomes"])))
     return results
 
 
