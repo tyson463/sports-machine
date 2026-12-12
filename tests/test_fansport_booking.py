@@ -392,3 +392,30 @@ def test_fight_winner_market_alias_includes_bookmaker_winner_markets():
 
 def test_team_key_maps_az_alkmaar_bookmaker_alias():
     assert fb._team_key("AZ Alkmaar") == fb._team_key("Alkmaar")
+
+
+def test_stops_bookmaker_rotation_after_unverified_booking_write(monkeypatch):
+    attempts = []
+    monkeypatch.setattr(
+        fb, "_request",
+        lambda path, key, payload=None, timeout=25: {
+            "regular_credits": {"remaining": 5},
+            "api_credits": {"total_remaining": 0},
+            "charge_order": "plan_only",
+        },
+    )
+    monkeypatch.setattr(
+        fb, "_kenya_bookmaker_targets",
+        lambda key: [("sportybet_ke", "SportyBet Kenya"), ("betpawa", "BetPawa")],
+    )
+    def failed_write(slip, key, bookmaker_key, bookmaker_name):
+        attempts.append(bookmaker_key)
+        raise fb.FanSportBookingError(
+            f"{bookmaker_name} booking code was not verified by load-back."
+        )
+    monkeypatch.setattr(fb, "_create_code_for_bookmaker", failed_write)
+
+    with pytest.raises(fb.FanSportBookingError, match="No configured bookmaker produced a verified code"):
+        fb.create_fansport_booking_code(sample_slip(), "secret")
+
+    assert attempts == ["sportybet_ke"]
