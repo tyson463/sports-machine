@@ -17282,16 +17282,17 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "updated_at": "2026-12-12T21:26:34.957462+00:00"
     }
   ],
-  "last_run_added_count": 1,
+  "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-12T21:20:57.568731+00:00",
-  "queue_added_count": 1,
+  "last_source_generated_at": "2026-12-12T21:26:33.208595+00:00",
+  "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 1,
-  "updated_at": "2026-12-12T21:21:00.001061+00:00",
+  "updated_at": "2026-12-12T21:26:34.957462+00:00",
   "version": 1
 }
