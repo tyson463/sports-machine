@@ -14,7 +14,7 @@ from typing import FrozenSet, Optional, Tuple
 class ProviderSpec:
     provider_id: str
     display_name: str
-    role: str  # booking_engine | conversion
+    role: str  # booking_engine | conversion | planned
     independence_group: str
     env_enabled: str
     env_credentials: Tuple[str, ...]
@@ -69,21 +69,21 @@ PROVIDERS = (
     ProviderSpec(
         provider_id="betpawa_direct_ke",
         display_name="BetPawa Direct Kenya",
-        role="booking_engine",
+        role="planned",
         independence_group="betpawa_direct_ke",
         env_enabled="BETPAWA_DIRECT_BOOKING_ENABLED",
-        env_credentials=("BETPAWA_DIRECT_API_KEY",),
-        sports=frozenset({"football"}),
+        env_credentials=(),
+        sports=frozenset(),
         notes="Direct integration remains opt-in and subject to operator permission and verification.",
     ),
     ProviderSpec(
         provider_id="sportybet_direct_ke",
         display_name="SportyBet Direct Kenya",
-        role="booking_engine",
+        role="planned",
         independence_group="sportybet_direct_ke",
         env_enabled="SPORTYBET_DIRECT_BOOKING_ENABLED",
-        env_credentials=("SPORTYBET_DIRECT_API_KEY",),
-        sports=frozenset({"football", "basketball"}),
+        env_credentials=(),
+        sports=frozenset(),
         notes="Direct integration remains disabled pending regional/API verification.",
     ),
     ProviderSpec(
