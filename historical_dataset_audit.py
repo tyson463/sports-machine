@@ -3,6 +3,7 @@
 This is a data-readiness check, not a prediction or performance claim.
 """
 from collections import defaultdict
+from datetime import date, datetime
 from math import isfinite
 
 OUTCOMES = ("home", "draw", "away")
@@ -17,9 +18,9 @@ def _normalise_fixture_part(value):
 def _normalise_fixture_key(key):
     if not isinstance(key, (tuple, list)) or len(key) != 3:
         return None
-    date, home, away = key
+    date_value, home, away = key
     parts = (
-        _normalise_fixture_part(date),
+        _normalise_fixture_part(date_value),
         _normalise_fixture_part(home),
         _normalise_fixture_part(away),
     )
@@ -29,15 +30,42 @@ def _normalise_fixture_key(key):
 def _valid_probability_vector(row):
     values = []
     for key in ("home_prob", "draw_prob", "away_prob"):
-        value = row.get(key)
         try:
-            number = float(value)
+            number = float(row.get(key))
         except (TypeError, ValueError):
             return False
         if not isfinite(number) or number < 0 or number > 1:
             return False
         values.append(number)
     return abs(sum(values) - 1.0) <= 0.02
+
+
+def _forecast_timing(row, match_date):
+    """Classify only what date-level archive metadata can prove.
+
+    Same-day forecasts cannot be verified as pre-kickoff without a kickoff
+    timestamp, so they are deliberately not counted as verified pre-match.
+    """
+    raw = row.get("picked_at")
+    if not isinstance(raw, str) or not raw.strip():
+        return "missing"
+    try:
+        value = raw.strip()
+        if value.upper().endswith(" UTC"):
+            value = value[:-4] + "+00:00"
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        forecast_day = parsed.date()
+    except ValueError:
+        return "invalid"
+    try:
+        fixture_day = date.fromisoformat(str(match_date))
+    except ValueError:
+        return "invalid"
+    if forecast_day < fixture_day:
+        return "pre_match_date_verified"
+    if forecast_day == fixture_day:
+        return "same_day_timing_unverified"
+    return "after_match_date"
 
 
 def audit_historical_dataset(rows, results):
@@ -59,22 +87,26 @@ def audit_historical_dataset(rows, results):
     fixtures = defaultdict(list)
     malformed = 0
     valid_probability_rows = 0
+    timing_counts = defaultdict(int)
 
     for row in rows:
         if not isinstance(row, dict):
             malformed += 1
             continue
-        date, home, away = (
+        date_value, home, away = (
             row.get("match_date"), row.get("home"), row.get("away")
         )
-        key = _normalise_fixture_key((date, home, away))
+        key = _normalise_fixture_key((date_value, home, away))
         if key is None:
             malformed += 1
             continue
         valid_probs = _valid_probability_vector(row)
         valid_probability_rows += int(valid_probs)
+        timing = _forecast_timing(row, date_value)
+        timing_counts[timing] += 1
         fixtures[key].append({
             "valid_probabilities": valid_probs,
+            "timing": timing,
             "model_version": str(row.get("model_version") or ""),
             "probability_vector": tuple(
                 str(row.get(field)) for field in
@@ -84,6 +116,10 @@ def audit_historical_dataset(rows, results):
 
     settled_fixture_count = 0
     matched_valid_predictions = 0
+    verified_pre_match_predictions = 0
+    same_day_unverified_settled = 0
+    post_match_forecasts_settled = 0
+    missing_or_invalid_timing_settled = 0
     missing_results = 0
     invalid_result_values = 0
     conflicting_result_groups = 0
@@ -95,7 +131,10 @@ def audit_historical_dataset(rows, results):
             missing_results += 1
             continue
         valid_outcomes = observed_results.intersection(OUTCOMES)
-        has_invalid = any(str(value).startswith("__INVALID__:") for value in observed_results)
+        has_invalid = any(
+            str(value).startswith("__INVALID__:")
+            for value in observed_results
+        )
         if has_invalid:
             invalid_result_values += 1
         if len(valid_outcomes) > 1 or (has_invalid and valid_outcomes):
@@ -114,8 +153,21 @@ def audit_historical_dataset(rows, results):
         if len(signatures) > 1:
             ambiguous_prediction_fixtures += 1
             continue
-        if any(record["valid_probabilities"] for record in records):
-            matched_valid_predictions += 1
+        valid_records = [
+            record for record in records if record["valid_probabilities"]
+        ]
+        if not valid_records:
+            continue
+        matched_valid_predictions += 1
+        timings = {record["timing"] for record in valid_records}
+        if "pre_match_date_verified" in timings:
+            verified_pre_match_predictions += 1
+        elif "same_day_timing_unverified" in timings:
+            same_day_unverified_settled += 1
+        elif "after_match_date" in timings:
+            post_match_forecasts_settled += 1
+        else:
+            missing_or_invalid_timing_settled += 1
 
     duplicate_fixtures = {
         key: records for key, records in fixtures.items() if len(records) > 1
@@ -129,31 +181,35 @@ def audit_historical_dataset(rows, results):
         if len(signatures) > 1:
             conflicting_probability_records += 1
 
-    total_fixtures = len(fixtures)
     return {
         "status": (
-            "ready_for_review" if matched_valid_predictions >= 100
+            "ready_for_review" if verified_pre_match_predictions >= 100
             else "insufficient_historical_data"
         ),
         "archived_rows": len(rows),
         "malformed_rows": malformed,
         "malformed_result_keys": malformed_result_keys,
-        "unique_fixtures": total_fixtures,
+        "unique_fixtures": len(fixtures),
         "duplicate_fixture_groups": len(duplicate_fixtures),
         "conflicting_duplicate_groups": conflicting_probability_records,
         "ambiguous_prediction_fixtures": ambiguous_prediction_fixtures,
         "valid_probability_rows": valid_probability_rows,
+        "forecast_timing_counts": dict(timing_counts),
         "settled_fixtures": settled_fixture_count,
         "matched_valid_predictions": matched_valid_predictions,
+        "verified_pre_match_predictions": verified_pre_match_predictions,
+        "same_day_timing_unverified_settled": same_day_unverified_settled,
+        "post_match_forecasts_settled": post_match_forecasts_settled,
+        "missing_or_invalid_timing_settled": missing_or_invalid_timing_settled,
         "fixtures_missing_results": missing_results,
         "invalid_result_values": invalid_result_values,
         "conflicting_result_groups": conflicting_result_groups,
         "minimum_sample_target": 100,
         "warning": (
-            "This audit checks coverage only. Before evaluating performance, "
-            "deduplicate fixtures, preserve forecast timestamps, verify that "
-            "each forecast predates kickoff, split chronologically, and compare "
-            "against bookmaker probabilities."
+            "This audit checks coverage only. Date-only archives cannot prove "
+            "that a same-day forecast preceded kickoff. A valid backtest needs "
+            "kickoff timestamps, forecast timestamps, chronological holdouts, "
+            "fixture deduplication and bookmaker baselines."
         ),
     }
 
@@ -166,7 +222,12 @@ def format_audit(report):
         f"Unique fixtures: {report['unique_fixtures']}",
         f"Valid probability rows: {report['valid_probability_rows']}",
         f"Settled fixtures: {report['settled_fixtures']}",
-        f"Valid settled predictions: {report['matched_valid_predictions']}",
+        f"Matched valid predictions: {report['matched_valid_predictions']}",
+        f"Verified pre-match predictions: {report['verified_pre_match_predictions']}",
+        f"Same-day timing unverified: {report['same_day_timing_unverified_settled']}",
+        f"Post-match forecasts excluded: {report['post_match_forecasts_settled']}",
+        f"Missing/invalid timing: {report['missing_or_invalid_timing_settled']}",
+        f"Forecast timestamp counts: {report['forecast_timing_counts']}",
         f"Missing results: {report['fixtures_missing_results']}",
         f"Malformed rows: {report['malformed_rows']}",
         f"Malformed result keys: {report['malformed_result_keys']}",
@@ -175,7 +236,7 @@ def format_audit(report):
         f"Ambiguous prediction fixtures excluded: {report['ambiguous_prediction_fixtures']}",
         f"Conflicting result groups: {report['conflicting_result_groups']}",
         f"Invalid result values: {report['invalid_result_values']}",
-        f"Minimum review target: {report['minimum_sample_target']}",
+        f"Minimum verified sample target: {report['minimum_sample_target']}",
         "",
         report["warning"],
     ]
