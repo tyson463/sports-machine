@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sports-machine-pipeline-ledger
+  group: sports-machine-moviodds-refresh
   cancel-in-progress: false
 
 jobs:
