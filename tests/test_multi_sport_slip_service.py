@@ -135,6 +135,21 @@ def test_sports_without_fresh_quotes_are_reported_not_fabricated(db):
     assert result["automated_bet_placement"] is False
 
 
+
+def test_rejects_quotes_older_than_15_minutes_by_default(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="nba-just-stale", sport="basketball", competition="nba",
+        a="Boston Celtics", b="New York Knicks", market="moneyline",
+        outcomes=[("Boston Celtics", 1.7, None), ("New York Knicks", 2.2, None)],
+        age=16, provider="moviodds", bookmakers=("bet365",),
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+
+    assert result["candidate_pool"] == []
+    assert result["sport_coverage"]["basketball"]["qualified_candidates"] == 0
+
 def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="ukraine", sport="football", competition="eng_premier_league",
