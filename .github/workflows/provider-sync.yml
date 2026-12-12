@@ -22,6 +22,11 @@ on:
         required: false
         type: boolean
         default: false
+      attempt_booking_code:
+        description: "Allow booking-code creation for this run (a successful Manage Bet Codes booking consumes 2 credits)"
+        required: false
+        type: boolean
+        default: false
       run_the_odds_api:
         description: "Explicitly run The Odds API ingestion"
         required: false
@@ -586,6 +591,7 @@ jobs:
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
+          ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           MAX_QUOTE_AGE_MINUTES: "15"
           SLIPS_JSON: automatic_multi_sport_slips.json
