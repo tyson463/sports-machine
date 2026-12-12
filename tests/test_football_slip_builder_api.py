@@ -32,9 +32,12 @@ def test_football_slip_builder_returns_complete_proposals():
     result = response.json()
     assert result["status"] == "proposed"
     assert result["counts"]["odds_target"]["generated"] == 10
-    assert result["counts"]["exact_ten"]["generated"] == 10
+    assert result["counts"]["exact_ten"]["generated"] == 0
+    assert result["counts"]["exact_ten"]["enabled"] is False
     assert all(slip["approval_required"] for slip in result["slips"])
     assert all(not slip["automated_bet_placement"] for slip in result["slips"])
+    assert all(slip["probability_status"] == "experimental_unvalidated_estimate" for slip in result["slips"])
+    assert all(slip["leg_count"] <= 5 for slip in result["slips"])
 
 
 def test_football_slip_builder_never_forces_bad_day_slips():
