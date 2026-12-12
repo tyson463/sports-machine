@@ -86,7 +86,7 @@ def test_local_generator_can_choose_goal_market_over_straight_win(tmp_path, monk
             for selection, odds in (("Over", 1.40), ("Under", 3.20)):
                 record_market_quote(connection, {
                     "event_id": event_id,
-                    "competition_id": "eng_premier_league",
+                    "competition_id": f"test_comp_{index}",
                     "sport": "football",
                     "market": "totals",
                     "selection": selection,
