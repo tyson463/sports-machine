@@ -54,12 +54,12 @@ def load_results():
 
 
 def show(lines):
-    text = "\\n".join(lines)
+    text = "\n".join(lines)
     print(text)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as handle:
-            handle.write(text + "\\n")
+            handle.write(text + "\n")
 
 
 def main():
