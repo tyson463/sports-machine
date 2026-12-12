@@ -154,7 +154,9 @@ def build_slips(rows, today):
         odds_candidates, ODDS_TARGET_SLIPS, odds_uses, MAX_USES
     )
 
-    # Long exact-ten accumulators are intentionally disabled. The builder\n    # returns only smaller odds-target proposals and never pads a weak pool.\n    return odds_slips
+    # Long exact-ten accumulators are intentionally disabled.
+    # Return only smaller odds-target proposals; never pad a weak pool.
+    return odds_slips
 
 
 def describe(number, slip):
