@@ -71,7 +71,7 @@ jobs:
               raise SystemExit("MoviOdds sync did not complete.")
           has_data = int(report.get("events_received", 0)) > 0 or int(report.get("quotes_received", 0)) > 0
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"has_data={'true' if has_data else 'false'}\\n")
+              output.write(f"has_data={'true' if has_data else 'false'}\n")
           print("MoviOdds events:", report.get("events_received", 0))
           print("Fresh bet365 quotes:", report.get("quotes_received", 0))
           print("Ignored unmapped leagues:", report.get("ignored_leagues", []))
@@ -106,10 +106,10 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \\
-            --retry 3 --retry-all-errors --retry-delay 5 \\
-            -H "Cache-Control: no-cache" \\
-            "${SPORTS_MACHINE_API_URL%/}/sports/data/health?moviodds_run=${GITHUB_RUN_ID}" \\
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/sports/data/health?moviodds_run=${GITHUB_RUN_ID}" \
             -o deployed_storage_health.json
           python - <<'PY'
           import json
@@ -141,7 +141,7 @@ jobs:
               "- Paid provider requests: **0**",
           ]
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write("\\n".join(lines) + "\\n")
+              summary.write("\n".join(lines) + "\n")
           PY
 
       - name: Upload sanitized NBA refresh diagnostics
