@@ -1,10 +1,17 @@
 name: Retry FanSport Booking Code from Fresh Candidate Snapshot
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/retry-booking-from-candidate-artifact.yml"
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: "GitHub Actions run ID containing the fresh candidate artifact"
+        required: true
+        type: string
+      attempt_booking_code:
+        description: "Explicitly authorize a booking-code attempt (a successful Manage Bet Codes booking consumes 2 credits)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -16,6 +23,7 @@ concurrency:
 
 jobs:
   verify-book-and-send:
+    if: github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -26,7 +34,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: one-shot-booking-code-delivery
-          run-id: 48414548455
+          run-id: ${{ inputs.candidate_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ./source
 
@@ -156,6 +164,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}
+          MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json

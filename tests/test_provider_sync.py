@@ -254,3 +254,37 @@ def test_provider_sync_requires_explicit_booking_credit_approval():
     assert "type: boolean" in input_block
     assert "default: false" in input_block
     assert "ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}" in workflow
+
+
+def test_continuous_publisher_requires_manual_booking_credit_approval_and_fresh_quotes():
+    from pathlib import Path
+
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "continuous-slip-builder.yml"
+    ).read_text(encoding="utf-8")
+
+    input_block = workflow.split("      attempt_booking_code:", 1)[1].split("\n\npermissions:", 1)[0]
+    assert "type: boolean" in input_block
+    assert "default: false" in input_block
+    assert workflow.count(
+        "ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}"
+    ) == 2
+    assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
+    assert "max_quote_age_minutes=15&horizon_hours=72" in workflow
+
+
+def test_one_shot_and_retry_booking_workflows_require_manual_credit_approval():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    for filename in ("one-shot-booking-code.yml", "retry-booking-from-candidate-artifact.yml"):
+        workflow = (root / filename).read_text(encoding="utf-8")
+        assert "workflow_dispatch:" in workflow
+        assert "type: boolean" in workflow
+        assert "default: false" in workflow
+        assert "inputs.attempt_booking_code == true" in workflow
+        assert "ATTEMPT_BOOKING_CODE:" in workflow
+        assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
+    retry = (root / "retry-booking-from-candidate-artifact.yml").read_text(encoding="utf-8")
+    assert "run-id: ${{ inputs.candidate_run_id }}" in retry
