@@ -11,7 +11,7 @@ def test_fansport_is_not_counted_as_independent_from_manage_bet_codes():
 def test_conversion_provider_is_not_a_booking_engine():
     assert registry.get_provider("argbet_melbet_conversion").role == "conversion"
     assert registry.configured_providers(role="booking_engine", environ={
-        "ARGBET_CONVERSION_ENABLED": "true", "ARGBET_API_KEY": "secret",
+        "ATTEMPT_BOOKING_CODE": "true", "ARGBET_API_KEY": "secret",
     }) == []
 
 
@@ -32,7 +32,7 @@ def test_existing_plural_key_configuration_is_recognized():
         "FANSPORT_MBC_API_KEYS": "key-one,key-two",
     })
     assert mybetcode.configured({
-        "MYBETCODE_ENABLED": "true", "MYBETCODE_API_KEYS": "key-one,key-two",
+        "ATTEMPT_BOOKING_CODE": "true", "MYBETCODE_API_KEYS": "key-one,key-two",
     })
 
 
