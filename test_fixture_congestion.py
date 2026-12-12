@@ -76,3 +76,12 @@ def test_rejects_timezone_missing():
     except ValueError:
         assert True
       
+
+
+def test_missing_history_is_unknown_not_no_short_rest():
+    result = analyze_fixture_congestion(
+        [], "Arsenal", "2026-12-03T18:00:00Z"
+    )
+
+    assert result["days_since_last_match"] is None
+    assert result["short_rest"] is None
