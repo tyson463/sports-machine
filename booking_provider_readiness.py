@@ -52,14 +52,20 @@ def provider_readiness_report(environ=None, sports=None):
             "credentials_present": credentials_present,
             "write_gate_enabled": write_gate_enabled,
             "supports_requested_sports": supported,
+            "sport_capability_scope": "declared_sport_allowlist_only",
+            "market_support": "not_checked",
+            "bookmaker_destination_support": "not_checked",
+            "fixture_and_selection_mapping": "not_checked",
             "supported_sports": sorted(spec.sports),
             "requested_sports": list(requested_sports),
             "affordability": "not_checked",
             "live_health": "not_checked",
             "booking_write_authorized": False,
             "notes": (
-                "Static configuration only; no provider API was contacted. "
-                "A separate authorised preflight is required before any write."
+                "Static configuration and declared sport allowlist only; market, "
+                "bookmaker destination, fixture and selection compatibility "
+                "are not checked. No provider API was contacted. A separate "
+                "authorised preflight is required before any write."
             ),
             "minimum_credits_per_success": (
                 2 if spec.provider_id == "manage_bet_codes" else None
