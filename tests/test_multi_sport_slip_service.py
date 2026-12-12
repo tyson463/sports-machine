@@ -59,6 +59,39 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
     assert slip["approval_required"] is True
 
 
+def test_bet365_only_basketball_is_an_explicit_single_book_candidate(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="moviodds-nba", sport="basketball", competition="nba",
+        a="Boston Celtics", b="New York Knicks", market="moneyline",
+        outcomes=[("Boston Celtics", 1.7, None), ("New York Knicks", 2.2, None)],
+        provider="moviodds", bookmakers=("bet365",),
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["bookmaker_count"] == 1
+    assert candidate["bookmakers"] == ["bet365"]
+    assert candidate["probability_source"] == "single_bookmaker_no_vig_implied_probability"
+    assert result["sport_coverage"]["basketball"]["qualified_candidates"] == 1
+
+
+def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="unverified-nba", sport="basketball", competition="nba",
+        a="Boston Celtics", b="New York Knicks", market="moneyline",
+        outcomes=[("Boston Celtics", 1.7, None), ("New York Knicks", 2.2, None)],
+        provider="unverified", bookmakers=("book_a",),
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+
+    assert result["candidate_pool"] == []
+
+
 def test_two_distinct_qualified_fixtures_do_not_produce_a_short_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
