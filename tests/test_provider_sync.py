@@ -271,6 +271,7 @@ def test_continuous_publisher_requires_manual_booking_credit_approval_and_fresh_
         "ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}"
     ) == 2
     assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
+    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in workflow
     assert "max_quote_age_minutes=15&horizon_hours=72" in workflow
 
 
@@ -305,3 +306,13 @@ def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
     assert 'QUOTE_FRESHNESS_MINUTES: "15"' in workflow
     assert "telegram_slip_publisher.py" not in workflow
     assert "ATTEMPT_BOOKING_CODE" not in workflow
+
+
+def test_provider_sync_and_one_shot_limit_approved_booking_to_one_message():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    provider = (root / "provider-sync.yml").read_text(encoding="utf-8")
+    one_shot = (root / "one-shot-booking-code.yml").read_text(encoding="utf-8")
+    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in provider
+    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in one_shot
