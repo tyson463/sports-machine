@@ -442,7 +442,8 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     if not fansport_keys:
         failures.append({"provider": "Manage Bet Codes", "error": "API key is not configured."})
     else:
-        from fansport_booking import create_fansport_booking_code
+        from booking_provider_adapters import ManageBetCodesProvider
+        provider_adapter = ManageBetCodesProvider()
         active_cooldowns = cooldowns["providers"].setdefault("Manage Bet Codes", {})
         for key in fansport_keys:
             key_id = _booking_key_id(key)
@@ -464,18 +465,14 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                 })
                 continue
             try:
-                booking = create_fansport_booking_code(slip, key)
-                booking["provider"] = "Manage Bet Codes"
-                break
-            except Exception as error:
-                safe_error = _safe_booking_error(error)
+                attempt = provider_adapter.create_booking_code(slip, key)
+                if attempt.verified:
+                    booking = dict(attempt.booking)
+                    break
+                safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
                 failures.append({"provider": "Manage Bet Codes", "error": safe_error})
-                if "booking code was not verified by load-back" in safe_error.lower():
-                    booking = {
-                        "verified": False,
-                        "error": safe_error,
-                        "stop_run": True,
-                    }
+                if attempt.stop_fallback:
+                    booking = {"verified": False, "error": safe_error, "stop_run": True}
                     break
                 if any(marker in safe_error for marker in (
                     "HTTP 401", "HTTP 403", "HTTP 429", "usable credit(s) remaining",
@@ -493,7 +490,8 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
         if not mybetcode_keys:
             failures.append({"provider": "MyBetCode", "error": "API key is not configured."})
         else:
-            from mybetcode_booking import create_mybetcode_booking_code
+            from booking_provider_adapters import MyBetCodeProvider
+            provider_adapter = MyBetCodeProvider()
             active_cooldowns = cooldowns["providers"].setdefault("MyBetCode", {})
             for key in mybetcode_keys:
                 key_id = _booking_key_id(key)
@@ -515,17 +513,14 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                     })
                     continue
                 try:
-                    booking = create_mybetcode_booking_code(slip, key)
-                    break
-                except Exception as error:
-                    safe_error = _safe_booking_error(error)
+                    attempt = provider_adapter.create_booking_code(slip, key)
+                    if attempt.verified:
+                        booking = dict(attempt.booking)
+                        break
+                    safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
                     failures.append({"provider": "MyBetCode", "error": safe_error})
-                    if "code failed validity or exact-three-selection verification" in safe_error.lower():
-                        booking = {
-                            "verified": False,
-                            "error": safe_error,
-                            "stop_run": True,
-                        }
+                    if attempt.stop_fallback:
+                        booking = {"verified": False, "error": safe_error, "stop_run": True}
                         break
                     if any(marker in safe_error for marker in (
                         "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
