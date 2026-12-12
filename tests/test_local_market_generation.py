@@ -9,7 +9,7 @@ from sports_market_store import connect, initialize, record_event, record_market
 def _event(event_id, now, home, away):
     return {
         "event_id": event_id,
-        "competition_id": f"test_comp_{index}",
+        "competition_id": "eng_premier_league",
         "sport": "football",
         "start_time": (now + timedelta(hours=24)).isoformat(),
         "participant_a": home,
