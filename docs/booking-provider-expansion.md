@@ -47,3 +47,25 @@ provider's official API documentation, Kenya availability, licensing/permissions
 terms for automated code creation, pricing, rate limits, and support for code
 verification. Obtain qualified Kenyan legal review for the proposed commercial
 product and its gambling-related functionality.
+
+
+## Read-only readiness report
+
+The API endpoint `GET /booking-providers/readiness` reports local booking-engine
+configuration and declared sport capabilities. An optional comma-separated
+`sport` query parameter filters capability assessment, for example
+`?sport=football,basketball`.
+
+This endpoint is intentionally static:
+- it makes zero external provider requests;
+- it does not call quota or usage endpoints;
+- it does not reveal credential values;
+- live health and affordability are reported as `not_checked`;
+- it never authorizes a booking write, even when credentials and the write
+  feature flag are configured.
+
+Manage Bet Codes documents a cost of two credits for a successful booking.
+The report exposes that known minimum but does not claim that the current
+balance is sufficient. MyBetCode usage/limit probes are not called because
+authenticated requests consume provider quota. Any future live preflight
+must be separately authorised and must preserve the no-write boundary.
