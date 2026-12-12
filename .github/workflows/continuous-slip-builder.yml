@@ -448,7 +448,7 @@ jobs:
 
       - name: Publish fresh, non-duplicate three-leg slips
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true'
+        if: steps.credentials.outputs.configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -461,7 +461,7 @@ jobs:
           REQUIRE_VERIFIED_BOOKING_CODE: "false"
           ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
           MAX_QUOTE_AGE_MINUTES: "15"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: "3"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
