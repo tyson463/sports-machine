@@ -17,13 +17,8 @@ BASE_URL = "https://moviodds.com"
 PROVIDER_ID = "moviodds"
 # Conservative, documented market names only. Unknown names are ignored.
 MARKET_MAP = {
-    "game: to win": ("moneyline", "label"),
-    "game winner": ("moneyline", "label"),
-    "to win match": ("match_winner", "label"),
-    "game: total": ("game_totals", "total"),
-    "game total": ("game_totals", "total"),
-    "game totals": ("game_totals", "total"),
-    "total points": ("game_totals", "total"),
+    "game: to win": ("moneyline", "side"),
+    "to win": ("moneyline", "side"),
 }
 
 
@@ -95,18 +90,15 @@ def _market_quote(match, raw, competition_id, sport, server_time):
         odds = float(raw.get("odds_dec"))
     except (TypeError, ValueError):
         return None
-    if kind == "label":
-        selection = str(raw.get("label") or "").strip()
+    if kind == "side":
+        # MoviOdds documents grid markets as selection in side and market in line.
+        selection = str(raw.get("side") or "").strip()
         point = None
+        line_name = str(raw.get("line") or "").strip().casefold()
+        if line_name and "to win" not in line_name:
+            return None
     else:
-        selection = str(raw.get("side") or "").strip().casefold()
-        line = raw.get("line")
-        try:
-            point = float(line)
-        except (TypeError, ValueError):
-            return None
-        if selection not in {"over", "under"}:
-            return None
+        return None
     if not selection:
         return None
     quote = {
