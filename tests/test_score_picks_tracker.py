@@ -25,11 +25,12 @@ def add_result(connection, *, source, outcome="home", score=(2, 0)):
 
 
 def test_scorecard_loads_results_from_existing_tracker_database(tmp_path, monkeypatch):
-    database = tmp_path / "results.sqlite3"
+    database = tmp_path / "sports_machine_results.sqlite3"
     connection = make_db(database)
     add_result(connection, source="espn:soccer_epl")
     connection.close()
 
+    monkeypatch.delenv("SPORTS_MACHINE_RESULTS_DB", raising=False)
     monkeypatch.chdir(tmp_path)
     results = load_results()
 
