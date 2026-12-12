@@ -3,6 +3,8 @@
 import json
 from datetime import datetime
 
+from fixture_identity import fixture_identity
+
 
 OUTCOMES = {"home", "draw", "away"}
 
@@ -46,14 +48,12 @@ def record_result(connection, *, match_date, home, away, outcome,
                   source, observed_at, home_goals=None, away_goals=None,
                   source_url=None):
     initialize_results_tracker(connection)
-    if not all(isinstance(v, str) and v.strip()
-               for v in (match_date, home, away, source)):
-        raise ValueError("match_date, home, away, and source are required")
-    if home.strip().casefold() == away.strip().casefold():
-        raise ValueError("Home and away teams must be different")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("source is required")
     if outcome not in OUTCOMES:
         raise ValueError("outcome must be home, draw, or away")
     timestamp = _timestamp(observed_at)
+    identity = fixture_identity(match_date, home, away)
 
     scores_supplied = home_goals is not None or away_goals is not None
     if scores_supplied:
@@ -70,18 +70,13 @@ def record_result(connection, *, match_date, home, away, outcome,
         if score_outcome != outcome:
             raise ValueError("Outcome conflicts with the supplied score")
 
-    fixture = {
-        "match_date": match_date,
-        "home": home.strip(),
-        "away": away.strip(),
-    }
-    fixture_key = json.dumps(fixture, sort_keys=True, separators=(",", ":"))
+    fixture_key = json.dumps(identity, separators=(",", ":"))
     connection.execute(
         """INSERT INTO result_observations
         (fixture_key, match_date, home, away, outcome, home_goals, away_goals,
          source, source_url, observed_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (fixture_key, match_date, home.strip(), away.strip(), outcome,
+        (fixture_key, identity[0], home.strip(), away.strip(), outcome,
          home_goals, away_goals, source.strip(), source_url, timestamp),
     )
     connection.commit()
@@ -90,12 +85,9 @@ def record_result(connection, *, match_date, home, away, outcome,
 
 def result_status(connection, *, match_date, home, away):
     initialize_results_tracker(connection)
-    fixture = {
-        "match_date": match_date,
-        "home": home.strip(),
-        "away": away.strip(),
-    }
-    fixture_key = json.dumps(fixture, sort_keys=True, separators=(",", ":"))
+    fixture_key = json.dumps(
+        fixture_identity(match_date, home, away), separators=(",", ":")
+    )
     rows = connection.execute(
         """SELECT outcome, source, observed_at, home_goals, away_goals
         FROM result_observations WHERE fixture_key = ?
