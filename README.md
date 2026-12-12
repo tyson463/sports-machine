@@ -108,7 +108,7 @@ Example:
 python ingest_espn_results.py --sport-key soccer_epl --days-from 3 --db sports_machine_results.sqlite3
 ```
 
-Use only a sport key supported by `ESPN_LEAGUES` in `espn_score_api.py`. The runner validates the returned provider and sport identity, stores completed scores only, and preserves the provider fetch timestamp. The default database path is `sports_machine_results.sqlite3`; set `SPORTS_MACHINE_RESULTS_DB` or pass `--db` to choose another local path. This local database is not automatically transferred to Render or a durable remote store. The ingestion command is manual and opt-in; scheduled settlement and production persistence remain separate integration work.
+Use only a sport key supported by `ESPN_LEAGUES` in `espn_score_api.py`. The runner validates the returned provider and sport identity, stores completed scores only, and preserves the provider fetch timestamp. The default database path is `sports_machine_results.sqlite3`; set `SPORTS_MACHINE_RESULTS_DB` or pass `--db` to choose another local path. This local database is not automatically transferred to Render or a durable remote store. The ingestion command is manual and opt-in; scheduled settlement and production persistence remain separate integration work. The scorecard (`score_picks.py`), historical dataset audit, and Prediction Autopsy now read this same database through the shared `load_results()` function. Set `SPORTS_MACHINE_RESULTS_DB` to the same path when running those reports. Reporting opens an existing tracker database read-only and does not create a missing database; disputed tracker fixtures are excluded from scoring.
 
 
 ## Live Intelligence Monitor
