@@ -537,3 +537,23 @@ def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db
     assert candidates[0]["selection"] == "Home or Draw"
     assert candidates[0]["market_consensus_probability"] == pytest.approx(0.846153, abs=1e-5)
     assert candidates[0]["probability_source"] == "derived_from_1x2_no_vig_consensus"
+
+
+def test_multi_sport_builder_caps_competition_exposure_at_two_legs(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(3):
+        seed(
+            db, now, event_id=f"nba-{index}", sport="basketball",
+            competition="nba", a=f"Home {index}", b=f"Away {index}",
+            market="moneyline",
+            outcomes=[(f"Home {index}", 1.7, None), (f"Away {index}", 2.8, None)],
+        )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+
+    assert result["candidate_count"] == 3
+    assert result["filters"]["maximum_legs_per_competition"] == 2
+    assert all(slip["leg_count"] <= 2 for slip in result["slips"])
+    assert all(slip["competition_exposure"] <= 2 for slip in result["slips"])
+    assert all(slip["risk_level"] == "caution" for slip in result["slips"])
+    assert all("Two selections from the same competition" in slip["risk_flags"] for slip in result["slips"])
