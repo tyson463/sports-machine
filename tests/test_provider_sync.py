@@ -270,6 +270,7 @@ def test_continuous_publisher_requires_manual_booking_credit_approval_and_fresh_
     assert workflow.count(
         "ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}"
     ) == 2
+    assert 'SPORTYBET_DIRECT_BOOKING_ENABLED: "false"' in workflow
     assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
     assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in workflow
     assert "max_quote_age_minutes=15&horizon_hours=72" in workflow
