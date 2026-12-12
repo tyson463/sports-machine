@@ -57,7 +57,10 @@ ALIASES = {
     "ncaa_womens": {"ncaa women's basketball", "wncaab"},
     "atp_tour": {"atp", "atp tour"},
     "wta_tour": {"wta", "wta tour"},
-    "grand_slams": {"grand slam", "grand slams"},
+    "grand_slams": {
+        "grand slam", "grand slams", "australian open",
+        "french open", "roland garros", "wimbledon", "us open",
+    },
     "mlb": {"mlb", "major league baseball"},
     "nhl": {"nhl", "national hockey league"},
     "nfl": {"nfl", "national football league"},
@@ -273,13 +276,19 @@ def _get(client, path, params, api_key):
     return response.json()
 
 
-def _selected_sports(now, limit=2):
-    """Always refresh football, then rotate one other sport per daily run."""
+def _selected_sports(now, limit=2, secondary_sport=None):
+    """Always refresh football; optionally pin a supported secondary sport for a controlled test."""
     window = max(1, min(int(limit), len(SPORT_ROTATION)))
     football = next(item for item in SPORT_ROTATION if item[1] == "football")
     others = [item for item in SPORT_ROTATION if item != football]
     if window == 1:
         return [football]
+    if secondary_sport:
+        requested = str(secondary_sport).strip().lower()
+        match = next((item for item in others if item[1] == requested), None)
+        if match is None:
+            raise ValueError(f"Unsupported secondary sport override: {requested}")
+        return [football, match, *[item for item in others if item != match][:window - 2]]
     slot = now.date().toordinal()
     start = (slot * (window - 1)) % len(others)
     rotated = others[start:] + others[:start]
@@ -406,6 +415,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         "odds_requests_made": 0, "requests_made": 0, "request_budget": int(request_budget),
         "odds_requested": False,
         "fixture_offset": max(0, int(fixture_offset)),
+        "sport_diagnostics": {},
     }
     own_client = client is None
     client = client or httpx.Client(timeout=45)
@@ -426,7 +436,10 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
         remaining = max(0, limit - used - 1)  # reserve this account lookup
         report.update(request_limit=limit, request_count=used, requests_remaining_before_sync=remaining)
         budget = min(int(request_budget), remaining + 1)
-        selected = _selected_sports(now, limit=sports_per_run)
+        selected = _selected_sports(
+            now, limit=sports_per_run,
+            secondary_sport=os.getenv("ODDSPAPI_SECONDARY_SPORT"),
+        )
         report["sports_selected"] = [
             {"sport_id": sport_id, "sport": sport}
             for sport_id, sport in selected
@@ -460,6 +473,13 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
 
         connection = connect()
         for sport_id, sport in selected:
+            sport_report = {
+                "sport_id": sport_id, "fixtures_returned": 0,
+                "fixtures_eligible_mapped": 0, "fixtures_rejected_unmapped": 0,
+                "odds_lookups": 0, "quotes_received": 0, "quotes_inserted": 0,
+                "status": "no_fixtures",
+            }
+            report["sport_diagnostics"][sport] = sport_report
             # Leave time for ingestion and slip generation before kickoff.
             from_time = now + timedelta(minutes=15)
             to_time = now + timedelta(hours=47, minutes=55)
@@ -473,7 +493,9 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 "hasOdds": "true",
             }, api_key)
             if not isinstance(fixtures, list):
+                sport_report["status"] = "invalid_fixture_response"
                 continue
+            sport_report["fixtures_returned"] = len(fixtures)
             eligible = []
             for fixture in fixtures:
                 if not isinstance(fixture, dict) or fixture.get("statusId") != 0 or not fixture.get("hasOdds"):
@@ -487,6 +509,7 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 )
                 if not competition_id:
                     report["unknown_competitions"] += 1
+                    sport_report["fixtures_rejected_unmapped"] += 1
                     continue
                 try:
                     start = datetime.fromisoformat(str(fixture.get("startTime")).replace("Z", "+00:00"))
@@ -497,10 +520,16 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 eligible.append((start, fixture, competition_id, mapped_sport))
             eligible.sort(key=lambda item: item[0])
             report["fixtures_seen"] += len(eligible)
+            sport_report["fixtures_eligible_mapped"] = len(eligible)
+            sport_report["status"] = "mapped_fixtures_found" if eligible else (
+                "unmapped_competitions_only" if sport_report["fixtures_rejected_unmapped"] else "no_eligible_fixtures"
+            )
             selected_fixtures = _fixture_window(eligible, fixture_offset, odds_per_sport)
+            sport_report["selected_for_odds"] = len(selected_fixtures)
             for _, fixture, competition_id, mapped_sport in selected_fixtures:
                 report["odds_requested"] = True
                 report["odds_requests_made"] += 1
+                sport_report["odds_lookups"] += 1
                 calls_made += 1
                 report["requests_made"] = calls_made
                 odds = _get(client, "odds", {
@@ -526,9 +555,16 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
                 record_event(connection, event, commit=False)
                 quotes = _extract_quotes(odds, market_catalogue, competition_id, mapped_sport)
                 report["quotes_received"] += len(quotes)
+                sport_report["quotes_received"] += len(quotes)
                 for quote in quotes:
                     result = record_market_quote(connection, quote, commit=False)
-                    report["quotes_inserted"] += int(result["inserted"])
+                    inserted = int(result["inserted"])
+                    report["quotes_inserted"] += inserted
+                    sport_report["quotes_inserted"] += inserted
+                if quotes:
+                    sport_report["status"] = "quotes_ingested"
+                elif sport_report["status"] == "mapped_fixtures_found":
+                    sport_report["status"] = "odds_returned_no_supported_quotes"
                 report["events_inserted"] += 1
         connection.commit()
         report.update(status="completed", message="OddsPapi fixtures and active bookmaker markets ingested.")

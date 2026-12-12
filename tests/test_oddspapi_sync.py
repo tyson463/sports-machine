@@ -188,3 +188,35 @@ def test_fixture_window_selects_next_non_overlapping_batch():
     assert sync_module._fixture_window(fixtures, offset=3, limit=3) == [3, 4, 5]
     assert sync_module._fixture_window(fixtures, offset=20, limit=3) == []
     assert sync_module._fixture_window(fixtures, offset=-2, limit=2) == [0, 1]
+
+
+
+def test_secondary_sport_override_pins_basketball_or_tennis_without_changing_football():
+    now = datetime(2026, 12, 9, tzinfo=timezone.utc)
+    assert sync_module._selected_sports(now, limit=2, secondary_sport="basketball") == [
+        (10, "football"), (11, "basketball")
+    ]
+    assert sync_module._selected_sports(now, limit=2, secondary_sport="tennis") == [
+        (10, "football"), (12, "tennis")
+    ]
+
+
+def test_secondary_sport_override_rejects_unknown_sport():
+    now = datetime(2026, 12, 9, tzinfo=timezone.utc)
+    try:
+        sync_module._selected_sports(now, limit=2, secondary_sport="curling")
+    except ValueError as exc:
+        assert "Unsupported secondary sport" in str(exc)
+    else:
+        raise AssertionError("Unknown sport override must be rejected")
+
+
+def test_tennis_competitions_are_mapped_only_to_match_winner():
+    assert sync_module.map_competition("tennis", "ATP", "International") == "atp_tour"
+    assert sync_module.map_competition("tennis", "WTA", "International") == "wta_tour"
+    assert sync_module.map_competition("tennis", "Australian Open", "International") == "grand_slams"
+    assert sync_module.map_competition("tennis", "Wimbledon", "International") == "grand_slams"
+    from sport_market_registry import COMPETITIONS
+    assert COMPETITIONS["atp_tour"]["markets_enabled"] == ["match_winner"]
+    assert COMPETITIONS["wta_tour"]["markets_enabled"] == ["match_winner"]
+    assert COMPETITIONS["grand_slams"]["markets_enabled"] == ["match_winner"]

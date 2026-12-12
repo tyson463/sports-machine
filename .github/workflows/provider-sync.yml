@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      oddspapi_secondary_sport:
+        description: "Optional controlled OddsPapi test target (basketball or tennis); blank keeps daily rotation"
+        required: false
+        type: string
+        default: ""
       run_the_odds_api:
         description: "Explicitly run The Odds API ingestion"
         required: false
@@ -176,6 +181,7 @@ jobs:
           ODDSPAPI_REQUEST_BUDGET: "6"
           ODDSPAPI_MAX_ODDS_REQUESTS: "1"
           ODDSPAPI_SPORTS_PER_RUN: "2"
+          ODDSPAPI_SECONDARY_SPORT: ${{ inputs.oddspapi_secondary_sport }}
           ODDSPAPI_FIXTURES_PER_SPORT: "1"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python oddspapi_sync.py
