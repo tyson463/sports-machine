@@ -150,3 +150,12 @@ def test_missing_forecast_timestamp_is_not_pre_match_verified():
     )
     assert result["missing_or_invalid_timing_settled"] == 1
     assert result["verified_pre_match_predictions"] == 0
+
+
+def test_fixture_matching_ignores_accents_and_punctuation():
+    result = audit_historical_dataset(
+        [row(home="Atlético-Madrid", away="Real Madrid")],
+        {("2026-12-01", "ATLETICO MADRID", "Real-Madrid"): "home"},
+    )
+    assert result["settled_fixtures"] == 1
+    assert result["matched_valid_predictions"] == 1

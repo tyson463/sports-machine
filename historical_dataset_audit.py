@@ -6,25 +6,18 @@ from collections import defaultdict
 from datetime import date, datetime
 from math import isfinite
 
+from fixture_identity import fixture_identity
+
 OUTCOMES = ("home", "draw", "away")
-
-
-def _normalise_fixture_part(value):
-    if not isinstance(value, str) or not value.strip():
-        return None
-    return " ".join(value.split()).casefold()
 
 
 def _normalise_fixture_key(key):
     if not isinstance(key, (tuple, list)) or len(key) != 3:
         return None
-    date_value, home, away = key
-    parts = (
-        _normalise_fixture_part(date_value),
-        _normalise_fixture_part(home),
-        _normalise_fixture_part(away),
-    )
-    return parts if all(parts) else None
+    try:
+        return fixture_identity(*key)
+    except (TypeError, ValueError):
+        return None
 
 
 def _valid_probability_vector(row):
