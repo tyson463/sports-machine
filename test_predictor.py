@@ -66,9 +66,9 @@ def test_unknown_rest_data_is_excluded_from_model_coverage():
     result = predict_match(report)
 
     assert "rest" in result["missing_data"]
-    assert result["evidence"]["available_component_count"] == 5
+    assert result["evidence"]["available_component_count"] == 4
     assert result["evidence"]["total_component_count"] == 6
-    assert result["evidence"]["coverage"] == 0.83
+    assert result["evidence"]["coverage"] == 0.67
     assert result["model_status"] == "experimental_unvalidated_weights"
 
 
