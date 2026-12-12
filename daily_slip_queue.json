@@ -1,7 +1,7 @@
 {
   "active_date": "2026-12-12",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
-  "generator_candidate_count": 7,
+  "generator_candidate_count": 0,
   "history": [
     {
       "date": "2026-12-11",
@@ -5290,7 +5290,9 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "telegram_message_id": 107,
+      "updated_at": "2026-12-12T08:56:13.234165+00:00"
     },
     {
       "added_at": "2026-12-11T22:05:10.124058+00:00",
@@ -10627,13 +10629,13 @@
       "status": "pending"
     }
   ],
-  "last_run_added_count": 4,
+  "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-12T07:49:12.897828+00:00",
-  "queue_added_count": 4,
+  "last_source_generated_at": "2026-12-12T08:56:06.706241+00:00",
+  "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 49,
-  "updated_at": "2026-12-12T07:49:18.592334+00:00",
+  "updated_at": "2026-12-12T08:56:13.234171+00:00",
   "version": 1
 }
