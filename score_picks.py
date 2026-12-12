@@ -4,6 +4,7 @@ import io
 import json
 import os
 import sqlite3
+from pathlib import Path
 from datetime import datetime, timedelta
 
 from fixture_identity import fixture_identity
@@ -62,7 +63,7 @@ def load_results(tracker_db=None):
     if os.path.isfile(tracker_db):
         # Read directly rather than calling result_status(), whose public
         # helper initializes the schema when used with a new writable DB.
-        uri = "file:" + os.path.abspath(tracker_db).replace("?", "%3f") + "?mode=ro"
+        uri = Path(tracker_db).resolve().as_uri() + "?mode=ro"
         connection = sqlite3.connect(uri, uri=True)
         try:
             rows = connection.execute(
