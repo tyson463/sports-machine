@@ -98,7 +98,17 @@ The current local CSV feeds are explicitly recorded as **unconfirmed** because t
 
 ## Results Tracker
 
-The `results_tracker.py` module stores timestamped result observations with their source. It distinguishes `SINGLE_SOURCE`, `MULTI_SOURCE_AGREEMENT`, `DISPUTED`, and `PENDING`; conflicting outcomes are never silently overwritten. It can share the Evidence Vault SQLite connection, but external result-feed ingestion and automated reconciliation are still pending.
+`results_tracker.py` stores append-only result observations with source labels and timezone-aware observation timestamps. It distinguishes `SINGLE_SOURCE`, `MULTI_SOURCE_AGREEMENT`, `DISPUTED`, and `PENDING`; conflicting outcomes or exact scores are never silently overwritten. A multi-source label means distinct source labels were recorded, not that upstream-provider independence has been proven.
+
+The ESPN scoreboard adapter (`espn_score_api.py`) can fetch completed events for its explicitly mapped sport keys. The opt-in runner `ingest_espn_results.py` passes that feed into the results tracker and writes to a local SQLite database. It does not call The Odds API, use bookmaker credits, send Telegram messages, or run automatically.
+
+Example:
+
+```bash
+python ingest_espn_results.py --sport-key soccer_epl --days-from 3 --db sports_machine_results.sqlite3
+```
+
+Use only a sport key supported by `ESPN_LEAGUES` in `espn_score_api.py`. The runner validates the returned provider and sport identity, stores completed scores only, and preserves the provider fetch timestamp. The default database path is `sports_machine_results.sqlite3`; set `SPORTS_MACHINE_RESULTS_DB` or pass `--db` to choose another local path. This local database is not automatically transferred to Render or a durable remote store. The ingestion command is manual and opt-in; scheduled settlement and production persistence remain separate integration work.
 
 
 ## Live Intelligence Monitor
