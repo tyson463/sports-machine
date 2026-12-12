@@ -57,7 +57,10 @@ ALIASES = {
     "ncaa_womens": {"ncaa women's basketball", "wncaab"},
     "atp_tour": {"atp", "atp tour"},
     "wta_tour": {"wta", "wta tour"},
-    "grand_slams": {"grand slam", "grand slams"},
+    "grand_slams": {
+        "grand slam", "grand slams", "australian open",
+        "french open", "roland garros", "wimbledon", "us open",
+    },
     "mlb": {"mlb", "major league baseball"},
     "nhl": {"nhl", "national hockey league"},
     "nfl": {"nfl", "national football league"},
