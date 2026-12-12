@@ -444,11 +444,36 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             {"sport_id": sport_id, "sport": sport}
             for sport_id, sport in selected
         ]
+        report["sport_diagnostics"] = {
+            sport: {
+                "sport_id": sport_id,
+                "fixtures_returned": 0,
+                "fixtures_eligible_mapped": 0,
+                "fixtures_rejected_unmapped": 0,
+                "odds_lookups": 0,
+                "quotes_received": 0,
+                "quotes_inserted": 0,
+                "status": "not_attempted",
+            }
+            for sport_id, sport in selected
+        }
         minimum_calls = 2 + (2 * len(selected))  # account, catalogue, fixtures + one odds lookup per sport
+        report["planned_minimum_requests"] = minimum_calls
+        report["available_requests_for_sync"] = budget
         if budget < minimum_calls:
+            for sport_report in report["sport_diagnostics"].values():
+                sport_report["status"] = "not_attempted_quota_guard"
             report.update(
                 status="skipped_quota_guard",
-                message=f"Insufficient remaining requests for the planned snapshot ({minimum_calls} required).",
+                quota_guard_required_requests=minimum_calls - 1,
+                quota_guard_available_requests=remaining,
+                quota_guard_total_plan_requests=minimum_calls,
+                message=(
+                    f"Insufficient additional requests for the planned snapshot "
+                    f"({minimum_calls - 1} required after the account check; "
+                    f"{remaining} available). No catalogue, fixture, or odds "
+                    "requests were made."
+                ),
             )
             report["requests_made"] = 1
             Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
@@ -466,7 +491,14 @@ def sync(*, now=None, request_budget=DEFAULT_REQUEST_BUDGET,
             max(0, min(int(max_odds_requests), per_sport_calls - 1)),
         )
         if odds_per_sport < 1:
-            report.update(status="skipped_quota_guard", message="Request budget leaves no safe odds lookups.")
+            for sport_report in report["sport_diagnostics"].values():
+                sport_report["status"] = "not_attempted_quota_guard"
+            report.update(
+                status="skipped_quota_guard",
+                quota_guard_required_requests=max(0, 1 + len(selected)),
+                quota_guard_available_requests=max(0, budget - 2),
+                message="Request budget leaves no safe odds lookups; remaining sports were not queried.",
+            )
             report["requests_made"] = 2
             Path("oddspapi_sync.json").write_text(json.dumps(report, indent=2, sort_keys=True))
             return report
@@ -595,5 +627,22 @@ if __name__ == "__main__":
     print("Events inserted:", result.get("events_inserted", 0))
     print("Quotes inserted:", result.get("quotes_inserted", 0))
     print("API requests made:", result.get("requests_made", 0))
+    if result.get("status") == "skipped_quota_guard":
+        print(
+            "Quota guard:",
+            result.get("quota_guard_available_requests", 0),
+            "additional requests available /",
+            result.get("quota_guard_required_requests", 0),
+            "additional requests required",
+        )
+    for sport, diagnostic in result.get("sport_diagnostics", {}).items():
+        print(
+            f"Sport diagnostic [{sport}]: {diagnostic.get('status')}; "
+            f"fixtures={diagnostic.get('fixtures_returned', 0)}; "
+            f"mapped={diagnostic.get('fixtures_eligible_mapped', 0)}; "
+            f"unmapped={diagnostic.get('fixtures_rejected_unmapped', 0)}; "
+            f"odds_lookups={diagnostic.get('odds_lookups', 0)}; "
+            f"quotes={diagnostic.get('quotes_received', 0)}"
+        )
     if result.get("status") not in {"completed", "not_configured", "skipped_quota_guard"}:
         raise SystemExit(1)
