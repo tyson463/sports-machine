@@ -11,8 +11,8 @@ destinations or code-conversion services with independent booking capacity.
 |---|---|---|---|
 | Manage Bet Codes (used by the FanSport adapter) | Booking engine | manage_bet_codes | Shared backend; successful booking costs credits |
 | MyBetCode | Booking engine | mybetcode | Current adapter supports football and basketball |
-| BetPawa Direct Kenya | Booking engine | betpawa_direct_ke | Disabled pending documented permission and verification |
-| SportyBet Direct Kenya | Booking engine | sportybet_direct_ke | Disabled pending regional/API verification |
+| BetPawa Direct Kenya | Planned | — | No verified independent adapter; disabled pending permission and verification |
+| SportyBet Direct Kenya | Planned | — | No verified independent adapter; disabled pending regional/API verification |
 | ArgBet to Melbet | Conversion only | argbet | Not an independent booking engine |
 
 ## Safety rules
