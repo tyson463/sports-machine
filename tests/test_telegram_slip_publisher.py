@@ -259,6 +259,7 @@ def test_required_fansport_code_blocks_publication_when_api_key_missing(tmp_path
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
     monkeypatch.setenv("REQUIRE_FANSPORT_BOOKING_CODE", "true")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
     sent = []
     monkeypatch.setattr(publisher, "_send", lambda *args: sent.append(args) or 101)
@@ -308,6 +309,7 @@ def test_publisher_falls_back_to_verified_mybetcode_when_fansport_unavailable(tm
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
     monkeypatch.setenv("REQUIRE_VERIFIED_BOOKING_CODE", "true")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
     monkeypatch.setenv("MYBETCODE_API_KEY", "test-key")
     import mybetcode_booking
@@ -375,6 +377,7 @@ def test_booking_provider_cooldown_store_persists_only_hashed_keys(tmp_path):
 
 
 def test_booking_api_key_rotation_skips_credit_exhausted_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.setenv("FANSPORT_MBC_API_KEY", "key-one")
     monkeypatch.setenv("FANSPORT_MBC_API_KEYS", "key-two,key-three")
     monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
@@ -403,6 +406,7 @@ def test_booking_api_key_rotation_skips_credit_exhausted_key(tmp_path, monkeypat
 def test_rate_limited_mybetcode_key_is_not_retried_for_each_candidate(monkeypatch):
     monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
     monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.setenv("MYBETCODE_API_KEY", "my-key-one")
     monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
     import mybetcode_booking
@@ -442,6 +446,7 @@ def test_verified_booking_stream_attempts_live_code_when_research_prices_are_sta
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
     monkeypatch.setenv("REQUIRE_VERIFIED_BOOKING_CODE", "true")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.setenv("FANSPORT_MBC_API_KEY", "test-key")
     import fansport_booking
     monkeypatch.setattr(fansport_booking, "create_fansport_booking_code", lambda *args: {
@@ -588,6 +593,7 @@ def test_ambiguous_telegram_send_is_recorded_and_not_reminted_on_rerun(tmp_path,
     }), encoding="utf-8")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     booking_calls = []
     send_calls = []
 
@@ -619,3 +625,18 @@ def test_ambiguous_telegram_send_is_recorded_and_not_reminted_on_rerun(tmp_path,
     assert second["slips_skipped_duplicate"] == 1
     assert booking_calls == [1]
     assert send_calls == [1]
+
+
+def test_booking_code_attempts_are_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("ATTEMPT_BOOKING_CODE", raising=False)
+    monkeypatch.setenv("FANSPORT_MBC_API_KEY", "must-not-be-used")
+    import fansport_booking
+    def unexpected_booking(*args, **kwargs):
+        raise AssertionError("booking provider must not be called without explicit approval")
+    monkeypatch.setattr(fansport_booking, "create_fansport_booking_code", unexpected_booking)
+
+    booking, failures = publisher._attempt_booking_code(sample_slip(), blocked_keys={})
+
+    assert booking["verified"] is False
+    assert "disabled" in booking["error"].lower()
+    assert failures == []
