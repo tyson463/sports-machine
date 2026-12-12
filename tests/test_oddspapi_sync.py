@@ -108,6 +108,7 @@ class FakeClient:
 
 def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_path):
     monkeypatch.setenv("ODDSPAPI_API_KEY", "test-only")
+    monkeypatch.setenv("ODDSPAPI_SECONDARY_SPORT", "basketball")
     monkeypatch.setenv("SPORTS_MARKET_DB", str(tmp_path / "sports.sqlite3"))
     client = FakeClient({
         "account": {"subscriptions": [{
