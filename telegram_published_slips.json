@@ -215,7 +215,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -396,7 +396,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -588,7 +588,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -764,7 +764,7 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -940,7 +940,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -1903,9 +1903,15 @@
           "status": "WON"
         },
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 29,
@@ -1913,8 +1919,8 @@
         29
       ],
       "published_at": "2026-12-10T08:50:48.926764+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "LOST",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -2109,9 +2115,15 @@
           "status": "WON"
         },
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         },
         {
           "away_score": 2,
@@ -2130,8 +2142,8 @@
         30
       ],
       "published_at": "2026-12-10T09:58:48.076091+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "LOST",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -2261,7 +2273,7 @@
       "fingerprint": "608858e7f749533afe548c4a9d928923c1b846520e4e8fcf866ff87fb3b9fdf1",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -2438,7 +2450,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -2955,7 +2967,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -3097,7 +3109,7 @@
       "fingerprint": "ab3b56c687a628901e6a33d3a2c97734be9de50d21bb0bf018285bc9d84e01a6",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -3285,9 +3297,15 @@
           "status": "WON"
         },
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 37,
@@ -3295,8 +3313,8 @@
         37
       ],
       "published_at": "2026-12-10T10:33:20.304459+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "LOST",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -3429,9 +3447,15 @@
       "fingerprint": "870a0684f3ebbf45e84f2579a6530fafbb561edcb8fe0021fd5ada1c3c21595c",
       "leg_results": [
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         },
         {
           "away_score": 2,
@@ -3461,8 +3485,8 @@
         38
       ],
       "published_at": "2026-12-10T10:36:18.605196+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "LOST",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -3778,7 +3802,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -4802,9 +4826,15 @@
           "status": "WON"
         },
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 46,
@@ -5129,9 +5159,15 @@
           "status": "WON"
         },
         {
-          "checked_at": null,
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 48,
@@ -5139,8 +5175,8 @@
         48
       ],
       "published_at": "2026-12-10T17:11:27.018720+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "LOST",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -5799,7 +5835,7 @@
       "fingerprint": "14950186fe82b5b549ade948a8a1921e88837f5ce2f122fc83462a1dbc3d825e",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -6840,11 +6876,18 @@
           "status": "WON"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -7667,7 +7710,7 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -8179,7 +8222,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -8863,8 +8906,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 74,
@@ -9024,7 +9074,7 @@
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -9171,8 +9221,15 @@
       "fingerprint": "7723174608d124cf656f32fc6839d3ac1fca1511acd8ecad167e7b63f622833d",
       "leg_results": [
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         },
         {
           "reason": "Waiting for the expected event duration before requesting final scores.",
@@ -9511,7 +9568,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -10013,8 +10070,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 81,
@@ -10170,7 +10234,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -10336,8 +10400,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 83,
@@ -10640,13 +10711,20 @@
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 85,
@@ -10795,7 +10873,7 @@
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -11801,8 +11879,15 @@
           "status": "LOST"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 93,
@@ -12269,12 +12354,12 @@
       "fingerprint": "50b3ae17c95e4f127943c211705b2ab1908f342b05de02d1443d4be0c222797d",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -13633,13 +13718,20 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 104,
@@ -14127,7 +14219,7 @@
       "fingerprint": "1b76ce77fcfa38a803810d6a530880fa1a1d0a6b1383ce976f244586dda759db",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -15669,8 +15761,15 @@
           "status": "WON"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 116,
@@ -15678,8 +15777,8 @@
         116
       ],
       "published_at": "2026-12-12T12:42:03.028479+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "LOST",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -15976,7 +16075,7 @@
       "fingerprint": "e504fa5bfbe7e264c76f67875aed65eb6f72deb6f9d6d40ea7390b065e655d12",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -15985,8 +16084,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 118,
@@ -16482,8 +16588,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 121,
@@ -16632,7 +16745,7 @@
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -16790,7 +16903,7 @@
       "fingerprint": "0398b3f8be0bf3a08836503fc67560f9f3f3974613d95a07432f21638dac0652",
       "leg_results": [
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -16799,8 +16912,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 123,
@@ -16949,13 +17069,20 @@
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-12T21:58:37.336886+00:00",
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 124,
@@ -17423,8 +17550,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 127,
@@ -17731,8 +17865,15 @@
           "status": "PENDING"
         },
         {
-          "reason": "Waiting for the expected event duration before requesting final scores.",
-          "status": "PENDING"
+          "away_score": 1,
+          "checked_at": "2026-12-12T22:59:04.481141+00:00",
+          "final_score_confirmed": true,
+          "home_score": 1,
+          "reason": "Settled from the confirmed final score.",
+          "score_event_id": "401882775",
+          "score_observed_at": "2026-12-12T22:59:04.481141+00:00",
+          "score_provider": "espn",
+          "status": "LOST"
         }
       ],
       "message_id": 147,
@@ -18029,7 +18170,20 @@
         "fixture:74956c94c699c9a5370da655"
       ],
       "fingerprint": "7c6c9cd95025b1b394353aafc8878ffcddaecf092064722bdeeb8b297e509a66",
-      "leg_results": [],
+      "leg_results": [
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        },
+        {
+          "reason": "Waiting for the expected event duration before requesting final scores.",
+          "status": "PENDING"
+        }
+      ],
       "message_id": 157,
       "message_ids": [
         157
