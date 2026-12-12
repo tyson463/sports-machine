@@ -214,6 +214,8 @@ def test_secondary_sport_override_rejects_unknown_sport():
 def test_tennis_competitions_are_mapped_only_to_match_winner():
     assert sync_module.map_competition("tennis", "ATP", "International") == "atp_tour"
     assert sync_module.map_competition("tennis", "WTA", "International") == "wta_tour"
+    assert sync_module.map_competition("tennis", "Australian Open", "International") == "grand_slams"
+    assert sync_module.map_competition("tennis", "Wimbledon", "International") == "grand_slams"
     from sport_market_registry import COMPETITIONS
     assert COMPETITIONS["atp_tour"]["markets_enabled"] == ["match_winner"]
     assert COMPETITIONS["wta_tour"]["markets_enabled"] == ["match_winner"]
