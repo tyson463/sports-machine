@@ -1,7 +1,7 @@
 {
   "active_date": "2026-12-12",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
-  "generator_candidate_count": 0,
+  "generator_candidate_count": 6,
   "history": [
     {
       "date": "2026-12-11",
@@ -6199,6 +6199,7 @@
     {
       "added_at": "2026-12-11T23:24:09.633344+00:00",
       "fingerprint": "27e35270edcefb633e7179a74a15906841ed5f972d1c37f9187a6929985a547f",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -6321,7 +6322,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.602415+00:00"
     },
     {
       "added_at": "2026-12-11T23:24:09.633344+00:00",
@@ -6448,7 +6450,9 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "telegram_message_id": 117,
+      "updated_at": "2026-12-12T13:32:44.863512+00:00"
     },
     {
       "added_at": "2026-12-12T01:53:00.731227+00:00",
@@ -6961,6 +6965,7 @@
     {
       "added_at": "2026-12-12T01:53:00.731227+00:00",
       "fingerprint": "5f1f0f3c869eb0fbd0231015fc1deba823d333de48a5a5c4a80e59fe03ed76da",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -7083,7 +7088,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.619672+00:00"
     },
     {
       "added_at": "2026-12-12T01:53:00.731227+00:00",
@@ -7850,6 +7856,7 @@
     {
       "added_at": "2026-12-12T02:20:56.485778+00:00",
       "fingerprint": "fccfd028be5e5cf43cbb2ee59943b3f6bfd6051442cbcb913c7f705dd8bf40cb",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -7972,7 +7979,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.636227+00:00"
     },
     {
       "added_at": "2026-12-12T02:20:56.485778+00:00",
@@ -8104,6 +8112,7 @@
     {
       "added_at": "2026-12-12T03:42:00.748939+00:00",
       "fingerprint": "590a87b7fdc94b811af21b110f83c340c912633689f8a425cb10c7b982e678f8",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -8226,7 +8235,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.652431+00:00"
     },
     {
       "added_at": "2026-12-12T03:42:00.748939+00:00",
@@ -8866,6 +8876,7 @@
     {
       "added_at": "2026-12-12T04:00:57.856056+00:00",
       "fingerprint": "448e47aebc30afaef4a5033860830ce03ad810a62a94fb9d7a2095172cb2b73f",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -8988,7 +8999,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.669259+00:00"
     },
     {
       "added_at": "2026-12-12T04:00:57.856056+00:00",
@@ -10009,6 +10021,7 @@
     {
       "added_at": "2026-12-12T05:45:02.019019+00:00",
       "fingerprint": "c0e25ae3cc0cb63c05c56b4f98af3c90e8f2620ff3420d6a1bd46303807a46ee",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -10131,7 +10144,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.686592+00:00"
     },
     {
       "added_at": "2026-12-12T07:49:15.412454+00:00",
@@ -11533,6 +11547,7 @@
     {
       "added_at": "2026-12-12T10:19:59.841093+00:00",
       "fingerprint": "217f4fd94bb32e52abfc516caade40aadf7d2c0e835e59d6a74d8964c8c3c002",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -11655,7 +11670,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.703968+00:00"
     },
     {
       "added_at": "2026-12-12T10:19:59.841093+00:00",
@@ -12422,6 +12438,7 @@
     {
       "added_at": "2026-12-12T11:20:59.016932+00:00",
       "fingerprint": "ea1a0ebe54bfa999561a08fb826d0233cbb23a04615b454a07601663e7af7a50",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -12544,7 +12561,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.721818+00:00"
     },
     {
       "added_at": "2026-12-12T11:20:59.016932+00:00",
@@ -12803,6 +12821,7 @@
     {
       "added_at": "2026-12-12T11:39:41.495969+00:00",
       "fingerprint": "3780f612dfdcfa7059f1646d125ad6a8765490d6cb341439d02ac13e28684c1b",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -12925,7 +12944,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.738606+00:00"
     },
     {
       "added_at": "2026-12-12T11:39:41.495969+00:00",
@@ -14073,6 +14093,7 @@
     {
       "added_at": "2026-12-12T12:06:01.068984+00:00",
       "fingerprint": "a4f2a0a1578ebc4acc0beee0d95b6c3485819c370f32f1c2d27d0824c0f883de",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -14195,16 +14216,652 @@
         ],
         "status": "proposed"
       },
+      "status": "expired",
+      "updated_at": "2026-12-12T13:32:41.755990+00:00"
+    },
+    {
+      "added_at": "2026-12-12T13:32:41.574833+00:00",
+      "fingerprint": "6be703920f346337ac2f676c0aeecea88e68da0008e13186a6824a94e22d5f3f",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.5061,
+        "estimated_probability": 0.367987,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Nottingham Forest",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "ee7f26e3c0e6651cdf918ffd",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:1ecc4743487747b05035d96c",
+            "home_team": "Sunderland AFC",
+            "kickoff": "2026-12-13T14:00:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.789428,
+            "market_price_edge": -0.029004,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.22,
+            "model_validation": "not_claimed",
+            "odds": 1.23,
+            "participant_a": "Sunderland AFC",
+            "participant_b": "Nottingham Forest",
+            "point": 3.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Under",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Bologna",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "324f010fc695cccef93d03fe",
+            "competition": "Serie A",
+            "competition_id": "ita_serie_a",
+            "event_id": "fixture:828755c25c22f43ec8f15d7c",
+            "home_team": "Como 1907",
+            "kickoff": "2026-12-12T19:45:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.776085,
+            "market_price_edge": -0.029894,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.24,
+            "model_validation": "not_claimed",
+            "odds": 1.25,
+            "participant_a": "Como 1907",
+            "participant_b": "Bologna",
+            "point": 1.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Augsburg",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "7ab1979238f824d106cf24c6",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:8367dc82bf907b512bc55d26",
+            "home_team": "Borussia Dortmund",
+            "kickoff": "2026-12-12T14:30:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.600635,
+            "market_price_edge": -0.020965,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.63,
+            "model_validation": "not_claimed",
+            "odds": 1.63,
+            "participant_a": "Borussia Dortmund",
+            "participant_b": "Augsburg",
+            "point": null,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Borussia Dortmund",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 2,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      },
+      "status": "pending"
+    },
+    {
+      "added_at": "2026-12-12T13:32:41.574833+00:00",
+      "fingerprint": "bd5d7af2e6d8de1096e994139e1f9e8eedc67efa9c7fad57b787ab2aaa42639c",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.5059,
+        "estimated_probability": 0.367113,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Chelsea",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "759dc48ccb0c22e07e0e7b48",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:89a9fadcf405a0110955597e",
+            "home_team": "Man City",
+            "kickoff": "2026-12-12T17:30:00+00:00",
+            "market": "double_chance",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.792918,
+            "market_price_edge": -0.03264,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.215,
+            "model_validation": "not_claimed",
+            "odds": 1.22,
+            "participant_a": "Man City",
+            "participant_b": "Chelsea",
+            "point": null,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "derived_from_1x2_no_vig_consensus",
+            "selection": "Man City or Draw",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Athletic Bilbao",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "b24f9122c6488f45a8dd5475",
+            "competition": "La Liga",
+            "competition_id": "esp_la_liga",
+            "event_id": "fixture:8677377db2a3b15048b852c9",
+            "home_team": "RC Deportivo de A Coruna",
+            "kickoff": "2026-12-13T15:15:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.746966,
+            "market_price_edge": -0.028944,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.29,
+            "model_validation": "not_claimed",
+            "odds": 1.3,
+            "participant_a": "RC Deportivo de A Coruna",
+            "participant_b": "Athletic Bilbao",
+            "point": 1.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Union Berlin",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "e8aec804c65ae0f30fbb3aad",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:6442446a2c6d3d012deb705e",
+            "home_team": "Stuttgart",
+            "kickoff": "2026-12-12T14:30:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.619828,
+            "market_price_edge": -0.020672,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.58,
+            "model_validation": "not_claimed",
+            "odds": 1.58,
+            "participant_a": "Stuttgart",
+            "participant_b": "Union Berlin",
+            "point": null,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Stuttgart",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 3,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      },
+      "status": "pending"
+    },
+    {
+      "added_at": "2026-12-12T13:32:41.574833+00:00",
+      "fingerprint": "01704fbb7e3beabf061e19b361b0cdf4a219fb5b2ac5b9356e8e000c6229627d",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.502,
+        "estimated_probability": 0.364148,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Aston Villa",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "a48c77f6d7ac4d87a3c9443f",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:a39c9ef4e9ef557b9873a9dd",
+            "home_team": "Coventry City",
+            "kickoff": "2026-12-13T16:30:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.806713,
+            "market_price_edge": -0.031944,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.19,
+            "model_validation": "not_claimed",
+            "odds": 1.2,
+            "participant_a": "Coventry City",
+            "participant_b": "Aston Villa",
+            "point": 1.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Bayer Leverkusen",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "fa7a7d12e8806efd19adac0b",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:7013715e13ebb8951d34548b",
+            "home_team": "Werder Bremen",
+            "kickoff": "2026-12-13T18:30:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.695665,
+            "market_price_edge": -0.033026,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.38,
+            "model_validation": "not_claimed",
+            "odds": 1.39,
+            "participant_a": "Werder Bremen",
+            "participant_b": "Bayer Leverkusen",
+            "point": 2.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "SV 07 Elversberg",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "dfe8854ebbd599387c89a80c",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:1dd9bb6ed5ecf09da0be32e7",
+            "home_team": "Paderborn",
+            "kickoff": "2026-12-12T14:30:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.648871,
+            "market_price_edge": -0.026693,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.485,
+            "model_validation": "not_claimed",
+            "odds": 1.5,
+            "participant_a": "Paderborn",
+            "participant_b": "SV 07 Elversberg",
+            "point": 2.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 4,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      },
+      "status": "pending"
+    },
+    {
+      "added_at": "2026-12-12T13:32:41.574833+00:00",
+      "fingerprint": "a273ae44626ba68cbef2c73d86020acf440b356489a11ccfac3b8f88c94f3c2c",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.5005,
+        "estimated_probability": 0.362497,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Brentford",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "28ae0d8bf97d64ebdb3cbba2",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:7a909925115edc101ce17be2",
+            "home_team": "Fulham",
+            "kickoff": "2026-12-12T15:00:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.766003,
+            "market_price_edge": -0.034836,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.255,
+            "model_validation": "not_claimed",
+            "odds": 1.26,
+            "participant_a": "Fulham",
+            "participant_b": "Brentford",
+            "point": 1.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Eintracht Frankfurt",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "9987a2a845a97ecea3d7c220",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:e04611450517e0ba9025e7e9",
+            "home_team": "Borussia M\u00b4gladbach",
+            "kickoff": "2026-12-12T17:30:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.718702,
+            "market_price_edge": -0.029753,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.34,
+            "model_validation": "not_claimed",
+            "odds": 1.35,
+            "participant_a": "Borussia M\u00b4gladbach",
+            "participant_b": "Eintracht Frankfurt",
+            "point": 2.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Rayo Vallecano",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "5e38ff4e4ad3e60c230c9b1c",
+            "competition": "La Liga",
+            "competition_id": "esp_la_liga",
+            "event_id": "fixture:196b4afbb9cde1cbf67e972f",
+            "home_team": "Villarreal",
+            "kickoff": "2026-12-12T15:15:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.658454,
+            "market_price_edge": -0.032072,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.46,
+            "model_validation": "not_claimed",
+            "odds": 1.47,
+            "participant_a": "Villarreal",
+            "participant_b": "Rayo Vallecano",
+            "point": 2.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Over",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 5,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      },
+      "status": "pending"
+    },
+    {
+      "added_at": "2026-12-12T13:32:41.574833+00:00",
+      "fingerprint": "fff5c8f919e938e3977b6561ee2a1be36c136636180382b23fd8833a193ae030",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.5114,
+        "estimated_probability": 0.361297,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "RB Leipzig",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "ab4cecf5ae1657f20226f042",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:ab0b22df3b32781e5a398fb4",
+            "home_team": "Cologne",
+            "kickoff": "2026-12-12T14:30:00+00:00",
+            "market": "double_chance",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.780789,
+            "market_price_edge": -0.031821,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.235,
+            "model_validation": "not_claimed",
+            "odds": 1.24,
+            "participant_a": "Cologne",
+            "participant_b": "RB Leipzig",
+            "point": null,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "derived_from_1x2_no_vig_consensus",
+            "selection": "Cologne or RB Leipzig",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Man Utd",
+            "best_price_bookmaker": "BetPawa Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "9c8fb8ea5b5e481a44c0617c",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:c3354836d60a6797bf9cc6cd",
+            "home_team": "Crystal Palace",
+            "kickoff": "2026-12-13T19:00:00+00:00",
+            "market": "double_chance",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.749197,
+            "market_price_edge": -0.033536,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.285,
+            "model_validation": "not_claimed",
+            "odds": 1.29,
+            "participant_a": "Crystal Palace",
+            "participant_b": "Man Utd",
+            "point": null,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "derived_from_1x2_no_vig_consensus",
+            "selection": "Crystal Palace or Man Utd",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Newcastle",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "3c487446d99d6a7f9834b6f7",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:5d66d9502924c6854252ed15",
+            "home_team": "Ipswich Town",
+            "kickoff": "2026-12-12T15:00:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.617639,
+            "market_price_edge": -0.030307,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.56,
+            "model_validation": "not_claimed",
+            "odds": 1.57,
+            "participant_a": "Ipswich Town",
+            "participant_b": "Newcastle",
+            "point": 3.5,
+            "price_checked_at": "2026-12-12T13:32:21.902213+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Under",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 6,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      },
       "status": "pending"
     }
   ],
-  "last_run_added_count": 0,
+  "last_run_added_count": 5,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-12T12:41:57.016273+00:00",
-  "queue_added_count": 0,
+  "last_source_generated_at": "2026-12-12T13:32:38.577202+00:00",
+  "queue_added_count": 5,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
-  "total_added_count": 77,
-  "updated_at": "2026-12-12T12:42:02.527854+00:00",
+  "total_added_count": 82,
+  "updated_at": "2026-12-12T13:32:44.863518+00:00",
   "version": 1
 }
