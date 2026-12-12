@@ -17,6 +17,7 @@ BASE_URL = "https://moviodds.com"
 PROVIDER_ID = "moviodds"
 # Conservative, documented market names only. Unknown names are ignored.
 MARKET_MAP = {
+    "game": ("moneyline", "side"),  # Actual board: group_name="Game", line="To Win".
     "game: to win": ("moneyline", "side"),
     "to win": ("moneyline", "side"),
 }
