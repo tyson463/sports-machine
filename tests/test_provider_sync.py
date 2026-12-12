@@ -299,6 +299,7 @@ def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
     ).read_text(encoding="utf-8")
 
     assert 'cron: "*/15 * * * *"' in workflow
+    assert "group: sports-machine-moviodds-refresh" in workflow
     assert "python moviodds_sync.py" in workflow
     assert "python push_provider_data.py" in workflow
     assert 'QUOTE_FRESHNESS_MINUTES: "15"' in workflow
