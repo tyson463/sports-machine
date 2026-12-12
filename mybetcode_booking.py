@@ -137,7 +137,14 @@ def create_mybetcode_booking_code(slip, api_key, bookmakers=None):
         except (MyBetCodeError, TypeError, ValueError, KeyError) as error:
             message = str(error)
             failures.append(f"{bookmaker}: {message[:250]}")
-            # Do not burn the remaining provider quota after an auth or rate-limit response.
-            if any(marker in message for marker in ("HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded", "Code failed validity or exact-three-selection verification.")):
+            # A timeout/5xx/invalid response after /generate may mean a code
+            # was created but not returned. Never try another bookmaker then.
+            if any(marker in message.casefold() for marker in (
+                "http 401", "http 403", "http 429", "http 5",
+                "rate limit exceeded",
+                "code failed validity or exact-three-selection verification.",
+                "request failed", "did not return a booking code",
+                "returned no data object", "invalid response",
+            )):
                 break
     raise MyBetCodeError("No MyBetCode destination produced a verified code. " + " | ".join(failures))
