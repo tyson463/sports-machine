@@ -1,0 +1,157 @@
+name: Sports Machine NBA bet365 Quote Refresh
+
+on:
+  # One documented MoviOdds board request every 15 minutes stays within its 5,000/month free tier.
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      run_moviodds:
+        description: "Run one immediate MoviOdds NBA refresh"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sports-machine-pipeline-ledger
+  cancel-in-progress: false
+
+jobs:
+  refresh-and-transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check MoviOdds and production-ingest credentials
+        id: credentials
+        env:
+          MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+        shell: bash
+        run: |
+          if [ -n "$MOVIODDS_API_KEY" ] && [ -n "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "MoviOdds and production transfer credentials are configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "MoviOdds or production transfer credential is absent; no provider request will be made."
+          fi
+
+      - name: Fetch and normalize the documented MoviOdds NBA board
+        id: moviodds
+        if: steps.credentials.outputs.configured == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_moviodds == true))
+        env:
+          MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
+          MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba"}' }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+        run: |
+          set -euo pipefail
+          python moviodds_sync.py
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          report = json.loads(Path("moviodds_sync.json").read_text())
+          if report.get("status") != "completed":
+              raise SystemExit("MoviOdds sync did not complete.")
+          has_data = int(report.get("events_received", 0)) > 0 or int(report.get("quotes_received", 0)) > 0
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"has_data={'true' if has_data else 'false'}\n")
+          print("MoviOdds events:", report.get("events_received", 0))
+          print("Fresh bet365 quotes:", report.get("quotes_received", 0))
+          print("Ignored unmapped leagues:", report.get("ignored_leagues", []))
+          PY
+
+      - name: Transfer only fresh provider observations to production PostgreSQL
+        id: transfer
+        if: steps.moviodds.outputs.has_data == 'true'
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          SPORTS_MACHINE_PUSH_REPORT: moviodds_push.json
+          QUOTE_FRESHNESS_MINUTES: "15"
+        run: |
+          set -euo pipefail
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("moviodds_push.json").read_text())
+          print("Production transfer status:", report.get("status"))
+          print("Events transferred:", report.get("events_received", 0))
+          print("Fresh quotes transferred:", report.get("quotes_received", 0))
+          if report.get("status") != "completed":
+              raise SystemExit("MoviOdds data was not transferred to production.")
+          PY
+
+      - name: Verify production storage after transfer
+        if: steps.transfer.outcome == 'success'
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
+            --retry 3 --retry-all-errors --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/sports/data/health?moviodds_run=${GITHUB_RUN_ID}" \
+            -o deployed_storage_health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          health = json.loads(Path("deployed_storage_health.json").read_text())
+          if health.get("storage_backend") != "postgresql":
+              raise SystemExit("Production storage is not PostgreSQL.")
+          print("Production event observations:", health.get("event_observations", 0))
+          print("Production market quotes:", health.get("market_quotes", 0))
+          print("Latest quote captured at:", health.get("latest_quote_captured_at"))
+          PY
+
+      - name: Summarize NBA quote refresh
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          sync = json.loads(Path("moviodds_sync.json").read_text()) if Path("moviodds_sync.json").exists() else {}
+          push = json.loads(Path("moviodds_push.json").read_text()) if Path("moviodds_push.json").exists() else {}
+          lines = [
+              "## NBA bet365 quote refresh",
+              f"- MoviOdds status: **{sync.get('status', 'not_run')}**",
+              f"- NBA events received: **{sync.get('events_received', 0)}**",
+              f"- Fresh bet365 quotes received: **{sync.get('quotes_received', 0)}**",
+              f"- Events transferred to production: **{push.get('events_received', 0)}**",
+              f"- Fresh quotes transferred: **{push.get('quotes_received', 0)}**",
+              "- Booking-code attempts: **0 (disabled in this ingestion workflow)**",
+              "- Paid provider requests: **0**",
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload sanitized NBA refresh diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moviodds-nba-refresh
+          path: |
+            moviodds_sync.json
+            moviodds_push.json
+            deployed_storage_health.json
+          if-no-files-found: warn
+          retention-days: 14
