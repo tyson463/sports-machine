@@ -680,6 +680,7 @@ def build_multi_sport_slips(
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
             "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
+            "maximum_legs_per_competition": MAX_LEGS_PER_COMPETITION,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
             "combined_odds_tiers": {
                 "LOWER_ODDS": [2.50, 3.49],
