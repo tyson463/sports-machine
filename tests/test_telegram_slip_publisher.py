@@ -699,3 +699,36 @@ def test_ambiguous_fansport_write_stops_fallback_to_mybetcode(monkeypatch):
     assert booking["stop_run"] is True
     assert "not verified by load-back" in booking["error"]
     assert failures
+
+
+def test_booking_api_key_cooldown_skip_is_reported_without_provider_request(monkeypatch):
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
+    monkeypatch.setenv("FANSPORT_MBC_API_KEY", "cooling-key")
+    monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
+    until = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+    cooldowns = {
+        "version": 1,
+        "providers": {
+            "Manage Bet Codes": {
+                publisher._booking_key_id("cooling-key"): until,
+            },
+        },
+    }
+
+    booking, failures = publisher._attempt_booking_code(
+        sample_slip(),
+        {"Manage Bet Codes": set(), "MyBetCode": set()},
+        cooldowns,
+    )
+
+    assert booking["verified"] is False
+    assert len(failures) == 2  # Manage Bet Codes cooldown + missing MyBetCode key
+    cooldown_failure = next(
+        item for item in failures if item.get("skip_reason") == "active_persisted_cooldown"
+    )
+    assert cooldown_failure["provider"] == "Manage Bet Codes"
+    assert cooldown_failure["cooldown_until"] == until
+    assert cooldown_failure["key_id"] == publisher._booking_key_id("cooling-key")
+    assert "cooling-key" not in str(failures)
