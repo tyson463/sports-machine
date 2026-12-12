@@ -464,24 +464,23 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                     "error": "Key is in a persisted cooldown; no provider request attempted.",
                 })
                 continue
-            try:
                 attempt = provider_adapter.create_booking_code(slip, key)
-                if attempt.verified:
-                    booking = dict(attempt.booking)
-                    break
-                safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
-                failures.append({"provider": "Manage Bet Codes", "error": safe_error})
-                if attempt.stop_fallback:
-                    booking = {"verified": False, "error": safe_error, "stop_run": True}
-                    break
-                if any(marker in safe_error for marker in (
-                    "HTTP 401", "HTTP 403", "HTTP 429", "usable credit(s) remaining",
-                    "credit balance could not be verified",
-                )):
-                    blocked_keys["Manage Bet Codes"].add(key)
-                    active_cooldowns[key_id] = (
-                        datetime.now(timezone.utc) + timedelta(hours=24)
-                    ).isoformat()
+            if attempt.verified:
+                booking = dict(attempt.booking)
+                break
+            safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
+            failures.append({"provider": "Manage Bet Codes", "error": safe_error})
+            if attempt.stop_fallback:
+                booking = {"verified": False, "error": safe_error, "stop_run": True}
+                break
+            if any(marker in safe_error for marker in (
+                "HTTP 401", "HTTP 403", "HTTP 429", "usable credit(s) remaining",
+                "credit balance could not be verified",
+            )):
+                blocked_keys["Manage Bet Codes"].add(key)
+                active_cooldowns[key_id] = (
+                    datetime.now(timezone.utc) + timedelta(hours=24)
+                ).isoformat()
 
     if not _booking_is_verified(booking) and not (
         isinstance(booking, dict) and booking.get("stop_run") is True
@@ -512,23 +511,22 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                         "error": "Key is in a persisted cooldown; no provider request attempted.",
                     })
                     continue
-                try:
-                    attempt = provider_adapter.create_booking_code(slip, key)
-                    if attempt.verified:
-                        booking = dict(attempt.booking)
-                        break
-                    safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
-                    failures.append({"provider": "MyBetCode", "error": safe_error})
-                    if attempt.stop_fallback:
-                        booking = {"verified": False, "error": safe_error, "stop_run": True}
-                        break
-                    if any(marker in safe_error for marker in (
-                        "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
-                    )):
-                        blocked_keys["MyBetCode"].add(key)
-                        active_cooldowns[key_id] = (
-                            datetime.now(timezone.utc) + timedelta(hours=24)
-                        ).isoformat()
+                        attempt = provider_adapter.create_booking_code(slip, key)
+                if attempt.verified:
+                    booking = dict(attempt.booking)
+                    break
+                safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
+                failures.append({"provider": "MyBetCode", "error": safe_error})
+                if attempt.stop_fallback:
+                    booking = {"verified": False, "error": safe_error, "stop_run": True}
+                    break
+                if any(marker in safe_error for marker in (
+                    "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
+                )):
+                    blocked_keys["MyBetCode"].add(key)
+                    active_cooldowns[key_id] = (
+                        datetime.now(timezone.utc) + timedelta(hours=24)
+                    ).isoformat()
 
     # Optional free-tier fan-out: convert a verified SportyBet code to Melbet.
     # Check remaining quota before the single conversion POST; reject partial conversions.
