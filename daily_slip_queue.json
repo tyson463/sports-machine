@@ -1,7 +1,7 @@
 {
   "active_date": "2026-12-12",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
-  "generator_candidate_count": 3,
+  "generator_candidate_count": 0,
   "history": [
     {
       "date": "2026-12-11",
@@ -15869,6 +15869,7 @@
     {
       "added_at": "2026-12-12T15:17:51.387846+00:00",
       "fingerprint": "fe8d2a84630a8898c2b15b2512df91a57704ba54a925bb5b4b7a7381e2073350",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -15991,11 +15992,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T17:45:38.900169+00:00"
     },
     {
       "added_at": "2026-12-12T16:07:57.198462+00:00",
       "fingerprint": "e94e313af5007e731671e3c26d118843b44dfbcd057ac56fa06654c51b53fadd",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -16118,11 +16121,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T17:45:38.915268+00:00"
     },
     {
       "added_at": "2026-12-12T16:07:57.198462+00:00",
       "fingerprint": "b24279626a791a59afc3f0957393a6dc89bbd9f865364da41959897fcfe12545",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -16245,11 +16250,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T17:45:38.929430+00:00"
     },
     {
       "added_at": "2026-12-12T16:29:50.221183+00:00",
       "fingerprint": "f42b124584a46577fbd9d39d0e6672a4600434140ab4f9240b201b53077d4590",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -16372,11 +16379,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T17:45:38.943597+00:00"
     },
     {
       "added_at": "2026-12-12T16:36:48.667540+00:00",
       "fingerprint": "70b9e86861975499db40f5f52151d92ff8955257f573537348ee24986a1178da",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -16499,11 +16508,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T17:45:38.957647+00:00"
     },
     {
       "added_at": "2026-12-12T16:36:48.667540+00:00",
       "fingerprint": "9f6a20db43b910feba595dd1f3c2a83a266826a50f7d294a3b9be8a6d5047fc2",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -16626,16 +16637,17 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-12T17:45:38.971877+00:00"
     }
   ],
-  "last_run_added_count": 2,
+  "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-12T16:36:46.076357+00:00",
-  "queue_added_count": 2,
+  "last_source_generated_at": "2026-12-12T17:45:36.990102+00:00",
+  "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 95,
-  "updated_at": "2026-12-12T16:36:48.667540+00:00",
+  "updated_at": "2026-12-12T17:45:38.971885+00:00",
   "version": 1
 }
