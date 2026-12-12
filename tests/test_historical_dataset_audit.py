@@ -1,11 +1,11 @@
 from historical_dataset_audit import audit_historical_dataset, format_audit
 
 
-def row(date="2026-12-01", home="A", away="B", hp=0.6, dp=0.25, ap=0.15, version="v1"):
+def row(date="2026-12-01", home="A", away="B", hp=0.6, dp=0.25, ap=0.15, version="v1", picked_at="2026-11-30 12:00 UTC"):
     return {
         "match_date": date, "home": home, "away": away,
         "home_prob": hp, "draw_prob": dp, "away_prob": ap,
-        "model_version": version,
+        "model_version": version, "picked_at": picked_at,
     }
 
 
@@ -112,3 +112,41 @@ def test_mixed_valid_and_invalid_result_observations_are_disputed():
     assert result["conflicting_result_groups"] == 1
     assert result["invalid_result_values"] == 1
     assert result["matched_valid_predictions"] == 0
+
+
+
+def test_same_day_forecast_is_not_claimed_as_pre_match_without_kickoff_time():
+    result = audit_historical_dataset(
+        [row(picked_at="2026-12-01 08:00 UTC")],
+        {("2026-12-01", "A", "B"): "home"},
+    )
+    assert result["matched_valid_predictions"] == 1
+    assert result["verified_pre_match_predictions"] == 0
+    assert result["same_day_timing_unverified_settled"] == 1
+    assert result["status"] == "insufficient_historical_data"
+
+
+def test_forecast_after_match_date_is_excluded_from_verified_pre_match():
+    result = audit_historical_dataset(
+        [row(picked_at="2026-12-02 08:00 UTC")],
+        {("2026-12-01", "A", "B"): "home"},
+    )
+    assert result["post_match_forecasts_settled"] == 1
+    assert result["verified_pre_match_predictions"] == 0
+
+
+def test_prior_day_forecast_is_date_verified_pre_match():
+    result = audit_historical_dataset(
+        [row(picked_at="2026-11-30 08:00 UTC")],
+        {("2026-12-01", "A", "B"): "home"},
+    )
+    assert result["verified_pre_match_predictions"] == 1
+
+
+def test_missing_forecast_timestamp_is_not_pre_match_verified():
+    result = audit_historical_dataset(
+        [row(picked_at="")],
+        {("2026-12-01", "A", "B"): "home"},
+    )
+    assert result["missing_or_invalid_timing_settled"] == 1
+    assert result["verified_pre_match_predictions"] == 0
