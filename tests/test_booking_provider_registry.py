@@ -45,7 +45,7 @@ def test_sport_capability_filter_is_strict():
 def test_only_booking_engines_are_returned_by_default():
     result = registry.list_providers(role="booking_engine")
     assert all(item["role"] == "booking_engine" for item in result)
-    assert len(result) == 4
+    assert len(result) == 2
 
 
 def test_registry_output_is_json_serializable():
@@ -60,3 +60,10 @@ def test_conversion_has_no_booking_sport_claims():
 
 def test_no_live_providers_are_enabled_by_default():
     assert registry.configured_providers(environ={}) == []
+
+
+def test_unimplemented_direct_adapters_are_planned_not_booking_engines():
+    for provider_id in ("betpawa_direct_ke", "sportybet_direct_ke"):
+        provider = registry.get_provider(provider_id)
+        assert provider.role == "planned"
+        assert not provider.sports
