@@ -63,6 +63,7 @@ def test_local_generator_can_choose_goal_market_over_straight_win(tmp_path, monk
         for provider in ("sportybet", "betpawa"):
             record_event(connection, {
                 **_event(event_id, now, home, away),
+                "competition_id": f"test_comp_{index}",
                 "provider": provider,
             }, commit=False)
         for bookmaker, provider in (
@@ -72,7 +73,7 @@ def test_local_generator_can_choose_goal_market_over_straight_win(tmp_path, monk
             for selection, odds in ((home, 1.40), ("Draw", 5.50), (away, 5.00)):
                 record_market_quote(connection, {
                     "event_id": event_id,
-                    "competition_id": "eng_premier_league",
+                    "competition_id": f"test_comp_{index}",
                     "sport": "football",
                     "market": "1x2",
                     "selection": selection,
