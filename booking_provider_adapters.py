@@ -88,8 +88,8 @@ class MyBetCodeProvider:
                     self.provider_id, AttemptStatus.UNAVAILABLE, message
                 )
             if any(marker in lowered for marker in (
-                "does not support", "requires exactly three", "cannot map",
-                "missing its line",
+                "does not support", "supports football and basketball",
+                "requires exactly three", "cannot map", "missing its line",
             )):
                 return ProviderAttempt.failure(
                     self.provider_id, AttemptStatus.UNSUPPORTED, message
