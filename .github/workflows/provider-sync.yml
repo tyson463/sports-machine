@@ -463,9 +463,16 @@ jobs:
         if: success() && steps.any_provider_credentials.outputs.configured == 'true'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
         run: |
+          if [ -z "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
+            echo "Internal feed token is missing; refusing to fall back to the public preview."
+            exit 1
+          fi
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
-            -H "Cache-Control: no-cache" "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=360&horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
+            -H "Cache-Control: no-cache" \
+            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=360&horizon_hours=72&preview=false&run=${GITHUB_RUN_ID}" \
             -o automatic_multi_sport_slips.json
           python - <<'PY'
           import json
