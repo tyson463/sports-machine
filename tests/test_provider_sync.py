@@ -240,3 +240,17 @@ def test_provider_sync_passes_backup_booking_keys_to_multi_sport_publisher():
     assert "FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}" in workflow
     assert "MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}" in workflow
     assert 'REQUIRE_VERIFIED_BOOKING_CODE: "true"' in workflow
+
+
+def test_provider_sync_requires_explicit_booking_credit_approval():
+    from pathlib import Path
+
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "provider-sync.yml"
+    ).read_text(encoding="utf-8")
+
+    input_block = workflow.split("      attempt_booking_code:", 1)[1].split("      run_the_odds_api:", 1)[0]
+    assert "type: boolean" in input_block
+    assert "default: false" in input_block
+    assert "ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}" in workflow
