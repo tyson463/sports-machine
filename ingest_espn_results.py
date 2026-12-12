@@ -28,6 +28,8 @@ def run_ingestion(*, sport_key, db_path, days_from=3, now=None, fetcher=None):
     feed = fetcher(sport_key=sport_key.strip(), days_from=days_from, now=now)
     if not isinstance(feed, dict):
         raise ValueError("score provider returned an invalid feed")
+    if feed.get("provider") != "espn" or feed.get("sport_key") != sport_key.strip():
+        raise ValueError("score feed provider or sport key does not match the request")
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(str(path))
