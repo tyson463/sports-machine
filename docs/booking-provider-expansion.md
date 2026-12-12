@@ -69,3 +69,10 @@ The report exposes that known minimum but does not claim that the current
 balance is sufficient. MyBetCode usage/limit probes are not called because
 authenticated requests consume provider quota. Any future live preflight
 must be separately authorised and must preserve the no-write boundary.
+
+
+The readiness endpoint's sport result is an allowlist check only. It is not
+proof that a particular market, bookmaker destination, fixture, participant,
+line, or selection can be resolved. Those remain provider-specific checks in
+the booking adapter and must be validated against current provider responses
+before a booking-code write is considered.
