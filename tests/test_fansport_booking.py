@@ -419,3 +419,28 @@ def test_stops_bookmaker_rotation_after_unverified_booking_write(monkeypatch):
         fb.create_fansport_booking_code(sample_slip(), "secret")
 
     assert attempts == ["sportybet_ke"]
+
+
+def test_stops_bookmaker_rotation_after_uncertain_transport_failure(monkeypatch):
+    attempts = []
+    monkeypatch.setattr(
+        fb, "_request",
+        lambda path, key, payload=None, timeout=25: {
+            "regular_credits": {"remaining": 5},
+            "api_credits": {"total_remaining": 0},
+            "charge_order": "plan_only",
+        },
+    )
+    monkeypatch.setattr(
+        fb, "_kenya_bookmaker_targets",
+        lambda key: [("sportybet_ke", "SportyBet Kenya"), ("betpawa", "BetPawa")],
+    )
+
+    def failed_write(slip, key, bookmaker_key, bookmaker_name):
+        attempts.append(bookmaker_key)
+        raise fb.FanSportBookingError("Manage Bet Codes API request failed: connection reset")
+
+    monkeypatch.setattr(fb, "_create_code_for_bookmaker", failed_write)
+    with pytest.raises(fb.FanSportBookingError, match="No configured bookmaker produced"):
+        fb.create_fansport_booking_code(sample_slip(), "secret")
+    assert attempts == ["sportybet_ke"]
