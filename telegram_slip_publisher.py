@@ -455,6 +455,13 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
             except Exception as error:
                 safe_error = _safe_booking_error(error)
                 failures.append({"provider": "Manage Bet Codes", "error": safe_error})
+                if "booking code was not verified by load-back" in safe_error.lower():
+                    booking = {
+                        "verified": False,
+                        "error": safe_error,
+                        "stop_run": True,
+                    }
+                    break
                 if any(marker in safe_error for marker in (
                     "HTTP 401", "HTTP 403", "HTTP 429", "usable credit(s) remaining",
                     "credit balance could not be verified",
@@ -464,7 +471,9 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                         datetime.now(timezone.utc) + timedelta(hours=24)
                     ).isoformat()
 
-    if not _booking_is_verified(booking):
+    if not _booking_is_verified(booking) and not (
+        isinstance(booking, dict) and booking.get("stop_run") is True
+    ):
         mybetcode_keys = _configured_api_keys("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS")
         if not mybetcode_keys:
             failures.append({"provider": "MyBetCode", "error": "API key is not configured."})
@@ -481,6 +490,13 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                 except Exception as error:
                     safe_error = _safe_booking_error(error)
                     failures.append({"provider": "MyBetCode", "error": safe_error})
+                    if "code failed validity or exact-three-selection verification" in safe_error.lower():
+                        booking = {
+                            "verified": False,
+                            "error": safe_error,
+                            "stop_run": True,
+                        }
+                        break
                     if any(marker in safe_error for marker in (
                         "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
                     )):
@@ -535,6 +551,8 @@ def main():
         "slips_skipped_duplicate": 0,
         "slips_skipped_fansport_unavailable": 0,
         "booking_errors": [],
+        "booking_code_attempts": 0,
+        "booking_attempts_stopped_ambiguous": 0,
         "message_ids": [],
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
     }
@@ -596,6 +614,10 @@ def main():
             if not 1 <= max_quote_age_minutes <= 525600:
                 raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 525600.")
             report["max_quote_age_minutes"] = max_quote_age_minutes
+            max_booking_attempts = int(os.getenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "1"))
+            if not 1 <= max_booking_attempts <= 10:
+                raise ValueError("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN must be between 1 and 10.")
+            report["max_booking_code_attempts_per_run"] = max_booking_attempts
             require_code = os.getenv("REQUIRE_VERIFIED_BOOKING_CODE",
                 os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false")).strip().lower() == "true"
             # A booking-code stream treats research odds only as a fixture/selection
@@ -694,11 +716,22 @@ def main():
                             cache_entry = None
                     attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "false").strip().lower() == "true"
                     if booking is None and attempt_booking_code:
-                        booking, failures = _attempt_booking_code(
-                            slip, blocked_booking_keys, booking_cooldowns
-                        )
-                        report["booking_errors"].extend(failures)
-                        _save_booking_cooldowns(cooldowns_path, booking_cooldowns)
+                        if report["booking_code_attempts"] >= max_booking_attempts:
+                            booking = {
+                                "verified": False,
+                                "error": "Per-run booking-code attempt limit reached.",
+                            }
+                        else:
+                            report["booking_code_attempts"] += 1
+                            booking, failures = _attempt_booking_code(
+                                slip, blocked_booking_keys, booking_cooldowns
+                            )
+                            report["booking_errors"].extend(failures)
+                            _save_booking_cooldowns(cooldowns_path, booking_cooldowns)
+                        if isinstance(booking, dict) and booking.get("stop_run") is True:
+                            report["booking_attempts_stopped_ambiguous"] += 1
+                            report["slips_skipped_fansport_unavailable"] += 1
+                            break
                         if _booking_is_verified(booking):
                             cache_entry = {
                                 "booking": booking,
