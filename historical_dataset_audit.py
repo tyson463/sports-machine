@@ -98,7 +98,7 @@ def audit_historical_dataset(rows, results):
         has_invalid = any(str(value).startswith("__INVALID__:") for value in observed_results)
         if has_invalid:
             invalid_result_values += 1
-        if len(valid_outcomes) > 1:
+        if len(valid_outcomes) > 1 or (has_invalid and valid_outcomes):
             conflicting_result_groups += 1
             continue
         if not valid_outcomes:
