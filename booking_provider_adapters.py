@@ -39,14 +39,24 @@ class ManageBetCodesProvider:
                 self.provider_id, AttemptStatus.REJECTED, message
             )
         except Exception as error:
-            # Unexpected adapter failures are not safe to interpret as success.
+            message = str(error)
+            if "booking code was not verified by load-back" in message.casefold():
+                return ProviderAttempt.failure(
+                    self.provider_id, AttemptStatus.AMBIGUOUS, message
+                )
             return ProviderAttempt.failure(
                 self.provider_id, AttemptStatus.REJECTED,
-                f"Unexpected Manage Bet Codes adapter failure: {error}",
+                f"Unexpected Manage Bet Codes adapter failure: {message}",
             )
         booking = dict(booking)
         booking["provider"] = self.display_name
-        return ProviderAttempt.success(self.provider_id, booking)
+        try:
+            return ProviderAttempt.success(self.provider_id, booking)
+        except (TypeError, ValueError) as error:
+            return ProviderAttempt.failure(
+                self.provider_id, AttemptStatus.AMBIGUOUS,
+                f"Manage Bet Codes returned a result that failed verified-code validation: {error}",
+            )
 
 
 class MyBetCodeProvider:
@@ -88,8 +98,24 @@ class MyBetCodeProvider:
                 self.provider_id, AttemptStatus.REJECTED, message
             )
         except Exception as error:
+            message = str(error)
+            lowered = message.casefold()
+            if "code failed validity or exact-three-selection verification" in lowered or "request failed" in lowered:
+                return ProviderAttempt.failure(
+                    self.provider_id, AttemptStatus.AMBIGUOUS, message
+                )
+            if any(marker in message for marker in ("HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded")):
+                return ProviderAttempt.failure(
+                    self.provider_id, AttemptStatus.UNAVAILABLE, message
+                )
             return ProviderAttempt.failure(
                 self.provider_id, AttemptStatus.REJECTED,
-                f"Unexpected MyBetCode adapter failure: {error}",
+                f"Unexpected MyBetCode adapter failure: {message}",
             )
-        return ProviderAttempt.success(self.provider_id, booking)
+        try:
+            return ProviderAttempt.success(self.provider_id, booking)
+        except (TypeError, ValueError) as error:
+            return ProviderAttempt.failure(
+                self.provider_id, AttemptStatus.AMBIGUOUS,
+                f"MyBetCode returned a result that failed verified-code validation: {error}",
+            )
