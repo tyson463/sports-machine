@@ -10,6 +10,9 @@ def approved_row(index, day_status="GOOD"):
         "home": f"Home {index}",
         "away": f"Away {index}",
         "pick": "home",
+        "confidence": "high",
+        "market_pick": "home",
+        "blend_pick": "home",
         "win_approved": "yes",
         "odds_home": "1.60",
         "blend_prob": "0.75",
@@ -55,3 +58,11 @@ def test_football_slip_builder_never_forces_bad_day_slips():
 def test_football_slip_builder_requires_pick_rows():
     response = client.post("/slips/football/build", json={"picks": "not-a-list"})
     assert response.status_code == 422
+
+
+def test_api_rechecks_strict_win_mode_not_only_caller_approval_flag():
+    rows = [approved_row(i) for i in range(12)]
+    rows[0]["confidence"] = "medium"
+    response = client.post("/slips/football/build", json={"today": "2026-12-08", "picks": rows})
+    assert response.status_code == 200
+    assert all("Home 0" not in " ".join(leg["label"] for leg in slip["legs"]) for slip in response.json()["slips"])
