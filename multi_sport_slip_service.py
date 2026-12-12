@@ -14,7 +14,7 @@ import statistics
 
 from sport_market_registry import SPORTS, COMPETITIONS
 
-MAX_QUOTE_AGE_MINUTES = 360
+MAX_QUOTE_AGE_MINUTES = 15
 MAX_EVENT_HORIZON_HOURS = 72
 # Keep event scans bounded; the event catalogue is append-only and historical rows
 # are not needed to generate slips for the next 72 hours.
