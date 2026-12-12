@@ -99,3 +99,16 @@ def test_rejects_wrong_input_types():
     import pytest
     with pytest.raises(ValueError):
         audit_historical_dataset({}, {})
+
+
+def test_mixed_valid_and_invalid_result_observations_are_disputed():
+    result = audit_historical_dataset(
+        [row()],
+        {
+            ("2026-12-01", "A", "B"): "home",
+            ("2026-12-01", " a ", "b"): "pending",
+        },
+    )
+    assert result["conflicting_result_groups"] == 1
+    assert result["invalid_result_values"] == 1
+    assert result["matched_valid_predictions"] == 0
