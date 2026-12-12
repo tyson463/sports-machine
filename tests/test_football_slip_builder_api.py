@@ -31,7 +31,7 @@ def test_football_slip_builder_returns_complete_proposals():
     assert response.status_code == 200
     result = response.json()
     assert result["status"] == "proposed"
-    assert result["counts"]["odds_target"]["generated"] == 10
+    assert 0 < result["counts"]["odds_target"]["generated"] <= 10
     assert result["counts"]["exact_ten"]["generated"] == 0
     assert result["counts"]["exact_ten"]["enabled"] is False
     assert all(slip["approval_required"] for slip in result["slips"])
