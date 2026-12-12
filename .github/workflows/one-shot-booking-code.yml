@@ -1,10 +1,13 @@
 name: Sports Machine One-shot Booking Code Delivery
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/one-shot-booking-code.yml"
+  workflow_dispatch:
+    inputs:
+      attempt_booking_code:
+        description: "Explicitly authorize a one-shot booking-code attempt (a successful Manage Bet Codes booking consumes 2 credits)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -15,6 +18,7 @@ concurrency:
 
 jobs:
   refresh-build-book-and-send:
+    if: github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -191,6 +195,8 @@ jobs:
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
+          ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}
+          MAX_QUOTE_AGE_MINUTES: "15"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
