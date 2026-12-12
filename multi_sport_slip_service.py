@@ -482,10 +482,17 @@ def build_multi_sport_slips(
             participants = {_norm(event.get("participant_a")), _norm(event.get("participant_b"))}
             if region in {"ukraine", "ukrainian"} or participants & EXCLUDED_FOOTBALL_TEAMS:
                 continue
-        # PinnFeed currently supplies a single sharp book for tennis only.
-        # Keep the multi-book minimum for other sports and label tennis honestly.
-        sport_minimum = 1 if event.get("sport") == "tennis" else min_bookmakers
         available_books = {_norm(name) for name in books}
+        # Tennis has a documented single-source feed. MoviOdds currently adds
+        # bet365-only NBA prices: permit these as single-book implied estimates,
+        # never as bookmaker consensus. The booking publisher must still resolve
+        # every leg independently at the destination bookmaker and load the code
+        # back before publication.
+        sport_minimum = (
+            1 if event.get("sport") == "tennis"
+            or (event.get("sport") == "basketball" and available_books == {"bet365"})
+            else min_bookmakers
+        )
         # Only the verified independent Kenya pair receives a two-book threshold.
         if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
                 and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
