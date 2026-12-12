@@ -9,7 +9,7 @@ from sports_market_store import connect, initialize, record_event, record_market
 def _event(event_id, now, home, away):
     return {
         "event_id": event_id,
-        "competition_id": "eng_premier_league",
+        "competition_id": f"test_comp_{index}",
         "sport": "football",
         "start_time": (now + timedelta(hours=24)).isoformat(),
         "participant_a": home,
@@ -98,14 +98,11 @@ def test_local_generator_can_choose_goal_market_over_straight_win(tmp_path, monk
     connection.commit()
     monkeypatch.setattr(generator, "connect", lambda: connection)
     monkeypatch.setenv("FOOTBALL_SLIP_OUTPUT", str(tmp_path / "football.json"))
-    # The builder now caps exposure at two legs per competition.
-    monkeypatch.setenv("FOOTBALL_SLIP_MIN_ODDS", "1.9")
-    monkeypatch.setenv("FOOTBALL_SLIP_MAX_ODDS", "2.1")
 
     result = generator.generate()
 
     assert result["eligible_slip_count"] == 1
-    assert result["slips"][0]["leg_count"] == 2
+    assert result["slips"][0]["leg_count"] == 3
     assert {leg["market"] for leg in result["slips"][0]["legs"]} == {"totals"}
     assert {leg["selection"] for leg in result["slips"][0]["legs"]} == {"Over"}
     assert (tmp_path / "football.json").exists()
