@@ -23,6 +23,7 @@ MIN_LEGS = 2
 MAX_LEGS = 4
 MAX_SLIPS = 10
 MAX_COMBINATIONS = 20000
+MAX_LEGS_PER_COMPETITION = 2
 
 # Explicit exclusions for Ukrainian clubs. The Odds API event payload does not
 # expose reliable participant-country metadata, so this is a conservative
@@ -225,6 +226,7 @@ def build_automatic_football_slips(
 
     slips = []
     evaluated = 0
+    rejected_competition_concentration = 0
     for size in range(MIN_LEGS, min(MAX_LEGS, len(candidates)) + 1):
         for legs in combinations(candidates, size):
             evaluated += 1
@@ -233,6 +235,20 @@ def build_automatic_football_slips(
             combined_odds = math.prod(leg["odds"] for leg in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
+            competition_counts = defaultdict(int)
+            for leg in legs:
+                competition = leg.get("competition_id")
+                if competition:
+                    competition_counts[competition] += 1
+            max_competition_exposure = max(competition_counts.values(), default=0)
+            if max_competition_exposure > MAX_LEGS_PER_COMPETITION:
+                rejected_competition_concentration += 1
+                continue
+            risk_flags = (
+                ["Two selections from the same competition"]
+                if max_competition_exposure == MAX_LEGS_PER_COMPETITION
+                else []
+            )
             combined_probability = math.prod(
                 leg["market_consensus_probability"] for leg in legs
             )
@@ -242,6 +258,8 @@ def build_automatic_football_slips(
                 "combined_odds": round(combined_odds, 4),
                 "estimated_probability": round(combined_probability, 6),
                 "probability_method": "market_consensus_product_assuming_independence",
+                "risk_level": "caution" if risk_flags else "standard",
+                "risk_flags": risk_flags,
                 "legs": list(legs),
                 "status": "proposed",
                 "approval_required": True,
@@ -250,6 +268,7 @@ def build_automatic_football_slips(
         if evaluated > MAX_COMBINATIONS:
             break
     slips.sort(key=lambda item: (
+        item["risk_level"] == "caution",
         -item["estimated_probability"],
         -item["combined_odds"],
         [leg["event_id"] for leg in item["legs"]],
@@ -287,6 +306,8 @@ def build_automatic_football_slips(
             "excluded_team_names": sorted(EXCLUDED_TEAM_NAMES),
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
+            "maximum_legs_per_competition": MAX_LEGS_PER_COMPETITION,
+            "rejected_for_competition_concentration": rejected_competition_concentration,
         },
         "candidate_pool": candidates,
         "slips": slips,
@@ -294,6 +315,7 @@ def build_automatic_football_slips(
         "warning": (
             "These are market-derived proposals, not independently validated predictions. "
             "Bookmaker consensus is not proof of value. Combined probabilities multiply "
-            "leg estimates under an independence assumption. No wagers are placed."
+            "leg estimates under an independence assumption. Slips are limited to two "
+            "selections per competition to reduce concentration. No wagers are placed."
         ),
     }

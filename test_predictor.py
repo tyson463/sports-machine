@@ -56,3 +56,26 @@ def test_higher_team_rating_raises_home_chance():
 
     assert stronger["probabilities"]["home"] > even["probabilities"]["home"]
     
+
+
+def test_unknown_rest_data_is_excluded_from_model_coverage():
+    report = make_report(3, 3, 80, 80)
+    report["home_congestion"] = {"short_rest": None}
+    report["away_congestion"] = {"short_rest": None}
+
+    result = predict_match(report)
+
+    assert "rest" in result["missing_data"]
+    assert result["evidence"]["available_component_count"] == 4
+    assert result["evidence"]["total_component_count"] == 6
+    assert result["evidence"]["coverage"] == 0.67
+    assert result["model_status"] == "experimental_unvalidated_weights"
+
+
+def test_prediction_exposes_used_weights_and_component_values():
+    result = predict_match(make_report(3, 3, 80, 80))
+
+    assert set(result["evidence"]["weights_used"]) == {
+        "form", "venue", "opponents", "rest", "squad"
+    }
+    assert result["evidence"]["components"]["strength"] is None

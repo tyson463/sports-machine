@@ -2,18 +2,17 @@ import csv
 import glob
 import os
 from datetime import datetime, timezone
-from itertools import combinations, islice
+from itertools import combinations
 
 from correlation_detector import assess_correlation
+from win_mode import evaluate_win_mode
 
 MIN_ODDS = 2.50
 MAX_ODDS = 3.00
 ODDS_TARGET_SLIPS = 10
-EXACT_TEN_SLIPS = 10
 ODDS_TARGET_LEG_SIZES = (2, 3, 4, 5)
-EXACT_LEGS = 10
 MAX_POOL = 30
-MAX_USES = 9
+MAX_USES = 2
 FIELDS = ["slip", "slip_type", "legs", "leg_count", "combined_odds",
           "win_chance", "ev", "risk", "correlation", "weak_leg", "notes"]
 
@@ -27,6 +26,21 @@ def num(value):
 
 def leg_from_row(row, today):
     if row.get("win_approved") != "yes":
+        return None
+    # Re-check strict approval inside the builder; never trust a caller flag alone.
+    try:
+        strict_blend_probability = float(row.get("blend_prob"))
+    except (TypeError, ValueError):
+        return None
+    strict_gate = evaluate_win_mode(
+        row.get("pick"),
+        str(row.get("confidence") or "").strip().lower(),
+        market=str(row.get("market_pick") or "").strip().lower(),
+        blend_pick=str(row.get("blend_pick") or "").strip().lower(),
+        blend_prob=strict_blend_probability,
+        strict=True,
+    )
+    if not strict_gate["approved"]:
         return None
     if str(row.get("trap_level", "")).upper() == "TRAP":
         return None
@@ -70,6 +84,13 @@ def _candidate(combo, slip_type):
     correlation = assess_correlation(list(combo))
     if correlation["level"] == "high":
         return None
+    league_counts = {}
+    for leg in combo:
+        league = str(leg.get("league", "")).strip().casefold()
+        if league:
+            league_counts[league] = league_counts.get(league, 0) + 1
+    if any(count > 2 for count in league_counts.values()):
+        return None
     flagged = sum(1 for leg in combo if leg["flags"])
     return {
         "type": slip_type,
@@ -79,7 +100,7 @@ def _candidate(combo, slip_type):
         "ev": prob * odds - 1,
         "flagged": flagged,
         "risk": "no flagged risks" if flagged == 0 and correlation["level"] == "none"
-                else "higher risk",
+                and max(league_counts.values(), default=0) < 2 else "higher risk",
         "weak": min(combo, key=lambda leg: leg["prob"])["label"],
         "correlation": correlation,
     }
@@ -149,24 +170,9 @@ def build_slips(rows, today):
         odds_candidates, ODDS_TARGET_SLIPS, odds_uses, MAX_USES
     )
 
-    exact_candidates = []
-    if len(pool) >= EXACT_LEGS:
-        for combo in islice(combinations(pool, EXACT_LEGS), 5000):
-            if len({leg["team"].casefold() for leg in combo}) != EXACT_LEGS:
-                continue
-            candidate = _candidate(combo, "exact_ten")
-            if candidate:
-                exact_candidates.append(candidate)
-    exact_candidates.sort(key=lambda item: (
-        item["correlation"]["level"] != "none",
-        item["flagged"], -item["ev"], -item["prob"]
-    ))
-    exact_uses = {}
-    exact_slips = _select(
-        exact_candidates, EXACT_TEN_SLIPS, exact_uses, MAX_USES
-    )
-
-    return odds_slips + exact_slips
+    # Long exact-ten accumulators are intentionally disabled.
+    # Return only smaller odds-target proposals; never pad a weak pool.
+    return odds_slips
 
 
 def describe(number, slip):
@@ -176,7 +182,7 @@ def describe(number, slip):
         + format(slip["odds"], ".2f")
         + ", estimated win chance " + format(slip["prob"], ".2%")
         + " (break-even " + format(1 / slip["odds"], ".2%") + "), "
-        + slip["risk"]
+        + slip["risk"] + " (experimental probability estimate; independence assumed)"
     ]
     for leg in slip["legs"]:
         note = " [" + ", ".join(leg["flags"]) + "]" if leg["flags"] else ""
@@ -198,12 +204,11 @@ def main():
         rows = list(csv.DictReader(handle))
     slips = build_slips(rows, today)
     odds_count = sum(1 for slip in slips if slip["type"] == "odds_target")
-    ten_count = sum(1 for slip in slips if slip["type"] == "exact_ten")
     print("Slip builder for " + today + " (from "
           + os.path.basename(files[-1]) + ")")
     print(f"Odds-target slips: {odds_count}/{ODDS_TARGET_SLIPS} "
           f"(combined odds {MIN_ODDS:.2f}-{MAX_ODDS:.2f})")
-    print(f"Exact-ten slips: {ten_count}/{EXACT_TEN_SLIPS}")
+    print("Exact-ten accumulators: disabled")
     if not slips:
         print("No slip qualifies today. No forced slips.")
         return

@@ -58,7 +58,7 @@ def analyze_fixture_congestion(matches, team, target_kickoff):
             "team": team,
             "matches_previous_7_days": 0,
             "days_since_last_match": None,
-            "short_rest": False
+            "short_rest": None
         }
 
     last_match = recent_matches[-1]

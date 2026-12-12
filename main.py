@@ -655,7 +655,6 @@ def build_football_slip_proposals(request: dict):
     except (KeyError, TypeError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error))
     odds_target = [item for item in slips if item["type"] == "odds_target"]
-    exact_ten = [item for item in slips if item["type"] == "exact_ten"]
     return {
         "status": "proposed" if slips else "no_qualifying_slips",
         "date": today,
@@ -663,7 +662,7 @@ def build_football_slip_proposals(request: dict):
         "eligible_slip_count": len(slips),
         "counts": {
             "odds_target": {"generated": len(odds_target), "target": 10, "combined_odds_range": [2.50, 3.00]},
-            "exact_ten": {"generated": len(exact_ten), "target": 10, "legs_per_slip": 10},
+            "exact_ten": {"generated": 0, "target": 0, "enabled": False, "reason": "Long accumulators disabled by safer builder policy"},
         },
         "slips": [
             {
@@ -673,6 +672,8 @@ def build_football_slip_proposals(request: dict):
                 "combined_odds": round(item["odds"], 4),
                 "estimated_win_probability": round(item["prob"], 6),
                 "estimated_expected_value": round(item["ev"], 4),
+                "probability_status": "experimental_unvalidated_estimate",
+                "probability_assumption": "multiplied leg estimates; independence assumed",
                 "risk": item["risk"],
                 "correlation": item["correlation"],
                 "weakest_leg": item["weak"],
@@ -682,7 +683,7 @@ def build_football_slip_proposals(request: dict):
             }
             for index, item in enumerate(slips, 1)
         ],
-        "warning": "Probability products assume independence across fixtures and are estimates, not guarantees. No slip is forced when evidence or qualification is insufficient.",
+        "warning": "Probabilities and expected values use unvalidated blended estimates and assume independence across fixtures; they are not proven win rates or betting value. Long exact-ten accumulators are disabled. No slip is forced when evidence or qualification is insufficient.",
     }
 
 
