@@ -1,3 +1,4 @@
+import json
 import booking_provider_registry as registry
 
 
@@ -23,6 +24,18 @@ def test_provider_requires_both_explicit_enablement_and_credentials():
     })
 
 
+def test_existing_plural_key_configuration_is_recognized():
+    fansport = registry.get_provider("manage_bet_codes")
+    mybetcode = registry.get_provider("mybetcode")
+    assert fansport.configured({
+        "MANAGE_BET_CODES_ENABLED": "true",
+        "FANSPORT_MBC_API_KEYS": "key-one,key-two",
+    })
+    assert mybetcode.configured({
+        "MYBETCODE_ENABLED": "true", "MYBETCODE_API_KEYS": "key-one,key-two",
+    })
+
+
 def test_sport_capability_filter_is_strict():
     provider = registry.get_provider("mybetcode")
     assert provider.supports(["football", "basketball"])
@@ -33,6 +46,16 @@ def test_only_booking_engines_are_returned_by_default():
     result = registry.list_providers(role="booking_engine")
     assert all(item["role"] == "booking_engine" for item in result)
     assert len(result) == 4
+
+
+def test_registry_output_is_json_serializable():
+    encoded = json.dumps(registry.list_providers())
+    assert '"sports": []' in encoded
+
+
+def test_conversion_has_no_booking_sport_claims():
+    provider = registry.get_provider("argbet_melbet_conversion")
+    assert not provider.supports(["football"])
 
 
 def test_no_live_providers_are_enabled_by_default():
