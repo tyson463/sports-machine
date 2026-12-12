@@ -464,7 +464,7 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                     "error": "Key is in a persisted cooldown; no provider request attempted.",
                 })
                 continue
-                attempt = provider_adapter.create_booking_code(slip, key)
+            attempt = provider_adapter.create_booking_code(slip, key)
             if attempt.verified:
                 booking = dict(attempt.booking)
                 break
@@ -511,7 +511,7 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                         "error": "Key is in a persisted cooldown; no provider request attempted.",
                     })
                     continue
-                        attempt = provider_adapter.create_booking_code(slip, key)
+                attempt = provider_adapter.create_booking_code(slip, key)
                 if attempt.verified:
                     booking = dict(attempt.booking)
                     break
