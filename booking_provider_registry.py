@@ -7,7 +7,7 @@ No provider is called from this module.
 """
 from dataclasses import asdict, dataclass
 import os
-from typing import FrozenSet, Optional
+from typing import FrozenSet, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class ProviderSpec:
     role: str  # booking_engine | conversion
     independence_group: str
     env_enabled: str
-    env_credentials: str
+    env_credentials: Tuple[str, ...]
     sports: FrozenSet[str]
     notes: str = ""
     enabled_by_default: bool = False
@@ -27,7 +27,8 @@ class ProviderSpec:
         enabled = str(env.get(self.env_enabled, "false")).strip().lower() == "true"
         credentials = any(
             part.strip()
-            for part in str(env.get(self.env_credentials, "")).split(",")
+            for variable in self.env_credentials
+            for part in str(env.get(variable, "")).split(",")
         )
         return enabled and credentials
 
@@ -49,9 +50,11 @@ PROVIDERS = (
         role="booking_engine",
         independence_group="manage_bet_codes",
         env_enabled="MANAGE_BET_CODES_ENABLED",
-        env_credentials="FANSPORT_MBC_API_KEY",
+        env_credentials=("FANSPORT_MBC_API_KEY", "FANSPORT_MBC_API_KEYS"),
         sports=ALL_SPORTS,
-        notes="Shared API currently used by the FanSport adapter; not an independent FanSport engine.",
+        notes=("Shared API currently used by the FanSport adapter; not an independent "
+               "FanSport engine. Sport slugs are adapter-mapped; bookmaker/market "
+               "availability must still be checked dynamically."),
     ),
     ProviderSpec(
         provider_id="mybetcode",
@@ -59,7 +62,7 @@ PROVIDERS = (
         role="booking_engine",
         independence_group="mybetcode",
         env_enabled="MYBETCODE_ENABLED",
-        env_credentials="MYBETCODE_API_KEY",
+        env_credentials=("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS"),
         sports=frozenset({"football", "soccer", "basketball"}),
         notes="Independent API; current adapter supports football and basketball only.",
     ),
@@ -69,7 +72,7 @@ PROVIDERS = (
         role="booking_engine",
         independence_group="betpawa_direct_ke",
         env_enabled="BETPAWA_DIRECT_BOOKING_ENABLED",
-        env_credentials="BETPAWA_DIRECT_API_KEY",
+        env_credentials=("BETPAWA_DIRECT_API_KEY",),
         sports=frozenset({"football"}),
         notes="Direct integration remains opt-in and subject to operator permission and verification.",
     ),
@@ -79,7 +82,7 @@ PROVIDERS = (
         role="booking_engine",
         independence_group="sportybet_direct_ke",
         env_enabled="SPORTYBET_DIRECT_BOOKING_ENABLED",
-        env_credentials="SPORTYBET_DIRECT_API_KEY",
+        env_credentials=("SPORTYBET_DIRECT_API_KEY",),
         sports=frozenset({"football", "basketball"}),
         notes="Direct integration remains disabled pending regional/API verification.",
     ),
@@ -89,8 +92,8 @@ PROVIDERS = (
         role="conversion",
         independence_group="argbet",
         env_enabled="ARGBET_CONVERSION_ENABLED",
-        env_credentials="ARGBET_API_KEY",
-        sports=ALL_SPORTS,
+        env_credentials=("ARGBET_API_KEY",),
+        sports=frozenset(),
         notes="Conversion only; requires a previously verified source code and is not a booking engine.",
     ),
 )
@@ -102,7 +105,13 @@ def get_provider(provider_id: str) -> Optional[ProviderSpec]:
 
 def list_providers(role=None):
     items = PROVIDERS if role is None else tuple(p for p in PROVIDERS if p.role == role)
-    return [asdict(item) for item in items]
+    result = []
+    for item in items:
+        value = asdict(item)
+        value["sports"] = sorted(item.sports)
+        value["env_credentials"] = list(item.env_credentials)
+        result.append(value)
+    return result
 
 
 def configured_providers(role="booking_engine", sports=None, environ=None):
