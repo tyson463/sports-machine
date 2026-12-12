@@ -422,7 +422,8 @@ jobs:
         if: steps.credentials.outputs.configured == 'true'
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
-          SPORTYBET_DIRECT_BOOKING_ENABLED: ${{ steps.sportybet_region.outputs.enabled }}
+          # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
+          SPORTYBET_DIRECT_BOOKING_ENABLED: "false"
           BETPAWA_DIRECT_BOOKING_ENABLED: "false"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
