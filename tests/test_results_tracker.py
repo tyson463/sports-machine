@@ -136,19 +136,20 @@ def test_ingest_score_feed_records_completed_scores_and_skips_live_events():
 def test_ingest_rejects_naive_kickoff_timestamp():
     from results_tracker import ingest_score_feed
 
-    with pytest.raises(ValueError):
-        ingest_score_feed(db(), {
-            "provider": "espn",
-            "sport_key": "soccer_epl",
-            "fetched_at": "2026-12-01T22:00:00Z",
-            "events": [{
-                "completed": True,
-                "commence_time": "2026-12-01T19:00:00",
-                "home_team": "Arsenal",
-                "away_team": "Chelsea",
-                "scores": [
-                    {"name": "Arsenal", "score": "2"},
-                    {"name": "Chelsea", "score": "0"},
-                ],
-            }],
-        })
+    counts = ingest_score_feed(db(), {
+        "provider": "espn",
+        "sport_key": "soccer_epl",
+        "fetched_at": "2026-12-01T22:00:00Z",
+        "events": [{
+            "completed": True,
+            "commence_time": "2026-12-01T19:00:00",
+            "home_team": "Arsenal",
+            "away_team": "Chelsea",
+            "scores": [
+                {"name": "Arsenal", "score": "2"},
+                {"name": "Chelsea", "score": "0"},
+            ],
+        }],
+    })
+    assert counts["recorded"] == 0
+    assert counts["rejected"] == 1
