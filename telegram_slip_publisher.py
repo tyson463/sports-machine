@@ -386,7 +386,7 @@ def _booking_is_verified(booking):
 
 def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     """Rotate independent booking API keys and cool down quota-limited keys per run."""
-    if os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() != "true":
+    if os.getenv("ATTEMPT_BOOKING_CODE", "false").strip().lower() != "true":
         return {"verified": False, "error": "Booking-code lookup is disabled for this stream."}, []
     blocked_keys = blocked_keys if isinstance(blocked_keys, dict) else {}
     blocked_keys.setdefault("Manage Bet Codes", set())
@@ -692,7 +692,7 @@ def main():
                         else:
                             code_cache["codes"].pop(fingerprint, None)
                             cache_entry = None
-                    attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "true").strip().lower() == "true"
+                    attempt_booking_code = os.getenv("ATTEMPT_BOOKING_CODE", "false").strip().lower() == "true"
                     if booking is None and attempt_booking_code:
                         booking, failures = _attempt_booking_code(
                             slip, blocked_booking_keys, booking_cooldowns
