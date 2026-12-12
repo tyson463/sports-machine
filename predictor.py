@@ -92,11 +92,11 @@ def _opponent_difference(home_opp, away_opp):
 def _rest_difference(home_cong, away_cong):
     if not isinstance(home_cong, dict) or not isinstance(away_cong, dict):
         return None
-    if "short_rest" not in home_cong or "short_rest" not in away_cong:
+    home_short = home_cong.get("short_rest")
+    away_short = away_cong.get("short_rest")
+    if not isinstance(home_short, bool) or not isinstance(away_short, bool):
         return None
-    return (1 if away_cong["short_rest"] else 0) - (
-        1 if home_cong["short_rest"] else 0
-    )
+    return (1 if away_short else 0) - (1 if home_short else 0)
 
 
 def _squad_difference(squad_comparison):
@@ -209,6 +209,14 @@ def predict_match(
         "confidence": confidence,
         "data_coverage": round(coverage, 2),
         "missing_data": missing,
+        "evidence": {
+            "components": components,
+            "weights_used": {key: active_weights[key] for key in used},
+            "available_component_count": len(used),
+            "total_component_count": len(components),
+            "coverage": round(coverage, 2),
+        },
+        "model_status": "experimental_unvalidated_weights",
         "reasons": reasons,
     }
     
