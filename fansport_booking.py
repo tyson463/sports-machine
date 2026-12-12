@@ -176,7 +176,7 @@ def _sport_key(leg):
         )
     return sport
 
-def _desired_outcome(leg):
+def _desired_outcome(leg, event=None):
     market = _normal(leg.get("market"))
     raw_selection = str(leg.get("selection") or "")
     # Slip display labels append the selected handicap (e.g. "Team (+1.5)").
@@ -186,7 +186,7 @@ def _desired_outcome(leg):
     selection = _normal(raw_selection)
     a = _normal(leg.get("participant_a"))
     b = _normal(leg.get("participant_b"))
-    if market in {"totals", "game totals", "match totals", "period totals"}:
+    if market in {"totals", "game totals", "match totals", "period totals", "quarter totals", "total games"}:
         if selection in {"over", "o"}:
             return "over"
         if selection in {"under", "u"}:
@@ -195,6 +195,14 @@ def _desired_outcome(leg):
         return "yes" if selection in {"yes", "y"} else "no" if selection in {"no", "n"} else selection
     if market in {"double chance"}:
         return {"1x": "1x", "12": "12", "x2": "x2"}.get(selection, selection)
+    # Do not assume participant_a is the bookmaker's home side. Tennis and
+    # neutral-venue feeds can reverse participant order between data sources.
+    event_home = _normal(event.get("home")) if isinstance(event, dict) else ""
+    event_away = _normal(event.get("away")) if isinstance(event, dict) else ""
+    if event_home and selection == event_home:
+        return "home"
+    if event_away and selection == event_away:
+        return "away"
     if selection in {a, "home", "home team", "1"}:
         return "home"
     if selection in {b, "away", "away team", "2"}:
@@ -204,9 +212,19 @@ def _desired_outcome(leg):
     return selection
 
 
+def _event_matches_leg(event, leg):
+    """Match the exact two participants independent of provider home/away order."""
+    if not isinstance(event, dict) or event.get("confidence") != "exact" or event.get("bookable") is not True:
+        return False
+    home = _team_key(event.get("home"))
+    away = _team_key(event.get("away"))
+    a = _team_key(leg.get("participant_a"))
+    b = _team_key(leg.get("participant_b"))
+    return bool(a and b and ((home == a and away == b) or (home == b and away == a)))
+
 def _find_market(leg, event, bookmaker_name="bookmaker"):
     aliases = _market_aliases(leg.get("market"))
-    desired = _desired_outcome(leg)
+    desired = _desired_outcome(leg, event)
     for market in event.get("markets", []):
         name = _normal(market.get("canonical_market") or market.get("name"))
         if name not in aliases:
@@ -358,10 +376,7 @@ def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
             events = result.get("events", [])
             exact = [
                 event for event in events
-                if event.get("confidence") == "exact"
-                and event.get("bookable") is True
-                and _team_key(event.get("home")) == _team_key(leg["participant_a"])
-                and _team_key(event.get("away")) == _team_key(leg["participant_b"])
+                if _event_matches_leg(event, leg)
             ]
             if len(exact) != 1:
                 candidate_summary = [
