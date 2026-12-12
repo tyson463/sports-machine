@@ -227,3 +227,16 @@ def test_event_sync_continues_after_one_provider_request_fails(tmp_path):
         assert len(list_event_observations(connection, "event-la-liga-1")) == 1
     finally:
         connection.close()
+
+
+def test_provider_sync_passes_backup_booking_keys_to_multi_sport_publisher():
+    from pathlib import Path
+
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "provider-sync.yml"
+    ).read_text(encoding="utf-8")
+
+    assert "FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}" in workflow
+    assert "MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}" in workflow
+    assert 'REQUIRE_VERIFIED_BOOKING_CODE: "true"' in workflow
