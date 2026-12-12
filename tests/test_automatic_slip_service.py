@@ -58,6 +58,8 @@ def test_automatically_builds_slips_from_fresh_multi_bookmaker_data(database):
     assert slip["automated_bet_placement"] is False
     assert slip["approval_required"] is True
     assert all(leg["bookmaker_count"] == 3 for leg in slip["legs"])
+    assert slip["risk_level"] == "caution"
+    assert "Two selections from the same competition" in slip["risk_flags"]
 
 
 
@@ -174,3 +176,22 @@ def test_generated_slips_do_not_repeat_fixtures_across_slips(database):
 
     assert len(event_ids) == len(set(event_ids))
     assert result["filters"]["unique_fixtures_across_slips"] is True
+
+
+
+def test_builder_rejects_three_or_more_legs_from_one_competition(database):
+    now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
+    for index in range(4):
+        _seed_event(
+            database, now, f"same_comp_{index}",
+            f"Home {index}", f"Away {index}",
+            odds=(1.3, 4.0, 6.0),
+        )
+
+    result = build_automatic_football_slips(database, now=now)
+
+    assert result["candidate_count"] == 4
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
+    assert result["filters"]["maximum_legs_per_competition"] == 2
+    assert result["filters"]["rejected_for_competition_concentration"] > 0
