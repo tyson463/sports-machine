@@ -15,11 +15,7 @@ on:
       oddspapi_secondary_sport:
         description: "Optional controlled OddsPapi test target (basketball or tennis); blank keeps daily rotation"
         required: false
-        type: choice
-        options:
-          - ""
-          - basketball
-          - tennis
+        type: string
         default: ""
       run_the_odds_api:
         description: "Explicitly run The Odds API ingestion"
