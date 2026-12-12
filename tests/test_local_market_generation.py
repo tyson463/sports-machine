@@ -58,12 +58,13 @@ def test_local_generator_can_choose_goal_market_over_straight_win(tmp_path, monk
     connection = connect(":memory:")
     initialize(connection)
     teams = [("Alpha", "Beta"), ("Gamma", "Delta"), ("Epsilon", "Zeta")]
+    competition_ids = ["eng_premier_league", "eng_championship", "esp_la_liga"]
     for index, (home, away) in enumerate(teams):
         event_id = f"event-{index}"
         for provider in ("sportybet", "betpawa"):
             record_event(connection, {
                 **_event(event_id, now, home, away),
-                "competition_id": f"test_comp_{index}",
+                "competition_id": competition_ids[index],
                 "provider": provider,
             }, commit=False)
         for bookmaker, provider in (
