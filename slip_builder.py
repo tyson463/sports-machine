@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from itertools import combinations
 
 from correlation_detector import assess_correlation
+from win_mode import evaluate_win_mode
 
 MIN_ODDS = 2.50
 MAX_ODDS = 3.00
@@ -25,6 +26,21 @@ def num(value):
 
 def leg_from_row(row, today):
     if row.get("win_approved") != "yes":
+        return None
+    # Re-check strict approval inside the builder; never trust a caller flag alone.
+    try:
+        strict_blend_probability = float(row.get("blend_prob"))
+    except (TypeError, ValueError):
+        return None
+    strict_gate = evaluate_win_mode(
+        row.get("pick"),
+        str(row.get("confidence") or "").strip().lower(),
+        market=str(row.get("market_pick") or "").strip().lower(),
+        blend_pick=str(row.get("blend_pick") or "").strip().lower(),
+        blend_prob=strict_blend_probability,
+        strict=True,
+    )
+    if not strict_gate["approved"]:
         return None
     if str(row.get("trap_level", "")).upper() == "TRAP":
         return None
