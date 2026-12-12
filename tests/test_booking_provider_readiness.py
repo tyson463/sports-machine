@@ -57,3 +57,22 @@ def test_unsupported_sport_does_not_mark_mybetcode_ready():
     assert mybetcode["status"] == "requested_sport_unsupported"
     assert mybetcode["supports_requested_sports"] is False
     assert mybetcode["booking_write_authorized"] is False
+
+
+
+def test_declared_sport_support_does_not_claim_market_or_destination_support():
+    report = provider_readiness_report(environ={
+        "ATTEMPT_BOOKING_CODE": "true",
+        "FANSPORT_MBC_API_KEY": "key",
+    }, sports=["football"])
+    manage = next(
+        item for item in report["providers"]
+        if item["provider_id"] == "manage_bet_codes"
+    )
+
+    assert manage["supports_requested_sports"] is True
+    assert manage["sport_capability_scope"] == "declared_sport_allowlist_only"
+    assert manage["market_support"] == "not_checked"
+    assert manage["bookmaker_destination_support"] == "not_checked"
+    assert manage["fixture_and_selection_mapping"] == "not_checked"
+    assert "not checked" in manage["notes"]
