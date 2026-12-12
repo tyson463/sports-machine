@@ -530,7 +530,9 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                 "error": _safe_booking_error(error),
             })
 
-    if not _booking_is_verified(booking):
+    if not _booking_is_verified(booking) and not (
+        isinstance(booking, dict) and booking.get("stop_run") is True
+    ):
         summary = " | ".join(
             item["provider"] + ": " + item["error"] for item in failures
         )
