@@ -124,7 +124,7 @@ def test_quota_guard_stops_before_market_or_fixture_requests(monkeypatch, tmp_pa
     assert result["request_limit"] == 250
     assert result["request_count"] == 249
     assert result["requests_remaining_before_sync"] == 0
-    assert result["quota_guard_required_requests"] == 6
+    assert result["quota_guard_required_requests"] == 5
     assert result["quota_guard_available_requests"] == 0
     assert result["sport_diagnostics"]["football"]["status"] == "not_attempted_quota_guard"
     assert result["sport_diagnostics"]["basketball"]["status"] == "not_attempted_quota_guard"
