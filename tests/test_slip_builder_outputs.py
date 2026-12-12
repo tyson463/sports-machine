@@ -8,6 +8,9 @@ def approved_row(index, league=None, odds=1.6):
         "home": f"Home{index}",
         "away": f"Away{index}",
         "pick": "home",
+        "confidence": "high",
+        "market_pick": "home",
+        "blend_pick": "home",
         "win_approved": "yes",
         "odds_home": str(odds),
         "blend_prob": "0.75",
@@ -67,3 +70,18 @@ def test_trap_rated_selections_are_not_used():
         all(leg["team"] != "Home0" for leg in slip["legs"])
         for slip in slips
     )
+
+
+def test_builder_rechecks_strict_gate_and_rejects_medium_confidence():
+    rows = [approved_row(i) for i in range(12)]
+    rows[0]["confidence"] = "medium"
+    slips = build_slips(rows, "2026-12-08")
+    assert all(all(leg["team"] != "Home0" for leg in slip["legs"]) for slip in slips)
+
+
+def test_builder_rejects_market_or_blend_disagreement_even_if_flag_says_yes():
+    rows = [approved_row(i) for i in range(12)]
+    rows[0]["market_pick"] = "away"
+    rows[1]["blend_pick"] = "away"
+    slips = build_slips(rows, "2026-12-08")
+    assert all(all(leg["team"] not in {"Home0", "Home1"} for leg in slip["legs"]) for slip in slips)
