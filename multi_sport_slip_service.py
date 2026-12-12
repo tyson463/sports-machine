@@ -31,6 +31,7 @@ MIN_COMBINED_ODDS = 2.50
 MAX_COMBINED_ODDS = 20.00
 MIN_LEGS = 3
 MAX_LEGS = 3
+MAX_LEGS_PER_COMPETITION = 2
 MAX_SLIPS = 10
 # Evaluate the full 3-leg combination space for typical daily candidate pools.
 # At 73 candidates there are 62,196 combinations; a 20k cap silently starved
@@ -532,6 +533,15 @@ def build_multi_sport_slips(
                 break
             if len({item["event_id"] for item in legs}) != size:
                 continue
+            competition_counts = {}
+            for item in legs:
+                competition_id = str(item.get("competition_id") or "").strip()
+                if competition_id:
+                    key = (item["sport"], competition_id)
+                    competition_counts[key] = competition_counts.get(key, 0) + 1
+            max_competition_exposure = max(competition_counts.values(), default=0)
+            if max_competition_exposure > MAX_LEGS_PER_COMPETITION:
+                continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
@@ -578,6 +588,12 @@ def build_multi_sport_slips(
                 "probability_method": "market_consensus_product_assuming_independence",
                 "legs": list(legs),
                 "sports": slip_sports,
+                "competition_exposure": max_competition_exposure,
+                "risk_level": "caution" if max_competition_exposure == MAX_LEGS_PER_COMPETITION else "standard",
+                "risk_flags": (
+                    ["Two selections from the same competition"]
+                    if max_competition_exposure == MAX_LEGS_PER_COMPETITION else []
+                ),
                 "status": "proposed",
                 "approval_required": True,
                 "automated_bet_placement": False,
