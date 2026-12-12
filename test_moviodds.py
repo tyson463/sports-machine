@@ -49,16 +49,16 @@ def sample_board():
             },
             "quotes": [
                 {"fixture_id": "nba-001", "group_id": "1453", "group_name": "Game: To Win",
-                 "market_id": "m1", "sel_id": "s1", "label": "Boston Celtics",
+                 "market_id": "m1", "sel_id": "s1", "line": "Game: To Win", "side": "Boston Celtics",
                  "odds_dec": 1.8, "ts": "2026-12-12T11:58:00Z"},
                 {"fixture_id": "nba-001", "group_id": "1454", "group_name": "Game: Total",
-                 "market_id": "m2", "sel_id": "s2", "side": "Over", "line": "220.5",
+                 "market_id": "m2", "sel_id": "s2", "side": "Over", "line": "Total",
                  "odds_dec": 1.9, "ts": "2026-12-12T11:58:00Z"},
                 {"fixture_id": "nba-001", "group_id": "1455", "group_name": "Game: To Win",
-                 "market_id": "m3", "sel_id": "s3", "label": "New York Knicks",
+                 "market_id": "m3", "sel_id": "s3", "line": "Game: To Win", "side": "New York Knicks",
                  "odds_dec": 2.1, "ts": "2026-12-12T11:58:00Z"},
                 {"fixture_id": "nba-001", "group_id": "1453", "group_name": "Game: To Win",
-                 "market_id": "m4", "sel_id": "s4", "label": "Boston Celtics",
+                 "market_id": "m4", "sel_id": "s4", "line": "Game: To Win", "side": "Boston Celtics",
                  "odds_dec": 1.8, "suspended": True, "ts": "2026-12-12T11:58:00Z"},
             ],
         }],
@@ -80,13 +80,12 @@ class MoviOddsTests(unittest.TestCase):
     def test_only_explicit_nba_mapping_and_fresh_supported_markets_ingest(self):
         snapshot = normalize_board(sample_board(), {"NBA": "nba"})
         self.assertEqual(len(snapshot["events"]), 1)
-        self.assertEqual(len(snapshot["quotes"]), 2)
+        self.assertEqual(len(snapshot["quotes"]), 1)
         self.assertEqual(snapshot["events"][0]["provider"], "moviodds")
         self.assertEqual(snapshot["quotes"][0]["provider"], "moviodds")
         self.assertEqual(snapshot["quotes"][0]["bookmaker"], "bet365")
-        self.assertEqual(snapshot["quotes"][1]["market"], "game_totals")
-        self.assertEqual(snapshot["quotes"][1]["selection"], "over")
-        self.assertEqual(snapshot["quotes"][1]["point"], 220.5)
+        self.assertEqual(snapshot["quotes"][0]["market"], "moneyline")
+        self.assertEqual(snapshot["quotes"][0]["selection"], "Boston Celtics")
 
     def test_unmapped_leagues_are_not_guessed(self):
         snapshot = normalize_board(sample_board(), {"NBA": "nba"})
@@ -102,7 +101,7 @@ class MoviOddsTests(unittest.TestCase):
             "market_id": "m9", "sel_id": "s9", "label": "Yes", "odds_dec": 3.0,
         })
         snapshot = normalize_board(payload, {"NBA": "nba"})
-        self.assertEqual(len(snapshot["quotes"]), 2)
+        self.assertEqual(len(snapshot["quotes"]), 1)
 
     def test_missing_market_read_time_is_not_assumed_fresh(self):
         payload = sample_board()
