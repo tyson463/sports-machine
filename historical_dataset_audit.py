@@ -51,6 +51,10 @@ def audit_historical_dataset(rows, results):
         fixtures[key].append({
             "valid_probabilities": valid_probs,
             "model_version": str(row.get("model_version") or ""),
+            "probability_vector": tuple(
+                str(row.get(field)) for field in
+                ("home_prob", "draw_prob", "away_prob")
+            ),
         })
 
     for key, records in fixtures.items():
@@ -72,17 +76,10 @@ def audit_historical_dataset(rows, results):
     for records in duplicate_fixtures.values():
         # Identical fixture repeats must not inflate the backtest. Flag when
         # archived rows disagree on the model version or probability vector.
-        signatures = set()
-        for record in records:
-            row_probabilities = tuple(
-                str(next((row.get(field) for row in
-                    ("home_prob", "draw_prob", "away_prob")
-                    if row.get("match_date") == key[0]
-                    and row.get("home") == key[1]
-                    and row.get("away") == key[2]), None))
-                for field in ("home_prob", "draw_prob", "away_prob")
-            )
-            signatures.add((record["model_version"], row_probabilities))
+        signatures = {
+            (record["model_version"], record["probability_vector"])
+            for record in records
+        }
         if len(signatures) > 1:
             conflicting_probability_records += 1
 
