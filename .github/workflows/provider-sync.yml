@@ -541,10 +541,29 @@ jobs:
               for leg in slip.get("legs", []):
                   lines.append(f"  - {leg['sport_name']} / {leg['competition']}: {leg['participant_a']} v {leg['participant_b']} — {leg['market']} {leg['selection']} @ {leg['odds']} ({leg['bookmaker_count']} bookmakers)")
           lines.append("")
+          lines.append("### Per-sport live-data coverage")
+          for sport, coverage in sorted(data.get("sport_coverage", {}).items()):
+              lines.append(
+                  f"- {coverage.get('name', sport)}: "
+                  f"{coverage.get('events_in_horizon', 0)} events; "
+                  f"fresh quotes: {coverage.get('fresh_quotes_present', False)}; "
+                  f"{coverage.get('qualified_candidates', 0)} qualified candidates; "
+                  f"{coverage.get('slip_legs_used', 0)} legs used; "
+                  f"status: {coverage.get('status', 'unknown')}"
+              )
+          lines.append("")
           lines.append(data.get("warning", ""))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write("\\n".join(lines) + "\\n")
           print(f"Automatic slip generation: {data.get('status')}; {data.get('eligible_slip_count', 0)} proposals.")
+          for sport, coverage in sorted(data.get("sport_coverage", {}).items()):
+              print(
+                  f"SPORT_COVERAGE {sport}: events={coverage.get('events_in_horizon', 0)} "
+                  f"fresh_quotes={coverage.get('fresh_quotes_present', False)} "
+                  f"candidates={coverage.get('qualified_candidates', 0)} "
+                  f"slip_legs={coverage.get('slip_legs_used', 0)} "
+                  f"status={coverage.get('status', 'unknown')}"
+              )
           PY
 
       - name: Refresh Telegram duplicate ledger from latest main
@@ -571,6 +590,48 @@ jobs:
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
+
+      - name: Summarize verified booking-code and Telegram delivery results
+        if: always() && steps.telegram_publish.outcome != 'skipped'
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          report_path = Path(os.getenv("TELEGRAM_DELIVERY_REPORT", "telegram_slip_delivery.json"))
+          if not report_path.exists():
+              print("BOOKING_DELIVERY_REPORT missing")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  summary.write("\\n## Booking-code verification and delivery\\n- Report missing; inspect the publisher step logs.\\n")
+              raise SystemExit(0)
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          lines = [
+              "## Booking-code verification and delivery",
+              f"- Status: **{report.get('status', 'unknown')}**",
+              f"- Proposals checked: **{report.get('slips_available', 0)}**",
+              f"- Verified booking codes created: **{report.get('booking_codes_created', 0)}**",
+              f"- Cached verified codes reused: **{report.get('booking_code_cache_hits', 0)}**",
+              f"- Telegram messages sent: **{report.get('messages_sent', 0)}**",
+              f"- Skipped: no verified code **{report.get('slips_skipped_fansport_unavailable', 0)}**; duplicates **{report.get('slips_skipped_duplicate', 0)}**; invalid legs **{report.get('slips_rejected_not_three_legs', 0)}**; stale/invalid timing **{report.get('slips_rejected_stale_or_invalid', 0)}**",
+          ]
+          errors = report.get("booking_errors", [])
+          if errors:
+              lines.append("")
+              lines.append("### Booking-provider diagnostics (credentials redacted)")
+              for item in errors[:12]:
+                  if isinstance(item, dict):
+                      lines.append(f"- {item.get('provider', 'provider')}: {item.get('error', 'unknown error')}")
+          if report.get("message"):
+              lines.extend(["", "Publisher message: " + str(report["message"])[:500]])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\\n".join(lines) + "\\n")
+          print("BOOKING_DELIVERY_STATUS", report.get("status", "unknown"))
+          print("BOOKING_CODES_CREATED", report.get("booking_codes_created", 0))
+          print("TELEGRAM_MESSAGES_SENT", report.get("messages_sent", 0))
+          for item in errors[:12]:
+              if isinstance(item, dict):
+                  print("BOOKING_PROVIDER_ERROR", item.get("provider", "provider"), str(item.get("error", "unknown"))[:500])
+          PY
 
       - name: Persist Telegram publication ledger
         if: steps.telegram_publish.outcome == 'success'
