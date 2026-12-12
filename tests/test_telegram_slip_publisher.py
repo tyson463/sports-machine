@@ -640,3 +640,62 @@ def test_booking_code_attempts_are_disabled_by_default(monkeypatch):
     assert booking["verified"] is False
     assert "disabled" in booking["error"].lower()
     assert failures == []
+
+
+def test_publisher_attempts_only_one_slip_per_run_even_when_first_provider_fails(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slips = []
+    for index in range(2):
+        slip = sample_slip()
+        for leg_index, leg in enumerate(slip["legs"], 1):
+            leg["event_id"] = f"attempt-limit-{index}-{leg_index}"
+            leg["price_checked_at"] = (now - timedelta(minutes=1)).isoformat()
+            leg["kickoff"] = (now + timedelta(hours=leg_index + index)).isoformat()
+        slips.append(slip)
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(
+        json.dumps({"generated_at": now.isoformat(), "slips": slips}), encoding="utf-8"
+    )
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("REQUIRE_VERIFIED_BOOKING_CODE", "true")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
+    monkeypatch.setenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "1")
+    calls = []
+    monkeypatch.setattr(
+        publisher, "_attempt_booking_code",
+        lambda *args, **kwargs: (calls.append(1) or {"verified": False, "error": "no exact match"}, []),
+    )
+
+    report = publisher.main()
+
+    assert calls == [1]
+    assert report["booking_code_attempts"] == 1
+    assert report["slips_skipped_fansport_unavailable"] == 2
+    assert report["messages_sent"] == 0
+
+
+def test_ambiguous_fansport_write_stops_fallback_to_mybetcode(monkeypatch):
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
+    monkeypatch.setenv("FANSPORT_MBC_API_KEY", "fansport-key")
+    monkeypatch.setenv("MYBETCODE_API_KEY", "mybetcode-key")
+    import fansport_booking
+    import mybetcode_booking
+    monkeypatch.setattr(
+        fansport_booking, "create_fansport_booking_code",
+        lambda *args: (_ for _ in ()).throw(RuntimeError("booking code was not verified by load-back")),
+    )
+    monkeypatch.setattr(
+        mybetcode_booking, "create_mybetcode_booking_code",
+        lambda *args: (_ for _ in ()).throw(AssertionError("fallback must stop after ambiguous write")),
+    )
+
+    booking, failures = publisher._attempt_booking_code(
+        sample_slip(), blocked_keys={"Manage Bet Codes": set(), "MyBetCode": set()},
+        cooldowns={"version": 1, "providers": {}},
+    )
+
+    assert booking["verified"] is False
+    assert booking["stop_run"] is True
+    assert "not verified by load-back" in booking["error"]
+    assert failures

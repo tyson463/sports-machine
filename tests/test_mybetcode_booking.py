@@ -134,3 +134,18 @@ def test_generates_and_verifies_mixed_football_basketball_code(monkeypatch):
     assert result["verified"] is True
     assert result["code"] == "MIXED42"
     assert [call[0] for call in calls] == ["/generate", "/lookup"]
+
+
+def test_stops_destination_rotation_after_code_fails_loadback(monkeypatch):
+    attempts = []
+    def fake_request(path, api_key, payload=None, params=None, timeout=25):
+        if path == "/generate":
+            attempts.append(payload["bookie"])
+            return {"share_code": "UNVERIFIED"}
+        return {"valid": False, "selection_count": 2}
+    monkeypatch.setattr(adapter, "_request", fake_request)
+    slip = {"legs": [leg(), leg("Liverpool", "Everton", selection="Liverpool"), leg("Roma", "Lazio", selection="Roma")]}
+
+    with pytest.raises(MyBetCodeError, match="No MyBetCode destination"):
+        adapter.create_mybetcode_booking_code(slip, "secret", bookmakers=["sportybet:ke", "bangbet"])
+    assert attempts == ["sportybet:ke"]
