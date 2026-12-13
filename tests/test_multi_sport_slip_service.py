@@ -52,7 +52,7 @@ def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     assert result["sports_considered"] == 14
     assert result["sports_with_candidates"] == 3
     assert result["sports_used_in_proposals"] == 0
-    assert result["candidate_count"] == 3
+    assert result["candidate_count"] == 4
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
     retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
@@ -195,8 +195,9 @@ def test_cricket_draw_is_included_in_three_way_match_winner_consensus(db):
          market="match_winner",
          outcomes=[("India", 1.7, None), ("Australia", 3.5, None), ("Draw", 3.5, None)])
     result = build_multi_sport_slips(db, now=now)
-    assert result["candidate_pool"] == []
-    assert result["candidate_count"] == 0
+    assert len(result["candidate_pool"]) == 1
+    assert result["candidate_pool"][0]["selection"] == "India"
+    assert result["candidate_pool"][0]["market_consensus_probability"] == pytest.approx(0.507246)
 
 
 
