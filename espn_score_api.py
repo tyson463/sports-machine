@@ -30,7 +30,9 @@ ESPN_LEAGUES = {
     "soccer_saudi_arabia_pro_league": [("soccer", "ksa.1")],
     "soccer_turkey_super_league": [("soccer", "tur.1")],
     "icehockey_nhl": [("hockey", "nhl")],
+    "baseball_mlb": [("baseball", "mlb")],
     "basketball_nba": [("basketball", "nba")],
+    "basketball_wnba": [("basketball", "wnba")],
     "basketball_euroleague": [("basketball", "euroleague"), ("basketball", "euro-league")],
     "basketball_ncaab": [("basketball", "mens-college-basketball")],
     "basketball_wncaab": [("basketball", "womens-college-basketball")],
@@ -87,6 +89,7 @@ def _scoreboard_events(payload):
             "away_team": teams["away"][0],
             "commence_time": event.get("date"),
             "completed": completed and len(scores) == 2,
+            "status_detail": str(status_type.get("detail") or status_type.get("shortDetail") or ""),
             "scores": scores,
             "_score_provider": "espn",
         })
