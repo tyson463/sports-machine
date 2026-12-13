@@ -471,3 +471,95 @@ def get_slip_snapshot(connection, snapshot_id):
         "slip_count": row["slip_count"],
         "payload": json.loads(row["payload_json"]),
     }
+
+
+def apply_daily_slip_cap(connection, payload, *, target=10):
+    """Keep one disciplined slate of at most target unique slips per UTC day.
+
+    Repeated 15-minute builder runs may discover new prices, but cannot keep
+    publishing replacement slips that reuse fixtures or exceed the daily cap.
+    This limits generated proposals; it does not count or promise wins.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("slips"), list):
+        raise ValueError("payload must contain a slips list")
+    if isinstance(target, bool) or not isinstance(target, int) or target < 1:
+        raise ValueError("target must be a positive integer")
+    generated_at = payload.get("generated_at")
+    if not isinstance(generated_at, str) or len(generated_at) < 10:
+        raise ValueError("payload requires an ISO generated_at timestamp")
+    day = payload.get("date_utc") or generated_at[:10]
+    if not isinstance(day, str) or len(day) != 10:
+        raise ValueError("payload requires an ISO UTC date")
+
+    # Serialize read-filter-write across concurrent builder requests. The caller's
+    # subsequent record_slip_snapshot commit releases this transaction/lock.
+    if getattr(connection, "dialect", "sqlite") == "postgres":
+        connection.execute(
+            "LOCK TABLE multi_sport_slip_snapshots IN SHARE ROW EXCLUSIVE MODE"
+        )
+    elif not getattr(connection, "in_transaction", False):
+        connection.execute("BEGIN IMMEDIATE")
+
+    rows = connection.execute(
+        """SELECT payload_json FROM multi_sport_slip_snapshots
+        WHERE substr(generated_at, 1, 10) = ?
+        ORDER BY generated_at, snapshot_id""",
+        (day,),
+    ).fetchall()
+    used_events = set()
+    existing_signatures = set()
+    for row in rows:
+        try:
+            archived = json.loads(row["payload_json"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        for slip in archived.get("slips", []):
+            if not isinstance(slip, dict):
+                continue
+            legs = slip.get("legs", [])
+            event_ids = {
+                str(leg.get("event_id")) for leg in legs
+                if isinstance(leg, dict) and leg.get("event_id") is not None
+            }
+            if event_ids:
+                used_events.update(event_ids)
+                existing_signatures.add(tuple(sorted(event_ids)))
+
+    accepted = []
+    for slip in payload["slips"]:
+        if not isinstance(slip, dict):
+            continue
+        event_ids = {
+            str(leg.get("event_id")) for leg in slip.get("legs", [])
+            if isinstance(leg, dict) and leg.get("event_id") is not None
+        }
+        if not event_ids:
+            continue
+        signature = tuple(sorted(event_ids))
+        if signature in existing_signatures or event_ids & used_events:
+            continue
+        if len(existing_signatures) >= target:
+            break
+        accepted.append(slip)
+        used_events.update(event_ids)
+        existing_signatures.add(signature)
+
+    payload["slips"] = accepted
+    payload["eligible_slip_count"] = len(accepted)
+    generated_today = len(existing_signatures)
+    payload["daily_slate"] = {
+        "date_utc": day,
+        "generated_slips_today": generated_today,
+        "daily_generation_cap": target,
+        "remaining_generation_slots": max(0, target - generated_today),
+        "generation_cap_reached": generated_today >= target,
+        "note": "Generation cap limits repeated proposals; only settled results count toward the ten-win performance mission.",
+    }
+    payload["status"] = (
+        "proposed" if accepted
+        else payload.get("status", "no_qualifying_slips")
+        if not payload.get("slips")
+        else "daily_generation_cap_reached" if generated_today >= target
+        else "no_new_daily_slips"
+    )
+    return payload

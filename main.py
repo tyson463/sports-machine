@@ -2,6 +2,7 @@
 from fastapi import FastAPI, Header, HTTPException, Request
 from football_dashboard import football_dashboard
 import hmac
+import json
 import os
 
 from opportunity_service import add_opportunity, get_opportunities
@@ -15,7 +16,7 @@ from sports_data_contracts import validate_competition_mapping, validate_event_p
 from market_selection_service import build_market_candidates
 from market_dependency import analyze_market_dependencies
 from multi_market_optimizer import generate_slip_proposals
-from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
+from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError, BASE_URL as ODDS_API_BASE_URL
 from market_movement import summarize_market_movement
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
@@ -35,6 +36,16 @@ from sports_market_store import (
     record_slip_snapshot,
     list_slip_snapshots,
     get_slip_snapshot,
+    apply_daily_slip_cap,
+)
+from espn_score_api import fetch_espn_scores, ESPN_LEAGUES
+from espn_slip_settlement import settle_from_espn_feed
+from odds_api_slip_settlement import settle_from_odds_api_feed
+from slip_result_ledger import (
+    record_proposed_slip,
+    record_leg_result_observation,
+    get_slip_settlement,
+    slip_ledger_report,
 )
 
 
@@ -686,6 +697,188 @@ def build_football_slip_proposals(request: dict):
     }
 
 
+@app.get("/slips/settlement/readiness")
+def get_slip_settlement_readiness():
+    """Report required settlement configuration without exposing secrets or making requests."""
+    raw_mappings = os.getenv("THE_ODDS_API_MAPPINGS", "")
+    mapping_count = 0
+    mapping_status = "not_configured"
+    if raw_mappings:
+        try:
+            mappings = json.loads(raw_mappings)
+            if isinstance(mappings, list):
+                mapping_count = sum(1 for item in mappings if isinstance(item, dict))
+                mapping_status = "configured" if mapping_count else "empty"
+            else:
+                mapping_status = "invalid_shape"
+        except (TypeError, ValueError):
+            mapping_status = "invalid_json"
+    persistent_database_url = bool(
+        os.getenv("SPORTS_MARKET_DATABASE_URL") or os.getenv("DATABASE_URL")
+    )
+    return {
+        "status": "ready" if persistent_database_url and os.getenv("SPORTS_MACHINE_INGEST_TOKEN") else "configuration_required",
+        "storage_backend": "postgres" if persistent_database_url else "local_sqlite",
+        "durable_storage_configured": persistent_database_url,
+        "ingestion_token_configured": bool(os.getenv("SPORTS_MACHINE_INGEST_TOKEN")),
+        "the_odds_api_key_configured": bool(os.getenv("THE_ODDS_API_KEY")),
+        "the_odds_api_mappings": {"status": mapping_status, "count": mapping_count},
+        "espn_competition_mapping_count": len(ESPN_LEAGUES),
+        "automated_settlement_schedule_enabled": False,
+        "external_score_requests_made": False,
+        "note": "Configuration presence only; this endpoint does not test database connectivity, provider credentials, feed availability, or settlement accuracy.",
+    }
+
+
+@app.post("/slips/settlement/espn/{sport_key}")
+def ingest_espn_slip_settlements(
+    sport_key: str,
+    days_from: int = 3,
+    authorization: str = Header(default=""),
+):
+    """Fetch one explicitly mapped ESPN scoreboard and settle supported winner legs."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if (scheme.lower() != "bearer" or not supplied_token
+            or not hmac.compare_digest(supplied_token, expected_token)):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    if sport_key not in ESPN_LEAGUES:
+        raise HTTPException(status_code=422, detail="No ESPN mapping exists for this sport key.")
+    if isinstance(days_from, bool) or not 1 <= days_from <= 3:
+        raise HTTPException(status_code=422, detail="days_from must be between 1 and 3.")
+    try:
+        feed = fetch_espn_scores(sport_key=sport_key, days_from=days_from)
+    except Exception as error:
+        raise HTTPException(status_code=502, detail=f"ESPN result feed unavailable: {error}")
+    connection = connect_sports_market_db()
+    try:
+        return settle_from_espn_feed(connection, feed)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.post("/slips/settlement/odds-api/{competition_id}")
+def ingest_odds_api_slip_settlements(
+    competition_id: str,
+    days_from: int = 3,
+    authorization: str = Header(default=""),
+):
+    """Fetch one explicitly mapped The Odds API score feed and settle supported ledger legs."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if (scheme.lower() != "bearer" or not supplied_token
+            or not hmac.compare_digest(supplied_token, expected_token)):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    if isinstance(days_from, bool) or not 1 <= days_from <= 3:
+        raise HTTPException(status_code=422, detail="days_from must be between 1 and 3.")
+    raw_mappings = os.getenv("THE_ODDS_API_MAPPINGS", "")
+    if not raw_mappings:
+        raise HTTPException(status_code=503, detail="THE_ODDS_API_MAPPINGS is not configured.")
+    try:
+        mappings = json.loads(raw_mappings)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=503, detail="THE_ODDS_API_MAPPINGS is invalid JSON.")
+    if not isinstance(mappings, list):
+        raise HTTPException(status_code=503, detail="THE_ODDS_API_MAPPINGS must be a JSON list.")
+    matches = [item for item in mappings if isinstance(item, dict)
+               and str(item.get("competition_id") or "").strip().lower() == competition_id.strip().lower()]
+    if len(matches) != 1:
+        raise HTTPException(status_code=422, detail="Competition must have exactly one explicit provider mapping.")
+    mapping = matches[0]
+    try:
+        adapter = TheOddsApi()
+        feed = adapter.fetch_scores(
+            sport_key=str(mapping.get("provider_sport_key") or ""), days_from=days_from
+        )
+    except ProviderConfigurationError:
+        raise HTTPException(status_code=503, detail="The Odds API credentials are not configured.")
+    except (ProviderRequestError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=f"The Odds API score feed unavailable: {error}")
+    feed.setdefault(
+        "source_url",
+        f"{ODDS_API_BASE_URL}/sports/{mapping.get('provider_sport_key')}/scores/",
+    )
+    connection = connect_sports_market_db()
+    try:
+        try:
+            return settle_from_odds_api_feed(connection, feed, mapping=mapping)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.post("/slips/settlement/observations")
+def ingest_slip_leg_result_observation(
+    payload: dict,
+    authorization: str = Header(default=""),
+):
+    """Ingest a normalized result observation from an authenticated trusted adapter."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if (scheme.lower() != "bearer" or not supplied_token
+            or not hmac.compare_digest(supplied_token, expected_token)):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    required = ("leg_id", "outcome", "source", "source_url", "observed_at", "evidence_reference")
+    if any(not isinstance(payload.get(key), str) or not payload[key].strip() for key in required):
+        raise HTTPException(status_code=422, detail="All result evidence fields are required.")
+    if not payload["source_url"].startswith("https://"):
+        raise HTTPException(status_code=422, detail="source_url must use HTTPS.")
+    connection = connect_sports_market_db()
+    try:
+        try:
+            result = record_leg_result_observation(
+                connection,
+                leg_id=payload["leg_id"],
+                outcome=payload["outcome"].strip().lower(),
+                source=payload["source"],
+                source_url=payload["source_url"],
+                observed_at=payload["observed_at"],
+                evidence_reference=payload["evidence_reference"],
+                verified=True,
+            )
+            return {
+                "status": "recorded" if result["inserted"] else "already_recorded",
+                **result,
+                "note": "The authenticated adapter attested that the referenced source supports this normalized outcome. Conflicting observations remain disputed.",
+            }
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.get("/slips/settlement")
+def get_slip_settlement_report():
+    """Return verified multi-sport slip outcomes; proposals never count as wins."""
+    connection = connect_sports_market_db()
+    try:
+        return slip_ledger_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/slips/settlement/{slip_id}")
+def get_one_slip_settlement(slip_id: str):
+    """Return leg-by-leg evidence status for one immutable proposed slip."""
+    connection = connect_sports_market_db()
+    try:
+        result = get_slip_settlement(connection, slip_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Slip settlement record not found")
+        return result
+    finally:
+        connection.close()
+
+
 @app.get("/slips/history")
 def get_multi_sport_slip_history(limit: int = 20):
     connection = connect_sports_market_db()
@@ -769,7 +962,29 @@ def build_automatic_multi_sport_slip_proposals(
                 sports=selected_sports,
                 allowed_markets=selected_markets,
             )
+            result = apply_daily_slip_cap(connection, result, target=10)
             archive = record_slip_snapshot(connection, result)
+            archived_snapshot = get_slip_snapshot(connection, archive["snapshot_id"])
+            if archived_snapshot is None:
+                raise ValueError("saved slip snapshot could not be reloaded")
+            # Snapshot identity intentionally deduplicates identical slip sets across
+            # repeated builder runs. Reuse the immutable archived timestamp on replay.
+            ledger_generated_at = archived_snapshot["generated_at"]
+            ledger_records = []
+            for index, slip in enumerate(result.get("slips", []), 1):
+                ledger_records.append(record_proposed_slip(
+                    connection,
+                    slip_id=f"{archive['snapshot_id']}:{index}",
+                    source_snapshot_id=archive["snapshot_id"],
+                    generated_at=ledger_generated_at,
+                    slip=slip,
+                ))
+            result["settlement_ledger"] = {
+                "recorded_slips": len(ledger_records),
+                "new_slips": sum(item["inserted"] for item in ledger_records),
+                "status": "recorded" if ledger_records else "no_slips_to_record",
+                "note": "Proposal records are immutable; no result is assumed until verified evidence is ingested.",
+            }
             result["archive"] = {
                 "snapshot_id": archive["snapshot_id"],
                 "saved": True,
@@ -804,7 +1019,7 @@ def build_automatic_football_slip_proposals(
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 3.00,
 ):
-    """Build daily football slips across the next 72 hours from fresh persisted odds."""
+    """Return legacy football 1X2 diagnostics; automatic publication is retired."""
     connection = connect_sports_market_db()
     try:
         try:

@@ -22,19 +22,23 @@ MAX_EVENT_OBSERVATION_AGE_HOURS = 336
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
 MIN_MARKET_PROBABILITY = 0.40
+MIN_SLIP_MARKET_PROBABILITY = 0.60
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
-MIN_FOOTBALL_MARKET_PROBABILITY = 0.60
+MIN_FOOTBALL_MARKET_PROBABILITY = 0.68
+MIN_PRICE_EDGE = 0.02
+MIN_SLIP_EXPECTED_VALUE = 0.02
 MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
 MAX_COMBINED_ODDS = 20.00
-MIN_LEGS = 3
+# Evaluate both two-leg and three-leg structures. Two-leg slips reduce
+# compounded leg exposure; neither structure is considered superior until
+# settled, out-of-sample slip results establish that.
+MIN_LEGS = 2
 MAX_LEGS = 3
 MAX_SLIPS = 10
-# Evaluate the full 3-leg combination space for typical daily candidate pools.
-# At 73 candidates there are 62,196 combinations; a 20k cap silently starved
-# later fixtures and reduced the rotating publication pool to a few slips.
+# Evaluate the full combination space for typical daily candidate pools.
 MAX_COMBINATIONS = 100000
 
 # These sources are prediction markets or betting exchanges, not fixed-odds
@@ -483,16 +487,9 @@ def build_multi_sport_slips(
             if region in {"ukraine", "ukrainian"} or participants & EXCLUDED_FOOTBALL_TEAMS:
                 continue
         available_books = {_norm(name) for name in books}
-        # Tennis has a documented single-source feed. MoviOdds currently adds
-        # bet365-only NBA prices: permit these as single-book implied estimates,
-        # never as bookmaker consensus. The booking publisher must still resolve
-        # every leg independently at the destination bookmaker and load the code
-        # back before publication.
-        sport_minimum = (
-            1 if event.get("sport") == "tennis"
-            or (event.get("sport") == "basketball" and available_books == {"bet365"})
-            else min_bookmakers
-        )
+        # Single-source prices remain useful for diagnostics but are not
+        # sufficient evidence for customer-facing consensus selections.
+        sport_minimum = min_bookmakers
         # Only the verified independent Kenya pair receives a two-book threshold.
         if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
                 and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
@@ -516,26 +513,45 @@ def build_multi_sport_slips(
         ),
     )
 
-    # Keep all valid market candidates visible for audit, but only use football
-    # legs above the hit-probability floor when constructing customer slips.
-    slip_candidates = [
-        item for item in candidates
-        if item["sport"] != "football"
-        or item["market_consensus_probability"] >= MIN_FOOTBALL_MARKET_PROBABILITY
-    ]
+    # Preserve candidates for audit, but customer slips require independent
+    # bookmaker breadth, minimum consensus, a price-shopping edge, and no
+    # retired football 1X2 outright. This is a stricter market filter, not a
+    # replacement for an independently validated prediction model.
+    slip_candidates = []
+    for item in candidates:
+        exclusion_reasons = []
+        if item["sport"] == "football" and item["market"] == "1x2":
+            exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
+        if item["market_consensus_probability"] < MIN_SLIP_MARKET_PROBABILITY:
+            exclusion_reasons.append("market_consensus_below_minimum")
+        if item["sport"] == "football" and item["market_consensus_probability"] < MIN_FOOTBALL_MARKET_PROBABILITY:
+            exclusion_reasons.append("football_alternative_below_strict_consensus_floor")
+        if item["market_price_edge"] < MIN_PRICE_EDGE:
+            exclusion_reasons.append("no_minimum_two_percent_price_shopping_edge")
+        item["slip_eligible"] = not exclusion_reasons
+        item["slip_exclusion_reasons"] = exclusion_reasons
+        if not exclusion_reasons:
+            slip_candidates.append(item)
     slips, evaluated, used_events = [], 0, set()
     possible = []
+    combination_search_truncated = False
     for size in range(MIN_LEGS, min(MAX_LEGS, len(slip_candidates)) + 1):
         for legs in combinations(slip_candidates, size):
-            evaluated += 1
-            if evaluated > MAX_COMBINATIONS:
+            if evaluated >= MAX_COMBINATIONS:
+                combination_search_truncated = True
                 break
+            evaluated += 1
             if len({item["event_id"] for item in legs}) != size:
                 continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
             probability = math.prod(item["market_consensus_probability"] for item in legs)
+            estimated_expected_value = probability * combined_odds - 1.0
+            # Require a small positive margin over break-even using the
+            # consensus-derived cross-event probability proxy.
+            if estimated_expected_value < MIN_SLIP_EXPECTED_VALUE:
+                continue
             slip_sports = sorted({item["sport"] for item in legs})
             if len(selected_sports) > 1 and len({item["sport"] for item in candidates}) > 1 and len(slip_sports) < 2:
                 continue
@@ -575,15 +591,21 @@ def build_multi_sport_slips(
                 "leg_count": size,
                 "combined_odds": round(combined_odds, 4),
                 "estimated_probability": round(probability, 6),
+                "estimated_expected_value": round(estimated_expected_value, 6),
                 "probability_method": "market_consensus_product_assuming_independence",
+                "probability_status": "unvalidated_market_consensus_proxy",
                 "legs": list(legs),
                 "sports": slip_sports,
                 "status": "proposed",
                 "approval_required": True,
                 "automated_bet_placement": False,
             })
-        if evaluated > MAX_COMBINATIONS:
+        if combination_search_truncated:
             break
+    possible_slips_by_leg_count = {
+        str(size): sum(1 for item in possible if item["leg_count"] == size)
+        for size in range(MIN_LEGS, MAX_LEGS + 1)
+    }
     remaining = list(possible)
     used_sports = set()
     while remaining and len(slips) < MAX_SLIPS:
@@ -596,8 +618,10 @@ def build_multi_sport_slips(
         eligible.sort(key=lambda item: (
             -len(set(item["sports"]) - used_sports),
             -len(item["sports"]),
-            -item["estimated_probability"],
-            -item["combined_odds"],
+            -min(leg["market_consensus_probability"] for leg in item["legs"]),
+            -statistics.mean(leg["market_consensus_probability"] for leg in item["legs"]),
+            -min(leg["market_price_edge"] for leg in item["legs"]),
+            item["combined_odds"],
             [leg["event_id"] for leg in item["legs"]],
         ))
         chosen = eligible[0]
@@ -642,6 +666,9 @@ def build_multi_sport_slips(
         "slip_eligible_candidate_count": len(slip_candidates),
         "raw_market_candidate_count": len(raw_candidates),
         "eligible_slip_count": len(slips),
+        "possible_slips_by_leg_count": possible_slips_by_leg_count,
+        "combinations_evaluated": evaluated,
+        "combination_search_truncated": combination_search_truncated,
         "automated_bet_placement": False,
         "approval_required": True,
         "candidate_pool": candidates,
@@ -657,13 +684,21 @@ def build_multi_sport_slips(
             ),
             "minimum_bookmakers_per_event": min_bookmakers,
             "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
+            "football_1x2_automatic_slips_enabled": False,
+            "football_1x2_policy": "audit_only; not eligible for automatic slip construction",
             "sport_specific_minimum_bookmakers": {
-                "tennis": 1,
+                "default": min_bookmakers,
                 "football_kenya_verified_pair": 2,
+                "single_source_candidates_allowed": False,
             },
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
-            "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
+            "minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
+            "selection_ranking": "sport_diversity_then_weakest_leg_consensus_probability_then_mean_leg_probability_then_minimum_leg_price_edge_then_lower_combined_odds",
+            "daily_winning_slip_target": 10,
+            "daily_target_is_performance_goal_not_generation_quota": True,
+            "minimum_price_shopping_edge": MIN_PRICE_EDGE,
+            "minimum_consensus_expected_value_margin": MIN_SLIP_EXPECTED_VALUE,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
             "combined_odds_tiers": {
                 "LOWER_ODDS": [2.50, 3.49],
@@ -675,6 +710,7 @@ def build_multi_sport_slips(
             "match_intensity": "only scored when explicit evidence fields are present; otherwise NOT_ASSESSED",
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
+            "leg_structure_policy": "two_and_three_leg_structures_are_compared; no_claim_of_superiority_without_settled_out_of_sample_results",
             "unique_fixtures_across_slips": True,
             "same_event_multi_market_enabled": False,
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),

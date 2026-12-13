@@ -150,6 +150,7 @@ class TheOddsApi:
         return {
             "provider": self.provider_id,
             "sport_key": sport_key,
+            "source_url": f"{self._base_url}/sports/{sport_key}/scores/",
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "events": payload,
             "event_count": len(payload),

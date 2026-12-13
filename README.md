@@ -74,7 +74,7 @@ uvicorn main:app --reload
 - `POST /sports/contracts/competition-mapping/validate` — validate provider competition mapping
 - `POST /sports/contracts/event/validate` — validate a normalized event payload
 - `POST /sports/contracts/market-quote/validate` — validate a sport-specific decimal-odds quote
-- `GET /slips/football/automatic` — generate current unapproved football slip proposals from fresh persisted 1X2 bookmaker quotes (default 72-hour horizon)
+- `GET /slips/football/automatic` — legacy 1X2 diagnostics only; automatic football 1X2 slip publication is retired
 - `GET /slips/automatic` — generate unapproved cross-sport proposals from fresh stored winner and over/under markets across all 14 registered sports; only sports with qualifying provider data contribute candidates
 - `GET /dashboard` — mobile-friendly multi-sport proposal dashboard with refresh, shortlist, candidate pool, and filter provenance
 - `GET /sports/data/health` — inspect persisted event and odds storage health
@@ -468,3 +468,120 @@ The endpoint reads persisted provider events and bookmaker quotes and generates 
 The scheduled GitHub Actions provider-sync workflow also generates an automatic-football-slips artifact and includes the full proposal legs in the run summary. The artifact is a historical snapshot of that run; use the live API endpoint for a fresh calculation against currently stored quotes.
 
 Current proposal filters require at least three bookmakers per event, quotes no older than six hours, a 72-hour kickoff horizon, and combined odds from 2.50 to 3.00. Ukrainian club names on the explicit exclusion list are filtered; this is a best-effort name-based exclusion, not a complete authoritative country registry.
+
+
+### Multi-sport slip settlement ledger
+
+The multi-sport slip builder now archives each full proposal as an immutable slip record,
+including its event identity, sport, competition, kickoff, market, selection, and captured
+decimal odds. Each slip is linked to the archived proposal snapshot. Replaying the same
+snapshot is idempotent; attempting to reuse a slip ID with altered selections, odds, or
+snapshot metadata is rejected.
+
+Settlement is evidence-gated and append-only:
+
+- `GET /slips/settlement` returns aggregate counts and win rate for fully settled slips.
+- `GET /slips/settlement/{slip_id}` returns leg-by-leg status and evidence-source counts.
+- `POST /slips/settlement/observations` accepts normalized leg outcomes from an authenticated
+  trusted adapter. It requires `SPORTS_MACHINE_INGEST_TOKEN`, an HTTPS source URL,
+  observation timestamp, source name, and evidence reference.
+
+The authenticated adapter is responsible for mapping an authoritative event result to the
+specific market selection and attesting that the cited evidence supports the outcome.
+This endpoint does not itself fetch or independently verify third-party results. A missing
+result remains pending; conflicting outcomes quarantine the slip as disputed; void legs
+remain in policy review. Only fully verified all-won and all-lost slips enter the settled
+win-rate denominator. Win rate is not ROI or proof of profitability.
+
+The opt-in ESPN adapter below currently covers only its explicitly mapped leagues and
+supported winner markets. Other sports and markets remain pending until a separately tested
+provider adapter is added. Do not manually label outcomes as verified without checking the
+cited source and market settlement rules.
+
+
+#### ESPN winner-market settlement adapter
+
+An opt-in authenticated endpoint can fetch a mapped ESPN scoreboard and settle supported
+winner legs against the immutable slip ledger:
+
+`POST /slips/settlement/espn/{sport_key}?days_from=3`
+
+Supply `Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN`. The endpoint is disabled
+until that secret is configured and accepts only explicit keys in `ESPN_LEAGUES`.
+It fetches the public ESPN scoreboard at request time; no scheduled job is enabled by
+this code change.
+
+The adapter supports `moneyline`, `match_winner`, `fight_winner`, football `1x2`, and
+`draw_no_bet` legs where both participant names match ESPN exactly, the competition
+matches the explicit sport-key mapping, and kickoff times are within six hours. It
+requires exactly one completed event match. Football 1X2 draws settle as draws and
+draw-no-bet ties are recorded as void for bookmaker-policy review. Soccer events marked
+after extra time or penalties are quarantined. Incomplete events, unmatched or ambiguous
+events, spreads, totals, props, and other market types remain unsettled for manual review
+or a market-specific adapter. It compares the selected team
+to the winning team by name, not assumed home/away ordering.
+
+This is a single-source ESPN scoreboard observation, not independent multi-source
+confirmation. Review source quality and bookmaker settlement rules before relying on
+any outcome. No result-feed scheduler or automated Telegram publication is enabled.
+
+
+#### Settled performance and calibration report
+
+`GET /slips/settlement` reports only immutable ledger records. Fully settled WON/LOST slips
+are scored at a one-unit stake using the stored decimal odds: gross return, net units and
+ROI are calculated from the actual recorded prices. Pending, disputed and void-review
+slips are excluded. This unit-stake ROI is not a projection and does not include fees,
+limits or bookmaker settlement adjustments.
+
+The report also includes a Kenya-local daily mission scorecard. It counts only slips
+generated on the current Africa/Nairobi date and only fully settled WON slips toward the
+ten-win target; pending, disputed, void-review and losing slips never count as wins. The
+target is a discipline scorecard, not a promise or a reason to weaken selection gates.
+
+It also groups settled slip outcomes by leg count (for later two-leg versus
+three-leg comparison) and settled leg outcomes by sport, competition and market.
+Brier score and log loss are shown only where a valid stored market-consensus probability
+exists. Those probability fields are explicitly unvalidated market proxies, so these
+metrics are diagnostics, not proof of model calibration. No structure is declared better
+without adequate chronological out-of-sample settled evidence.
+
+
+ESPN scoreboard mappings also include MLB and WNBA. These are feed mappings only; no
+live-feed validation or model-performance claim is implied. Tennis, cricket, rugby, handball,
+Aussie rules, lacrosse, MMA and boxing do not yet have an automated adapter in this ledger.
+
+
+#### The Odds API score settlement adapter
+
+For broader configured competition coverage, an additional opt-in endpoint is available:
+
+`POST /slips/settlement/odds-api/{competition_id}?days_from=3`
+
+It requires both `SPORTS_MACHINE_INGEST_TOKEN` and an explicit JSON
+`THE_ODDS_API_MAPPINGS` environment variable. The selected mapping must identify a
+registered competition, sport and provider sport key. The endpoint makes a live
+The Odds API scores request when called, so each manual invocation may consume provider
+quota. It is not scheduled by this code change.
+
+The adapter requires exact event/team identity and kickoff within six hours, and uses
+the existing deterministic score-market rules for supported winner, spread, totals,
+double-chance and BTTS markets. Pushes are recorded as void for bookmaker-policy review.
+Missing/ambiguous scores, tied two-way moneyline results and unsupported score formats
+remain pending. This is a single-provider score observation, not independent
+multi-source confirmation. It does not settle player props or other markets whose rules
+cannot be derived safely from the final score.
+
+
+#### Production readiness and durable storage
+
+`GET /slips/settlement/readiness` reports whether the ingestion token, explicit
+The Odds API mapping, provider key and a PostgreSQL URL are configured. It does not
+test connectivity or make provider requests.
+
+The current `render.yaml` declares only the web service; it does not provision a
+PostgreSQL database or persistent disk. Before relying on settlement history in Render,
+configure `SPORTS_MARKET_DATABASE_URL` or `DATABASE_URL` to a durable PostgreSQL
+database. Without one, the adapter falls back to local SQLite, which must not be treated
+as durable across Render restarts/redeploys. No paid Render resource or deployment is
+created by this PR.

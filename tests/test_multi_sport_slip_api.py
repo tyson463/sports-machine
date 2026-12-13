@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 import pytest
 
@@ -43,7 +44,14 @@ def test_public_slip_endpoint_returns_only_small_preview(monkeypatch, tmp_path):
         "status": "proposed",
         "eligible_slip_count": 4,
         "candidate_count": 9,
-        "slips": [{"slip_number": i} for i in range(4)],
+        "slips": [{
+            "slip_number": i,
+            "legs": [{
+                "event_id": f"event-{i}", "sport": "basketball", "competition": "NBA",
+                "kickoff": "2026-12-10T20:00:00Z", "market": "moneyline",
+                "selection": "Team A", "odds": 1.75,
+            }],
+        } for i in range(4)],
         "candidate_pool": [{"candidate": i} for i in range(9)],
         "filters": {},
     }
@@ -69,7 +77,14 @@ def test_internal_builder_can_return_full_feed_with_bearer_token(monkeypatch, tm
         "status": "proposed",
         "eligible_slip_count": 4,
         "candidate_count": 9,
-        "slips": [{"slip_number": i} for i in range(4)],
+        "slips": [{
+            "slip_number": i,
+            "legs": [{
+                "event_id": f"event-{i}", "sport": "basketball", "competition": "NBA",
+                "kickoff": "2026-12-10T20:00:00Z", "market": "moneyline",
+                "selection": "Team A", "odds": 1.75,
+            }],
+        } for i in range(4)],
         "candidate_pool": [{"candidate": i} for i in range(9)],
         "filters": {},
     }
@@ -100,3 +115,196 @@ def test_full_multi_sport_feed_fails_closed_when_internal_token_is_not_configure
             preview=False, authorization="Bearer anything"
         )
     assert error.value.status_code == 503
+
+
+
+def test_repeated_identical_slip_snapshot_reuses_original_ledger_timestamp(monkeypatch, tmp_path):
+    database_path = tmp_path / "replayed-slip-ledger.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    full_result = {
+        "generated_at": "2026-12-09T12:00:00+00:00",
+        "status": "proposed",
+        "eligible_slip_count": 1,
+        "candidate_count": 1,
+        "slips": [{
+            "slip_number": 1,
+            "legs": [{
+                "event_id": "event-replay", "sport": "basketball", "competition": "NBA",
+                "kickoff": "2026-12-10T20:00:00Z", "market": "moneyline",
+                "selection": "Team A", "odds": 1.75,
+            }],
+        }],
+        "candidate_pool": [],
+        "filters": {},
+    }
+    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: full_result)
+    first = main.build_automatic_multi_sport_slip_proposals()
+    full_result["generated_at"] = "2026-12-10T12:15:00+00:00"
+    second = main.build_automatic_multi_sport_slip_proposals()
+    assert first["archive"]["snapshot_id"] == second["archive"]["snapshot_id"]
+    assert second["settlement_ledger"]["recorded_slips"] == 1
+    connection = connect(database_path)
+    try:
+        row = connection.execute(
+            "SELECT generated_at FROM settled_slips WHERE slip_id = ?",
+            (f"{first['archive']['snapshot_id']}:1",),
+        ).fetchone()
+        assert row["generated_at"] == "2026-12-09T12:00:00+00:00"
+    finally:
+        connection.close()
+
+
+def test_espn_settlement_route_requires_ingestion_token(monkeypatch):
+    monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_espn_slip_settlements("basketball_nba", authorization="Bearer x")
+    assert error.value.status_code == 503
+
+
+def test_espn_settlement_route_rejects_invalid_token(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_espn_slip_settlements("basketball_nba", authorization="Bearer wrong")
+    assert error.value.status_code == 401
+
+
+def test_espn_settlement_route_validates_sport_mapping(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_espn_slip_settlements("cricket_unknown", authorization="Bearer secret-token")
+    assert error.value.status_code == 422
+
+
+def test_espn_settlement_route_calls_feed_and_adapter(monkeypatch, tmp_path):
+    database_path = tmp_path / "espn-route.sqlite3"
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    feed = {
+        "provider": "espn",
+        "sport_key": "basketball_nba",
+        "source_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+        "fetched_at": "2026-12-14T01:00:00Z",
+        "events": [],
+    }
+    monkeypatch.setattr(main, "fetch_espn_scores", lambda **kwargs: feed)
+    result = main.ingest_espn_slip_settlements(
+        "basketball_nba", authorization="Bearer secret-token"
+    )
+    assert result["provider"] == "espn"
+    assert result["status"] == "completed"
+    assert result["observations_recorded"] == 0
+
+
+
+def test_odds_api_settlement_route_requires_ingestion_token(monkeypatch):
+    monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_odds_api_slip_settlements("nba", authorization="Bearer x")
+    assert error.value.status_code == 503
+
+
+def test_odds_api_settlement_route_requires_explicit_competition_mapping(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    monkeypatch.delenv("THE_ODDS_API_MAPPINGS", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_odds_api_slip_settlements(
+            "nba", authorization="Bearer secret-token"
+        )
+    assert error.value.status_code == 503
+
+
+def test_odds_api_settlement_route_fetches_only_explicit_mapped_feed(monkeypatch, tmp_path):
+    database_path = tmp_path / "odds-api-route.sqlite3"
+    connection = connect(database_path)
+    from slip_result_ledger import record_proposed_slip, get_slip_settlement
+    record_proposed_slip(
+        connection,
+        slip_id="route-slip",
+        source_snapshot_id="snapshot",
+        generated_at="2026-12-13T12:00:00Z",
+        slip={"legs": [{
+            "event_id": "route-event",
+            "sport": "basketball",
+            "competition": "NBA",
+            "kickoff": "2026-12-13T20:00:00Z",
+            "market": "moneyline",
+            "selection": "Boston Celtics",
+            "odds": 1.80,
+            "participant_a": "Boston Celtics",
+            "participant_b": "New York Knicks",
+        }]},
+    )
+    connection.close()
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    mapping = {
+        "competition_id": "nba", "sport": "basketball",
+        "provider_sport_key": "basketball_nba",
+        "markets": ["moneyline"], "provider_markets": ["h2h"],
+    }
+    monkeypatch.setenv("THE_ODDS_API_MAPPINGS", json.dumps([mapping]))
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    feed = {
+        "provider": "the_odds_api",
+        "sport_key": "basketball_nba",
+        "source_url": "https://api.the-odds-api.com/v4/sports/basketball_nba/scores/",
+        "fetched_at": "2026-12-14T01:00:00Z",
+        "events": [{
+            "id": "route-event",
+            "commence_time": "2026-12-13T20:00:00Z",
+            "home_team": "Boston Celtics",
+            "away_team": "New York Knicks",
+            "completed": True,
+            "scores": [
+                {"name": "Boston Celtics", "score": "110"},
+                {"name": "New York Knicks", "score": "100"},
+            ],
+        }],
+    }
+
+    class FakeOddsApi:
+        def fetch_scores(self, *, sport_key, days_from):
+            assert sport_key == "basketball_nba"
+            assert days_from == 3
+            return feed
+
+    monkeypatch.setattr(main, "TheOddsApi", FakeOddsApi)
+    result = main.ingest_odds_api_slip_settlements(
+        "nba", authorization="Bearer secret-token"
+    )
+    assert result["observations_recorded"] == 1
+    connection = connect(database_path)
+    try:
+        assert get_slip_settlement(connection, "route-slip")["status"] == "WON"
+    finally:
+        connection.close()
+
+
+
+def test_settlement_readiness_reports_configuration_without_leaking_secrets(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    monkeypatch.setenv("THE_ODDS_API_KEY", "private-api-key")
+    monkeypatch.setenv("SPORTS_MARKET_DATABASE_URL", "postgresql://hidden")
+    monkeypatch.setenv("THE_ODDS_API_MAPPINGS", json.dumps([{
+        "competition_id": "nba", "sport": "basketball",
+        "provider_sport_key": "basketball_nba",
+    }]))
+    result = main.get_slip_settlement_readiness()
+    encoded = json.dumps(result)
+    assert result["status"] == "ready"
+    assert result["storage_backend"] == "postgres"
+    assert result["durable_storage_configured"] is True
+    assert result["the_odds_api_mappings"]["count"] == 1
+    assert result["automated_settlement_schedule_enabled"] is False
+    assert "secret-token" not in encoded
+    assert "private-api-key" not in encoded
+
+
+def test_settlement_readiness_flags_ephemeral_sqlite_without_secrets(monkeypatch):
+    for key in ("SPORTS_MACHINE_INGEST_TOKEN", "THE_ODDS_API_KEY",
+                "SPORTS_MARKET_DATABASE_URL", "DATABASE_URL", "THE_ODDS_API_MAPPINGS"):
+        monkeypatch.delenv(key, raising=False)
+    result = main.get_slip_settlement_readiness()
+    assert result["status"] == "configuration_required"
+    assert result["storage_backend"] == "local_sqlite"
+    assert result["durable_storage_configured"] is False
+    assert result["ingestion_token_configured"] is False

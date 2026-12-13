@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+import multi_sport_slip_service as slip_service
+
 from sports_market_store import connect, record_event, record_market_quote
 from multi_sport_slip_service import build_multi_sport_slips
 
@@ -31,7 +33,7 @@ def db():
     connection.close()
 
 
-def test_builds_exactly_three_leg_cross_sport_slip(db):
+def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-1", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -42,24 +44,26 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
     seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
          a="Arsenal", b="Chelsea", market="1x2",
          outcomes=[("Arsenal", 1.25, None), ("Chelsea", 5.0, None), ("Draw", 5.5, None)])
+    seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
+         a="Arsenal", b="Chelsea", market="totals",
+         outcomes=[("Over", 1.25, 2.5), ("Under", 5.5, 2.5)])
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["status"] == "proposed"
+    assert result["status"] == "no_qualifying_slips"
     assert result["sports_considered"] == 14
     assert result["sports_with_candidates"] == 3
-    assert result["sports_used_in_proposals"] == 3
-    assert result["candidate_count"] == 3
-    assert result["eligible_slip_count"] == 1
-    slip = result["slips"][0]
-    assert slip["leg_count"] == 3
-    assert len(slip["legs"]) == 3
-    assert {leg["sport"] for leg in slip["legs"]} == {"basketball", "tennis", "football"}
-    assert slip["automated_bet_placement"] is False
-    assert slip["approval_required"] is True
+    assert result["sports_used_in_proposals"] == 0
+    assert result["candidate_count"] == 4
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
+    retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
+    assert retired["slip_eligible"] is False
+    assert "football_1x2_retired_from_automatic_slips" in retired["slip_exclusion_reasons"]
+    assert all(not item["slip_eligible"] for item in result["candidate_pool"])
 
 
-def test_bet365_only_basketball_is_an_explicit_single_book_candidate(db):
+def test_bet365_only_basketball_is_not_customer_slip_eligible(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(
         db, now, event_id="moviodds-nba", sport="basketball", competition="nba",
@@ -70,12 +74,9 @@ def test_bet365_only_basketball_is_an_explicit_single_book_candidate(db):
 
     result = build_multi_sport_slips(db, now=now, sports=["basketball"])
 
-    assert result["candidate_count"] == 1
-    candidate = result["candidate_pool"][0]
-    assert candidate["bookmaker_count"] == 1
-    assert candidate["bookmakers"] == ["bet365"]
-    assert candidate["probability_source"] == "single_bookmaker_no_vig_implied_probability"
-    assert result["sport_coverage"]["basketball"]["qualified_candidates"] == 1
+    assert result["candidate_count"] == 0
+    assert result["candidate_pool"] == []
+    assert result["sport_coverage"]["basketball"]["qualified_candidates"] == 0
 
 
 def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
@@ -367,6 +368,8 @@ def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
     assert candidate["best_price_bookmaker"] in {"book_a", "book_b", "book_c"}
     assert isinstance(candidate["market_price_edge"], float)
     assert candidate["price_value_signal"] in {"POSITIVE_PRICE_EDGE", "NO_CLEAR_PRICE_EDGE"}
+    assert candidate["slip_eligible"] is False
+    assert "no_minimum_two_percent_price_shopping_edge" in candidate["slip_exclusion_reasons"]
 
 
 def test_allowed_market_filter_limits_candidate_pool_to_booker_supported_markets(db):
@@ -492,7 +495,7 @@ def test_football_selector_rejects_market_with_less_than_60_percent_consensus(db
     assert result["candidate_count"] == 1
     assert result["candidate_pool"][0]["market_consensus_probability"] < 0.55
     assert result["slip_eligible_candidate_count"] == 0
-    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.60
+    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.68
     assert result["eligible_slip_count"] == 0
 
 
@@ -537,3 +540,60 @@ def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db
     assert candidates[0]["selection"] == "Home or Draw"
     assert candidates[0]["market_consensus_probability"] == pytest.approx(0.846153, abs=1e-5)
     assert candidates[0]["probability_source"] == "derived_from_1x2_no_vig_consensus"
+
+
+def test_non_football_market_below_sixty_percent_is_audit_only(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="mid-prob-basketball", sport="basketball",
+        competition="nba", a="Boston", b="New York", market="moneyline",
+        outcomes=[("Boston", 1.85, None), ("New York", 1.95, None)],
+    )
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["market_consensus_probability"] < 0.60
+    assert candidate["slip_eligible"] is False
+    assert "market_consensus_below_minimum" in candidate["slip_exclusion_reasons"]
+    assert result["filters"]["minimum_market_consensus_probability"] == 0.60
+
+
+def test_evaluates_two_and_three_leg_structures_without_claiming_either_is_better(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-two-three-1", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.7, None), ("New York", 4.0, None)])
+    seed(db, now, event_id="atp-two-three-2", sport="tennis", competition="atp_tour",
+         a="Player A", b="Player B", market="match_winner",
+         outcomes=[("Player A", 1.7, None), ("Player B", 4.0, None)])
+    seed(db, now, event_id="mlb-two-three-3", sport="baseball", competition="mlb",
+         a="Team A", b="Team B", market="moneyline",
+         outcomes=[("Team A", 1.7, None), ("Team B", 4.0, None)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["possible_slips_by_leg_count"]["2"] > 0
+    assert result["possible_slips_by_leg_count"]["3"] > 0
+    assert result["filters"]["legs_per_slip"] == [2, 3]
+    assert "no_claim_of_superiority" in result["filters"]["leg_structure_policy"]
+    assert all(slip["leg_count"] in {2, 3} for slip in result["slips"])
+
+
+def test_combination_search_cap_is_global_across_two_and_three_leg_sizes(db, monkeypatch):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="cap-nba", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.7, None), ("New York", 4.0, None)])
+    seed(db, now, event_id="cap-atp", sport="tennis", competition="atp_tour",
+         a="Player A", b="Player B", market="match_winner",
+         outcomes=[("Player A", 1.7, None), ("Player B", 4.0, None)])
+    seed(db, now, event_id="cap-mlb", sport="baseball", competition="mlb",
+         a="Team A", b="Team B", market="moneyline",
+         outcomes=[("Team A", 1.7, None), ("Team B", 4.0, None)])
+    monkeypatch.setattr(slip_service, "MAX_COMBINATIONS", 1)
+
+    result = slip_service.build_multi_sport_slips(db, now=now)
+
+    assert result["combinations_evaluated"] == 1
+    assert result["combination_search_truncated"] is True
+    assert result["possible_slips_by_leg_count"]["3"] == 0

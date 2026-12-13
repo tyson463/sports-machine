@@ -234,3 +234,67 @@ def test_market_store_indexes_quotes_for_fresh_sport_scans(tmp_path):
         assert "idx_sport_quotes_sport_captured_at" in indexes
     finally:
         connection.close()
+
+
+def test_daily_slip_cap_prevents_repeated_fixtures_and_limits_total(tmp_path):
+    from sports_market_store import apply_daily_slip_cap, record_slip_snapshot
+
+    connection = connect(tmp_path / "daily-slip-cap.sqlite3")
+    try:
+        def slip(event_id):
+            return {
+                "legs": [{"event_id": event_id, "candidate_id": "candidate-" + event_id}],
+                "status": "proposed",
+            }
+
+        first = {
+            "generated_at": "2026-12-13T08:00:00+00:00",
+            "date_utc": "2026-12-13",
+            "slips": [slip("event-a")],
+        }
+        apply_daily_slip_cap(connection, first, target=3)
+        assert connection.in_transaction is True
+        record_slip_snapshot(connection, first)
+        assert connection.in_transaction is False
+
+        second = {
+            "generated_at": "2026-12-13T08:15:00+00:00",
+            "date_utc": "2026-12-13",
+            "slips": [slip("event-a"), slip("event-b"), slip("event-c"), slip("event-d")],
+        }
+        apply_daily_slip_cap(connection, second, target=3)
+        assert [item["legs"][0]["event_id"] for item in second["slips"]] == [
+            "event-b", "event-c"
+        ]
+        assert second["daily_slate"]["generated_slips_today"] == 3
+        assert second["daily_slate"]["remaining_generation_slots"] == 0
+        assert second["daily_slate"]["generation_cap_reached"] is True
+
+        record_slip_snapshot(connection, second)
+        third = {
+            "generated_at": "2026-12-13T08:30:00+00:00",
+            "date_utc": "2026-12-13",
+            "slips": [slip("event-e")],
+        }
+        apply_daily_slip_cap(connection, third, target=3)
+        assert third["slips"] == []
+        assert third["daily_slate"]["generation_cap_reached"] is True
+    finally:
+        connection.close()
+
+
+def test_daily_slip_cap_validates_target_and_timestamp(tmp_path):
+    from sports_market_store import apply_daily_slip_cap
+
+    connection = connect(tmp_path / "daily-slip-cap-validation.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="positive integer"):
+            apply_daily_slip_cap(
+                connection,
+                {"generated_at": "2026-12-13T08:00:00+00:00", "slips": []},
+                target=0,
+            )
+        with pytest.raises(ValueError, match="generated_at"):
+            apply_daily_slip_cap(connection, {"slips": []})
+    finally:
+        connection.close()
