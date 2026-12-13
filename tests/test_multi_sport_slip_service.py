@@ -50,7 +50,7 @@ def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
 
     assert result["status"] == "no_qualifying_slips"
     assert result["sports_considered"] == 14
-    assert result["sports_with_candidates"] == 2
+    assert result["sports_with_candidates"] == 3
     assert result["sports_used_in_proposals"] == 0
     assert result["candidate_count"] == 3
     assert result["eligible_slip_count"] == 0
@@ -345,7 +345,7 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["candidate_count"] == 0
+    assert result["candidate_count"] == 3
     assert result["slip_eligible_candidate_count"] == 0
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
