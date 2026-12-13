@@ -538,3 +538,19 @@ def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db
     assert candidates[0]["selection"] == "Home or Draw"
     assert candidates[0]["market_consensus_probability"] == pytest.approx(0.846153, abs=1e-5)
     assert candidates[0]["probability_source"] == "derived_from_1x2_no_vig_consensus"
+
+
+def test_non_football_market_below_sixty_percent_is_audit_only(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="mid-prob-basketball", sport="basketball",
+        competition="nba", a="Boston", b="New York", market="moneyline",
+        outcomes=[("Boston", 1.85, None), ("New York", 1.95, None)],
+    )
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["market_consensus_probability"] < 0.60
+    assert candidate["slip_eligible"] is False
+    assert "market_consensus_below_minimum" in candidate["slip_exclusion_reasons"]
+    assert result["filters"]["minimum_market_consensus_probability"] == 0.60
