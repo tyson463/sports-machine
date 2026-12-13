@@ -223,6 +223,30 @@ def build_automatic_football_slips(
         item["event_id"],
     ))
 
+    # Retire this legacy builder: its only market is football 1X2 and it has no
+    # independently validated probability model. Keep candidates for diagnostics,
+    # but fail closed rather than publishing more outright-winner slips.
+    return {
+        "status": "retired_1x2_only",
+        "generated_at": now.isoformat(),
+        "date_utc": now.date().isoformat(),
+        "candidate_count": len(candidates),
+        "eligible_slip_count": 0,
+        "filters": {
+            "market": "football 1X2",
+            "automatic_publication_enabled": False,
+            "retirement_reason": "1X2-only bookmaker consensus is not a validated prediction",
+            "minimum_bookmakers_per_event": min_bookmakers,
+            "maximum_quote_age_minutes": max_quote_age_minutes,
+            "event_horizon_hours": horizon_hours,
+            "unique_fixtures_across_slips": True,
+        },
+        "candidate_pool": candidates,
+        "slips": [],
+        "automated_bet_placement": False,
+        "warning": "Legacy 1X2 candidates are diagnostics only. Use the multi-market builder; no 1X2 slips are generated.",
+    }
+
     slips = []
     evaluated = 0
     for size in range(MIN_LEGS, min(MAX_LEGS, len(candidates)) + 1):
