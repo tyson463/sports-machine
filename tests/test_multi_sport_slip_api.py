@@ -151,3 +151,44 @@ def test_repeated_identical_slip_snapshot_reuses_original_ledger_timestamp(monke
         assert row["generated_at"] == "2026-12-09T12:00:00+00:00"
     finally:
         connection.close()
+
+
+def test_espn_settlement_route_requires_ingestion_token(monkeypatch):
+    monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_espn_slip_settlements("basketball_nba", authorization="Bearer x")
+    assert error.value.status_code == 503
+
+
+def test_espn_settlement_route_rejects_invalid_token(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_espn_slip_settlements("basketball_nba", authorization="Bearer wrong")
+    assert error.value.status_code == 401
+
+
+def test_espn_settlement_route_validates_sport_mapping(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_espn_slip_settlements("cricket_unknown", authorization="Bearer secret-token")
+    assert error.value.status_code == 422
+
+
+def test_espn_settlement_route_calls_feed_and_adapter(monkeypatch, tmp_path):
+    database_path = tmp_path / "espn-route.sqlite3"
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    feed = {
+        "provider": "espn",
+        "sport_key": "basketball_nba",
+        "source_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+        "fetched_at": "2026-12-14T01:00:00Z",
+        "events": [],
+    }
+    monkeypatch.setattr(main, "fetch_espn_scores", lambda **kwargs: feed)
+    result = main.ingest_espn_slip_settlements(
+        "basketball_nba", authorization="Bearer secret-token"
+    )
+    assert result["provider"] == "espn"
+    assert result["status"] == "completed"
+    assert result["observations_recorded"] == 0
