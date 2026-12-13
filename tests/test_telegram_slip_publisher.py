@@ -701,12 +701,28 @@ def test_ambiguous_fansport_write_stops_fallback_to_mybetcode(monkeypatch):
     assert failures
 
 
-def test_booking_api_key_cooldown_skip_is_reported_without_provider_request(monkeypatch):
+def test_legacy_persisted_cooldown_does_not_block_a_fresh_booking_attempt(monkeypatch):
+    from types import SimpleNamespace
+    import booking_provider_adapters
+
     monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.setenv("FANSPORT_MBC_API_KEY", "cooling-key")
     monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
     monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
     monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
+    calls = []
+
+    class FakeProvider:
+        def create_booking_code(self, slip, credential):
+            calls.append(credential)
+            return SimpleNamespace(
+                verified=False,
+                stop_fallback=False,
+                error="HTTP 401",
+                status=SimpleNamespace(value="unavailable"),
+            )
+
+    monkeypatch.setattr(booking_provider_adapters, "ManageBetCodesProvider", FakeProvider)
     until = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
     cooldowns = {
         "version": 1,
@@ -724,15 +740,9 @@ def test_booking_api_key_cooldown_skip_is_reported_without_provider_request(monk
     )
 
     assert booking["verified"] is False
-    assert len(failures) == 2  # Manage Bet Codes cooldown + missing MyBetCode key
-    cooldown_failure = next(
-        item for item in failures if item.get("skip_reason") == "active_persisted_cooldown"
-    )
-    assert cooldown_failure["provider"] == "Manage Bet Codes"
-    assert cooldown_failure["cooldown_until"] == until
-    assert cooldown_failure["key_id"] == publisher._booking_key_id("cooling-key")
+    assert calls == ["cooling-key"]
+    assert not any(item.get("skip_reason") == "active_persisted_cooldown" for item in failures)
     assert "cooling-key" not in str(failures)
-
 
 
 def test_legacy_persisted_cooldowns_are_ignored_and_not_rewritten(tmp_path):
