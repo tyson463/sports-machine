@@ -434,8 +434,8 @@ jobs:
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
-          # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
-          REQUIRE_VERIFIED_BOOKING_CODE: "false"
+          # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
+          REQUIRE_VERIFIED_BOOKING_CODE: "true"
           ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true && '10' || '1' }}
