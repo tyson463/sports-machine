@@ -2,6 +2,7 @@
 from fastapi import FastAPI, Header, HTTPException, Request
 from football_dashboard import football_dashboard
 import hmac
+import json
 import os
 
 from opportunity_service import add_opportunity, get_opportunities
@@ -15,7 +16,7 @@ from sports_data_contracts import validate_competition_mapping, validate_event_p
 from market_selection_service import build_market_candidates
 from market_dependency import analyze_market_dependencies
 from multi_market_optimizer import generate_slip_proposals
-from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError
+from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError, BASE_URL as ODDS_API_BASE_URL
 from market_movement import summarize_market_movement
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
@@ -39,6 +40,7 @@ from sports_market_store import (
 )
 from espn_score_api import fetch_espn_scores, ESPN_LEAGUES
 from espn_slip_settlement import settle_from_espn_feed
+from odds_api_slip_settlement import settle_from_odds_api_feed
 from slip_result_ledger import (
     record_proposed_slip,
     record_leg_result_observation,
@@ -722,6 +724,59 @@ def ingest_espn_slip_settlements(
         return settle_from_espn_feed(connection, feed)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.post("/slips/settlement/odds-api/{competition_id}")
+def ingest_odds_api_slip_settlements(
+    competition_id: str,
+    days_from: int = 3,
+    authorization: str = Header(default=""),
+):
+    """Fetch one explicitly mapped The Odds API score feed and settle supported ledger legs."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if (scheme.lower() != "bearer" or not supplied_token
+            or not hmac.compare_digest(supplied_token, expected_token)):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    if isinstance(days_from, bool) or not 1 <= days_from <= 3:
+        raise HTTPException(status_code=422, detail="days_from must be between 1 and 3.")
+    raw_mappings = os.getenv("THE_ODDS_API_MAPPINGS", "")
+    if not raw_mappings:
+        raise HTTPException(status_code=503, detail="THE_ODDS_API_MAPPINGS is not configured.")
+    try:
+        mappings = json.loads(raw_mappings)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=503, detail="THE_ODDS_API_MAPPINGS is invalid JSON.")
+    if not isinstance(mappings, list):
+        raise HTTPException(status_code=503, detail="THE_ODDS_API_MAPPINGS must be a JSON list.")
+    matches = [item for item in mappings if isinstance(item, dict)
+               and str(item.get("competition_id") or "").strip().lower() == competition_id.strip().lower()]
+    if len(matches) != 1:
+        raise HTTPException(status_code=422, detail="Competition must have exactly one explicit provider mapping.")
+    mapping = matches[0]
+    try:
+        adapter = TheOddsApi()
+        feed = adapter.fetch_scores(
+            sport_key=str(mapping.get("provider_sport_key") or ""), days_from=days_from
+        )
+    except ProviderConfigurationError:
+        raise HTTPException(status_code=503, detail="The Odds API credentials are not configured.")
+    except (ProviderRequestError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=f"The Odds API score feed unavailable: {error}")
+    feed.setdefault(
+        "source_url",
+        f"{ODDS_API_BASE_URL}/sports/{mapping.get('provider_sport_key')}/scores/",
+    )
+    connection = connect_sports_market_db()
+    try:
+        try:
+            return settle_from_odds_api_feed(connection, feed, mapping=mapping)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
     finally:
         connection.close()
 
