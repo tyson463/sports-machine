@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 
 LEG_OUTCOMES = {"won", "lost", "void"}
@@ -251,13 +252,20 @@ def get_slip_settlement(connection, slip_id):
     }
 
 
-def slip_ledger_report(connection):
-    """Return settled-only hit rate, realized unit-stake ROI and descriptive calibration."""
+def slip_ledger_report(connection, *, as_of=None, timezone_name="Africa/Nairobi"):
+    """Return settled-only ROI, calibration and a local-day ten-win mission scorecard."""
     initialize_slip_ledger(connection)
+    zone = ZoneInfo(timezone_name)
+    if as_of is None:
+        as_of = datetime.now(zone)
+    if not isinstance(as_of, datetime) or as_of.tzinfo is None or as_of.utcoffset() is None:
+        raise ValueError("as_of must be a timezone-aware datetime")
+    mission_date = as_of.astimezone(zone).date()
     rows = connection.execute(
-        "SELECT slip_id FROM settled_slips ORDER BY generated_at, slip_id"
+        "SELECT slip_id, generated_at FROM settled_slips ORDER BY generated_at, slip_id"
     ).fetchall()
     counts = {"WON": 0, "LOST": 0, "PENDING": 0, "DISPUTED": 0, "VOID_REVIEW": 0}
+    daily_counts = {"WON": 0, "LOST": 0, "PENDING": 0, "DISPUTED": 0, "VOID_REVIEW": 0}
     by_leg_count = {}
     by_market = {}
     gross_return_units = 0.0
@@ -266,6 +274,9 @@ def slip_ledger_report(connection):
         settlement = get_slip_settlement(connection, row["slip_id"])
         status = settlement["status"]
         counts[status] = counts.get(status, 0) + 1
+        generated = datetime.fromisoformat(str(row["generated_at"]).replace("Z", "+00:00"))
+        if generated.tzinfo is not None and generated.astimezone(zone).date() == mission_date:
+            daily_counts[status] = daily_counts.get(status, 0) + 1
         leg_count = settlement["leg_count"]
         if status in {"WON", "LOST"}:
             gross_return = (
@@ -348,8 +359,28 @@ def slip_ledger_report(connection):
             ),
         })
 
+    daily_settled = daily_counts["WON"] + daily_counts["LOST"]
+    daily_wins = daily_counts["WON"]
+    daily_mission = {
+        "mission": "TEN_DAILY_WINS",
+        "timezone": timezone_name,
+        "date": mission_date.isoformat(),
+        "target_winning_slips": 10,
+        "winning_slips": daily_wins,
+        "losing_slips": daily_counts["LOST"],
+        "settled_slips": daily_settled,
+        "pending_slips": daily_counts["PENDING"],
+        "disputed_slips": daily_counts["DISPUTED"],
+        "void_review_slips": daily_counts["VOID_REVIEW"],
+        "target_met": daily_wins >= 10,
+        "target_remaining": max(0, 10 - daily_wins),
+        "win_rate": daily_wins / daily_settled if daily_settled else None,
+        "rule": "Count only unique slips generated on this local date and fully settled WON; never weaken selection gates to reach the target.",
+    }
+
     return {
         "slips_recorded": len(rows),
+        "daily_mission": daily_mission,
         "won": counts["WON"],
         "lost": counts["LOST"],
         "pending": counts["PENDING"],
