@@ -24,7 +24,7 @@ MIN_BOOKMAKERS = 3
 MIN_MARKET_PROBABILITY = 0.40
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
-MIN_FOOTBALL_MARKET_PROBABILITY = 0.60
+MIN_FOOTBALL_MARKET_PROBABILITY = 0.70
 MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
@@ -516,13 +516,23 @@ def build_multi_sport_slips(
         ),
     )
 
-    # Keep all valid market candidates visible for audit, but only use football
-    # legs above the hit-probability floor when constructing customer slips.
-    slip_candidates = [
-        item for item in candidates
-        if item["sport"] != "football"
-        or item["market_consensus_probability"] >= MIN_FOOTBALL_MARKET_PROBABILITY
-    ]
+    # Keep 1X2 observations visible for audit, but never publish a football
+    # outright 1X2 selection from bookmaker consensus alone. Football alternatives
+    # must clear a stricter consensus floor; this is still not model validation.
+    slip_candidates = []
+    for item in candidates:
+        exclusion_reasons = []
+        if item["sport"] == "football" and item["market"] == "1x2":
+            exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
+        elif (
+            item["sport"] == "football"
+            and item["market_consensus_probability"] < MIN_FOOTBALL_MARKET_PROBABILITY
+        ):
+            exclusion_reasons.append("football_alternative_below_strict_consensus_floor")
+        item["slip_eligible"] = not exclusion_reasons
+        item["slip_exclusion_reasons"] = exclusion_reasons
+        if not exclusion_reasons:
+            slip_candidates.append(item)
     slips, evaluated, used_events = [], 0, set()
     possible = []
     for size in range(MIN_LEGS, min(MAX_LEGS, len(slip_candidates)) + 1):
@@ -657,6 +667,8 @@ def build_multi_sport_slips(
             ),
             "minimum_bookmakers_per_event": min_bookmakers,
             "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
+            "football_1x2_automatic_slips_enabled": False,
+            "football_1x2_policy": "audit_only; not eligible for automatic slip construction",
             "sport_specific_minimum_bookmakers": {
                 "tennis": 1,
                 "football_kenya_verified_pair": 2,
