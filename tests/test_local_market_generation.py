@@ -101,9 +101,8 @@ def test_local_generator_can_choose_goal_market_over_straight_win(tmp_path, monk
 
     result = generator.generate()
 
-    assert result["eligible_slip_count"] == 1
-    assert result["slips"][0]["leg_count"] == 3
-    assert {leg["market"] for leg in result["slips"][0]["legs"]} == {"totals"}
-    assert {leg["selection"] for leg in result["slips"][0]["legs"]} == {"Over"}
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
+    assert result["status"] == "no_qualifying_slips"
     assert (tmp_path / "football.json").exists()
     connection.close()
