@@ -80,13 +80,17 @@ def settle_from_odds_api_feed(connection, feed, *, mapping, observed_at=None):
             continue
         kickoff = _parse_time(row["kickoff"])
         event_id = str(row["event_id"])
-        direct_id = event_id.split(":")[-1]
+        direct_ids = {event_id, event_id.split(":")[-1]}
         matches = []
         for event in events:
-            if str(event.get("id")) not in {event_id, direct_id}:
-                continue
             start = _parse_time(event["commence_time"])
             if abs((start - kickoff).total_seconds()) > 6 * 60 * 60:
+                continue
+            event_sides = {
+                normalize_name(event.get("home_team")),
+                normalize_name(event.get("away_team")),
+            }
+            if event_sides != {a_key, b_key}:
                 continue
             scores = event.get("scores")
             if not isinstance(scores, list):
@@ -96,34 +100,16 @@ def settle_from_odds_api_feed(connection, feed, *, mapping, observed_at=None):
                 for item in scores if isinstance(item, dict) and item.get("name")
             }
             if a_key in score_map and b_key in score_map:
-                matches.append((event, score_map))
-        if not matches:
-            # Fallback remains exact on both participants and kickoff; never use
-            # token-subset/fuzzy matching to create a settlement.
-            for event in events:
-                start = _parse_time(event["commence_time"])
-                if abs((start - kickoff).total_seconds()) > 6 * 60 * 60:
-                    continue
-                if normalize_name(event.get("home_team")) != a_key:
-                    continue
-                if normalize_name(event.get("away_team")) != b_key:
-                    continue
-                scores = event.get("scores")
-                if not isinstance(scores, list):
-                    continue
-                score_map = {
-                    normalize_name(item.get("name")): item.get("score")
-                    for item in scores if isinstance(item, dict) and item.get("name")
-                }
-                if a_key in score_map and b_key in score_map:
-                    matches.append((event, score_map))
+                # A direct provider event-ID match is retained as evidence, but
+                # any second same-teams/same-kickoff record makes the match ambiguous.
+                matches.append((event, score_map, str(event.get("id")) in direct_ids))
         if not matches:
             counts["unmatched"] += 1
             continue
         if len(matches) != 1:
             counts["ambiguous"] += 1
             continue
-        event, score_map = matches[0]
+        event, score_map, direct_id_match = matches[0]
         normalized_event = {
             "completed": True,
             "home_team": participant_a,
