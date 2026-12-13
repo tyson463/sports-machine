@@ -20,6 +20,8 @@ def _slip():
                 "market": "moneyline",
                 "selection": "Team A",
                 "odds": 1.75,
+                "market_consensus_probability": 0.70,
+                "probability_source": "unvalidated_market_consensus_proxy",
             },
             {
                 "event_id": "atp-002",
@@ -29,6 +31,8 @@ def _slip():
                 "market": "match_winner",
                 "selection": "Player B",
                 "odds": 1.90,
+                "market_consensus_probability": 0.65,
+                "probability_source": "unvalidated_market_consensus_proxy",
             },
         ]
     }
@@ -87,6 +91,14 @@ def test_slip_wins_only_when_every_leg_is_verified_won(tmp_path):
         assert report["won"] == 1
         assert report["settled"] == 1
         assert report["win_rate"] == 1.0
+        assert report["gross_return_units"] == pytest.approx(3.325)
+        assert report["net_units"] == pytest.approx(2.325)
+        assert report["roi_per_unit_stake"] == pytest.approx(2.325)
+        assert report["performance_by_leg_count"][0]["leg_count"] == 2
+        assert report["performance_by_leg_count"][0]["comparison_status"] == "DESCRIPTIVE_ONLY_NO_SUPERIORITY_CLAIM"
+        market = report["performance_by_sport_competition_market"][0]
+        assert market["forecast_probability_count"] == 1
+        assert market["brier_score"] == pytest.approx(0.09)
     finally:
         connection.close()
 
@@ -162,5 +174,37 @@ def test_void_requires_policy_review_and_is_not_a_win(tmp_path):
         status = get_slip_settlement(connection, "slip-001")
         assert status["status"] == "VOID_REVIEW"
         assert slip_ledger_report(connection)["settled"] == 0
+    finally:
+        connection.close()
+
+
+
+def test_losing_slip_has_negative_one_unit_return_and_pending_legs_are_not_scored(tmp_path):
+    connection = connect(tmp_path / "ledger-roi-lost.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "lost")
+        report = slip_ledger_report(connection)
+        assert report["settled"] == 1
+        assert report["gross_return_units"] == 0
+        assert report["net_units"] == -1
+        assert report["roi_per_unit_stake"] == -1
+        market_rows = report["performance_by_sport_competition_market"]
+        assert len(market_rows) == 1
+        assert market_rows[0]["settled_legs"] == 1
+    finally:
+        connection.close()
+
+
+def test_pending_disputed_and_void_slips_are_excluded_from_roi(tmp_path):
+    connection = connect(tmp_path / "ledger-roi-exclusions.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "void")
+        _observe(connection, legs[1], "won")
+        report = slip_ledger_report(connection)
+        assert report["settled"] == 0
+        assert report["roi_per_unit_stake"] is None
+        assert report["net_units"] == 0
     finally:
         connection.close()
