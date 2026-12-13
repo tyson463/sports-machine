@@ -17411,7 +17411,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "sent",
+      "updated_at": "2026-12-13T05:12:44.263629+00:00"
     },
     {
       "added_at": "2026-12-13T05:02:06.504254+00:00",
@@ -17539,15 +17540,142 @@
         "status": "proposed"
       },
       "status": "pending"
+    },
+    {
+      "added_at": "2026-12-13T05:12:44.263629+00:00",
+      "fingerprint": "9b0ab7d8fa62b1cc6c1c58563eabfcfe68d3c01d74226c802a6865ee300e8dac",
+      "slip": {
+        "approval_required": true,
+        "automated_bet_placement": false,
+        "average_match_intensity_score": null,
+        "combined_odds": 2.5027,
+        "estimated_probability": 0.364148,
+        "leg_count": 3,
+        "legs": [
+          {
+            "away_team": "Aston Villa",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "1bad3609337da00c415fcae1",
+            "competition": "Premier League",
+            "competition_id": "eng_premier_league",
+            "event_id": "fixture:a39c9ef4e9ef557b9873a9dd",
+            "home_team": "Coventry City",
+            "kickoff": "2026-12-13T16:30:00+00:00",
+            "market": "totals",
+            "market_consensus_band": "HIGH",
+            "market_consensus_probability": 0.7755,
+            "market_price_edge": -0.030625,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.24,
+            "model_validation": "not_claimed",
+            "odds": 1.25,
+            "participant_a": "Coventry City",
+            "participant_b": "Aston Villa",
+            "point": 4.5,
+            "price_checked_at": "2026-12-13T05:12:31.931543+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Under",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Valencia",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "1a6bbff87384de8f7b007f5a",
+            "competition": "La Liga",
+            "competition_id": "esp_la_liga",
+            "event_id": "fixture:f612297c6c6c80aafe50b592",
+            "home_team": "Atletico Madrid",
+            "kickoff": "2026-12-13T13:00:00+00:00",
+            "market": "1x2",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.692828,
+            "market_price_edge": -0.016185,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.415,
+            "model_validation": "not_claimed",
+            "odds": 1.42,
+            "participant_a": "Atletico Madrid",
+            "participant_b": "Valencia",
+            "point": null,
+            "price_checked_at": "2026-12-13T05:12:31.931543+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Atletico Madrid",
+            "sport": "football",
+            "sport_name": "Association football"
+          },
+          {
+            "away_team": "Bayer Leverkusen",
+            "best_price_bookmaker": "SportyBet Kenya",
+            "bookmaker_count": 2,
+            "bookmakers": [
+              "betpawa kenya",
+              "sportybet kenya"
+            ],
+            "candidate_id": "323da68d21936d02ca73c74d",
+            "competition": "Bundesliga",
+            "competition_id": "ger_bundesliga",
+            "event_id": "fixture:7013715e13ebb8951d34548b",
+            "home_team": "Werder Bremen",
+            "kickoff": "2026-12-13T18:30:00+00:00",
+            "market": "both_teams_to_score",
+            "market_consensus_band": "MODERATE",
+            "market_consensus_probability": 0.677752,
+            "market_price_edge": -0.044369,
+            "match_intensity_factors": [],
+            "match_intensity_score": null,
+            "match_intensity_status": "NOT_ASSESSED",
+            "median_market_odds": 1.405,
+            "model_validation": "not_claimed",
+            "odds": 1.41,
+            "participant_a": "Werder Bremen",
+            "participant_b": "Bayer Leverkusen",
+            "point": null,
+            "price_checked_at": "2026-12-13T05:12:31.931543+00:00",
+            "price_value_signal": "NO_CLEAR_PRICE_EDGE",
+            "probability_source": "two_bookmaker_kenya_consensus",
+            "selection": "Yes",
+            "sport": "football",
+            "sport_name": "Association football"
+          }
+        ],
+        "market_estimate_band": "HIGHER",
+        "match_intensity_status": "PARTIAL_OR_NOT_ASSESSED",
+        "odds_tier": "LOWER_ODDS",
+        "positive_price_edge_legs": 0,
+        "probability_method": "market_consensus_product_assuming_independence",
+        "slip_number": 1,
+        "sports": [
+          "football"
+        ],
+        "status": "proposed"
+      },
+      "status": "pending"
     }
   ],
-  "last_run_added_count": 2,
+  "last_run_added_count": 1,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-13T05:02:04.397930+00:00",
-  "queue_added_count": 2,
+  "last_source_generated_at": "2026-12-13T05:12:42.351278+00:00",
+  "queue_added_count": 1,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
-  "total_added_count": 3,
-  "updated_at": "2026-12-13T05:02:06.504254+00:00",
+  "total_added_count": 4,
+  "updated_at": "2026-12-13T05:12:44.263629+00:00",
   "version": 1
 }
