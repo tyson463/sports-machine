@@ -63,7 +63,6 @@ jobs:
           echo "Existing production API is responding."
 
       - name: Try primary OddsPapi refresh within the bounded request budget
-        if: env.ODDSPAPI_API_KEY != ''
         continue-on-error: true
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
@@ -99,8 +98,8 @@ jobs:
         env:
           PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
-          PINNFEED_SYNC_REPORT: pinnfeed_failover.json
-          SPORTYBET_SYNC_REPORT: sportybet_failover.json
+          PINNFEED_SYNC_REPORT: pinnfeed_sync.json
+          SPORTYBET_SYNC_REPORT: sportybet_sync_report.json
         run: |
           set -uo pipefail
           python - <<'PY'
@@ -282,6 +281,9 @@ jobs:
             provider_push.json
             deployed_storage_health.json
             automatic_multi_sport_slips.json
+            provider_failover_report.json
+            pinnfeed_sync.json
+            sportybet_sync_report.json
             telegram_slip_delivery.json
           if-no-files-found: warn
           retention-days: 30
