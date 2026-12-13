@@ -295,39 +295,17 @@ def _booking_key_id(api_key):
 
 
 def _load_booking_cooldowns(path):
-    """Load hashed API-key cooldowns; expired entries are removed."""
-    path = Path(path)
-    if not path.exists():
-        return {"version": 1, "providers": {}}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"version": 1, "providers": {}}
-    providers = data.get("providers", {}) if isinstance(data, dict) else {}
-    now = datetime.now(timezone.utc)
-    cleaned = {}
-    for provider, entries in providers.items():
-        if not isinstance(entries, dict):
-            continue
-        active = {}
-        for key_id, until in entries.items():
-            parsed = _parse_aware_time(until)
-            if parsed and parsed > now:
-                active[str(key_id)] = parsed.isoformat()
-        if active:
-            cleaned[str(provider)] = active
-    return {"version": 1, "providers": cleaned}
+    """Legacy compatibility: local cooldown files are intentionally ignored.
+
+    Provider-enforced rate limits and per-run blocked-key guards remain active.
+    A stale local 24-hour cooldown must never suppress a fresh approved run.
+    """
+    return {"version": 1, "providers": {}}
 
 
 def _save_booking_cooldowns(path, cooldowns):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "version": 1,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "providers": cooldowns.get("providers", {}),
-    }
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    """Do not persist local cooldowns between runs."""
+    return None
 
 
 def _load_booking_code_cache(path):
@@ -639,7 +617,7 @@ def main():
             if not 1 <= max_quote_age_minutes <= 525600:
                 raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 525600.")
             report["max_quote_age_minutes"] = max_quote_age_minutes
-            max_booking_attempts = int(os.getenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "1"))
+            max_booking_attempts = int(os.getenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "10"))
             if not 1 <= max_booking_attempts <= 10:
                 raise ValueError("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN must be between 1 and 10.")
             report["max_booking_code_attempts_per_run"] = max_booking_attempts
