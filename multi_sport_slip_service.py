@@ -21,7 +21,7 @@ MAX_EVENT_HORIZON_HOURS = 72
 MAX_EVENT_OBSERVATION_AGE_HOURS = 336
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
-MIN_MARKET_PROBABILITY = 0.40
+MIN_MARKET_PROBABILITY = 0.60
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
 MIN_FOOTBALL_MARKET_PROBABILITY = 0.68
@@ -610,9 +610,10 @@ def build_multi_sport_slips(
         eligible.sort(key=lambda item: (
             -len(set(item["sports"]) - used_sports),
             -len(item["sports"]),
-            -item["estimated_expected_value"],
-            -item["estimated_probability"],
-            -item["combined_odds"],
+            -min(leg["market_consensus_probability"] for leg in item["legs"]),
+            -statistics.mean(leg["market_consensus_probability"] for leg in item["legs"]),
+            -min(leg["market_price_edge"] for leg in item["legs"]),
+            item["combined_odds"],
             [leg["event_id"] for leg in item["legs"]],
         ))
         chosen = eligible[0]
@@ -682,6 +683,9 @@ def build_multi_sport_slips(
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
             "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
+            "selection_ranking": "sport_diversity_then_weakest_leg_consensus_probability_then_mean_leg_probability_then_minimum_leg_price_edge_then_lower_combined_odds",
+            "daily_winning_slip_target": 10,
+            "daily_target_is_performance_goal_not_generation_quota": True,
             "minimum_price_shopping_edge": MIN_PRICE_EDGE,
             "minimum_consensus_expected_value_margin": MIN_SLIP_EXPECTED_VALUE,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
