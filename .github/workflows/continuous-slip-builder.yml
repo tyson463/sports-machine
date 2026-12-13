@@ -45,11 +45,6 @@ on:
         required: false
         type: boolean
         default: false
-      reset_booking_provider_cooldowns:
-        description: "Clear API-key cooldowns after replenishing credits or adding backup keys"
-        required: false
-        type: boolean
-        default: false
       attempt_booking_code:
         description: "Explicitly allow booking-code creation for this manual run (a successful Manage Bet Codes booking consumes 2 credits)"
         required: false
@@ -108,24 +103,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-
-      - name: Set UTC booking cooldown cache key
-        id: booking_cooldown_key
-        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore and persist booking provider cooldowns
-        uses: actions/cache@v4
-        with:
-          path: booking_provider_cooldowns.json
-          key: sports-machine-booking-cooldowns-${{ steps.booking_cooldown_key.outputs.date }}-${{ github.run_id }}
-          restore-keys: |
-            sports-machine-booking-cooldowns-
-
-      - name: Reset booking provider cooldowns after explicit manual request
-        if: github.event_name == 'workflow_dispatch' && inputs.reset_booking_provider_cooldowns == true
-        run: |
-          printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
-
 
       - name: Check Telegram credentials
         id: credentials
@@ -403,7 +380,7 @@ jobs:
           if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
             git show origin/main:telegram_published_slips.json > telegram_published_slips.json
           else
-          printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
+          printf '%s\n' '{"version": 1, "published": []}' > telegram_published_slips.json
           fi
 
       - name: Probe SportyBet Kenya public fixtures endpoint (read-only)
@@ -432,7 +409,6 @@ jobs:
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
-          BOOKING_PROVIDER_COOLDOWNS_FILE: booking_provider_cooldowns.json
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
@@ -458,7 +434,6 @@ jobs:
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
-          BOOKING_PROVIDER_COOLDOWNS_FILE: booking_provider_cooldowns.json
           # Booking codes are attempted when supported; a missing code must not suppress an otherwise valid research slip.
           REQUIRE_VERIFIED_BOOKING_CODE: "false"
           ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
@@ -490,7 +465,7 @@ jobs:
             if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
               git show origin/main:telegram_published_slips.json > remote_publication_ledger.json
             else
-          printf '%s\n' '{"version": 1, "providers": {}}' > booking_provider_cooldowns.json
+          printf '%s\n' '{"version": 1, "published": []}' > remote_publication_ledger.json
             fi
             python - <<'PY'
           import json
