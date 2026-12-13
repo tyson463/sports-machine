@@ -1,4 +1,5 @@
 import pytest
+from datetime import datetime, timezone
 
 from sports_market_store import connect
 from slip_result_ledger import (
@@ -206,5 +207,55 @@ def test_pending_disputed_and_void_slips_are_excluded_from_roi(tmp_path):
         assert report["settled"] == 0
         assert report["roi_per_unit_stake"] is None
         assert report["net_units"] == 0
+    finally:
+        connection.close()
+
+
+
+def test_daily_ten_win_mission_counts_only_won_slips_generated_on_kenya_local_date(tmp_path):
+    connection = connect(tmp_path / "ledger-daily-mission.sqlite3")
+    try:
+        for index in range(10):
+            slip_id = f"daily-slip-{index}"
+            record_proposed_slip(
+                connection,
+                slip_id=slip_id,
+                source_snapshot_id=f"snapshot-{index}",
+                generated_at="2026-12-13T18:00:00Z",
+                slip=_slip(),
+            )
+            leg_rows = connection.execute(
+                "SELECT leg_id FROM settled_slip_legs WHERE slip_id = ? ORDER BY leg_number",
+                (slip_id,),
+            ).fetchall()
+            for leg in leg_rows:
+                _observe(connection, leg["leg_id"], "won")
+        report = slip_ledger_report(
+            connection,
+            as_of=datetime(2026, 12, 13, 18, 30, tzinfo=timezone.utc),
+        )
+        mission = report["daily_mission"]
+        assert mission["timezone"] == "Africa/Nairobi"
+        assert mission["date"] == "2026-12-13"
+        assert mission["winning_slips"] == 10
+        assert mission["target_met"] is True
+        assert mission["target_remaining"] == 0
+    finally:
+        connection.close()
+
+
+def test_daily_mission_does_not_count_yesterday_generated_slips(tmp_path):
+    connection = connect(tmp_path / "ledger-daily-boundary.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "won")
+        _observe(connection, legs[1], "won")
+        report = slip_ledger_report(
+            connection,
+            as_of=datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc),
+        )
+        assert report["daily_mission"]["date"] == "2026-12-14"
+        assert report["daily_mission"]["winning_slips"] == 0
+        assert report["daily_mission"]["target_met"] is False
     finally:
         connection.close()
