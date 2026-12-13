@@ -546,5 +546,11 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         "generation_cap_reached": generated_today >= target,
         "note": "Generation cap limits repeated proposals; only settled results count toward the ten-win performance mission.",
     }
-    payload["status"] = "proposed" if accepted else "no_new_daily_slips"
+    payload["status"] = (
+        "proposed" if accepted
+        else payload.get("status", "no_qualifying_slips")
+        if not payload.get("slips")
+        else "daily_generation_cap_reached" if generated_today >= target
+        else "no_new_daily_slips"
+    )
     return payload
