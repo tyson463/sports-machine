@@ -284,10 +284,13 @@ def test_one_shot_and_retry_booking_workflows_require_manual_credit_approval():
         workflow = (root / filename).read_text(encoding="utf-8")
         assert "workflow_dispatch:" in workflow
         assert "type: boolean" in workflow
-        assert "default: true" in workflow
         assert "inputs.attempt_booking_code == true" in workflow
         assert "ATTEMPT_BOOKING_CODE:" in workflow
         assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
+    one_shot = (root / "one-shot-booking-code.yml").read_text(encoding="utf-8")
+    retry_workflow = (root / "retry-booking-from-candidate-artifact.yml").read_text(encoding="utf-8")
+    assert "default: true" in one_shot
+    assert "default: false" in retry_workflow
     retry = (root / "retry-booking-from-candidate-artifact.yml").read_text(encoding="utf-8")
     assert "run-id: ${{ inputs.candidate_run_id }}" in retry
 
