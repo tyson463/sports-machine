@@ -114,3 +114,40 @@ def test_full_multi_sport_feed_fails_closed_when_internal_token_is_not_configure
             preview=False, authorization="Bearer anything"
         )
     assert error.value.status_code == 503
+
+
+
+def test_repeated_identical_slip_snapshot_reuses_original_ledger_timestamp(monkeypatch, tmp_path):
+    database_path = tmp_path / "replayed-slip-ledger.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    full_result = {
+        "generated_at": "2026-12-09T12:00:00+00:00",
+        "status": "proposed",
+        "eligible_slip_count": 1,
+        "candidate_count": 1,
+        "slips": [{
+            "slip_number": 1,
+            "legs": [{
+                "event_id": "event-replay", "sport": "basketball", "competition": "NBA",
+                "kickoff": "2026-12-10T20:00:00Z", "market": "moneyline",
+                "selection": "Team A", "odds": 1.75,
+            }],
+        }],
+        "candidate_pool": [],
+        "filters": {},
+    }
+    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: full_result)
+    first = main.build_automatic_multi_sport_slip_proposals()
+    full_result["generated_at"] = "2026-12-09T12:15:00+00:00"
+    second = main.build_automatic_multi_sport_slip_proposals()
+    assert first["archive"]["snapshot_id"] == second["archive"]["snapshot_id"]
+    assert second["settlement_ledger"]["recorded_slips"] == 1
+    connection = connect(database_path)
+    try:
+        row = connection.execute(
+            "SELECT generated_at FROM settled_slips WHERE slip_id = ?",
+            (f"{first['archive']['snapshot_id']}:1",),
+        ).fetchone()
+        assert row["generated_at"] == "2026-12-09T12:00:00+00:00"
+    finally:
+        connection.close()
