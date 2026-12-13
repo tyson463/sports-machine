@@ -55,7 +55,7 @@ jobs:
 
       - name: Verify existing production API
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
@@ -63,12 +63,12 @@ jobs:
             "${SPORTS_MACHINE_API_URL%/}/health?booking_run=${GITHUB_RUN_ID}" -o /dev/null
           echo "Existing production API is responding."
 
-      - name: Refresh nine football fixtures within the twelve-request quota budget
+      - name: Refresh football plus a rotating registered sport within the twelve-request quota budget
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           ODDSPAPI_REQUEST_BUDGET: "12"
           ODDSPAPI_MAX_ODDS_REQUESTS: "9"
-          ODDSPAPI_SPORTS_PER_RUN: "1"
+          ODDSPAPI_SPORTS_PER_RUN: "2"
           ODDSPAPI_FIXTURES_PER_SPORT: "9"
           ODDSPAPI_FIXTURE_OFFSET: "0"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
@@ -95,7 +95,7 @@ jobs:
 
       - name: Transfer refreshed events and quotes into existing PostgreSQL
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           SPORTS_MACHINE_PUSH_REPORT: provider_push.json
@@ -119,7 +119,7 @@ jobs:
       - name: Verify shared production storage and quote freshness
         id: storage
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
@@ -150,7 +150,7 @@ jobs:
 
       - name: Generate exact-three-leg proposals from verified production data
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -159,6 +159,7 @@ jobs:
           from pathlib import Path
           from sports_market_store import connect
           from multi_sport_slip_service import build_multi_sport_slips
+          from sport_market_registry import SPORTS
 
           connection = connect("sports_market_data.sqlite3")
           try:
@@ -182,6 +183,7 @@ jobs:
           slips = data.get("slips", [])
           print("Fresh sportsbook candidates:", data.get("candidate_count", 0))
           print("Eligible exact-three-leg slips:", len(slips))
+          print("Sports represented:", sorted({str(leg.get("sport") or leg.get("sport_name") or "unknown") for slip in slips for leg in slip.get("legs", [])}))
           if not slips:
               raise SystemExit("No three-leg slip passed the live sportsbook, market, and freshness rules.")
           if any(s.get("leg_count") != 3 or len(s.get("legs", [])) != 3 for s in slips):
