@@ -1,0 +1,166 @@
+import pytest
+
+from sports_market_store import connect
+from slip_result_ledger import (
+    get_slip_settlement,
+    record_leg_result_observation,
+    record_proposed_slip,
+    slip_ledger_report,
+)
+
+
+def _slip():
+    return {
+        "legs": [
+            {
+                "event_id": "nba-001",
+                "sport": "basketball",
+                "competition": "NBA",
+                "kickoff": "2026-12-14T00:00:00Z",
+                "market": "moneyline",
+                "selection": "Team A",
+                "odds": 1.75,
+            },
+            {
+                "event_id": "atp-002",
+                "sport": "tennis",
+                "competition": "ATP",
+                "kickoff": "2026-12-14T01:00:00Z",
+                "market": "match_winner",
+                "selection": "Player B",
+                "odds": 1.90,
+            },
+        ]
+    }
+
+
+def _record(connection):
+    result = record_proposed_slip(
+        connection,
+        slip_id="slip-001",
+        source_snapshot_id="snapshot-001",
+        generated_at="2026-12-13T18:00:00Z",
+        slip=_slip(),
+    )
+    assert result["inserted"] is True
+    rows = connection.execute(
+        "SELECT leg_id FROM settled_slip_legs WHERE slip_id = ? ORDER BY leg_number",
+        ("slip-001",),
+    ).fetchall()
+    return [row["leg_id"] for row in rows]
+
+
+def _observe(connection, leg_id, outcome, source="verified-feed", observed_at="2026-12-14T03:00:00Z"):
+    return record_leg_result_observation(
+        connection,
+        leg_id=leg_id,
+        outcome=outcome,
+        source=source,
+        source_url="https://results.example/event",
+        observed_at=observed_at,
+        evidence_reference="event-final-001",
+        verified=True,
+    )
+
+
+def test_slip_is_pending_until_every_leg_has_verified_result(tmp_path):
+    connection = connect(tmp_path / "ledger.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "won")
+        status = get_slip_settlement(connection, "slip-001")
+        assert status["status"] == "PENDING"
+        assert status["won_legs"] == 1
+        assert status["pending_legs"] == 1
+    finally:
+        connection.close()
+
+
+def test_slip_wins_only_when_every_leg_is_verified_won(tmp_path):
+    connection = connect(tmp_path / "ledger-won.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "won")
+        _observe(connection, legs[1], "won")
+        assert get_slip_settlement(connection, "slip-001")["status"] == "WON"
+        report = slip_ledger_report(connection)
+        assert report["won"] == 1
+        assert report["settled"] == 1
+        assert report["win_rate"] == 1.0
+    finally:
+        connection.close()
+
+
+def test_any_verified_losing_leg_loses_slip(tmp_path):
+    connection = connect(tmp_path / "ledger-lost.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "lost")
+        assert get_slip_settlement(connection, "slip-001")["status"] == "LOST"
+    finally:
+        connection.close()
+
+
+def test_conflicting_observations_quarantine_slip_as_disputed(tmp_path):
+    connection = connect(tmp_path / "ledger-disputed.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "won", source="feed-a")
+        _observe(connection, legs[0], "lost", source="feed-b", observed_at="2026-12-14T03:05:00Z")
+        assert get_slip_settlement(connection, "slip-001")["status"] == "DISPUTED"
+        assert slip_ledger_report(connection)["settled"] == 0
+    finally:
+        connection.close()
+
+
+def test_unverified_or_unknown_result_cannot_be_recorded(tmp_path):
+    connection = connect(tmp_path / "ledger-unverified.sqlite3")
+    try:
+        legs = _record(connection)
+        with pytest.raises(ValueError, match="unverified"):
+            record_leg_result_observation(
+                connection, leg_id=legs[0], outcome="won", source="feed",
+                source_url="https://results.example", observed_at="2026-12-14T03:00:00Z",
+                evidence_reference="ref-1", verified=False,
+            )
+        with pytest.raises(ValueError, match="outcome"):
+            _observe(connection, legs[0], "pending")
+    finally:
+        connection.close()
+
+
+def test_proposal_is_immutable_and_exact_replay_is_idempotent(tmp_path):
+    connection = connect(tmp_path / "ledger-immutable.sqlite3")
+    try:
+        first = record_proposed_slip(
+            connection, slip_id="slip-001", source_snapshot_id="snapshot-001",
+            generated_at="2026-12-13T18:00:00Z", slip=_slip(),
+        )
+        replay = record_proposed_slip(
+            connection, slip_id="slip-001", source_snapshot_id="snapshot-001",
+            generated_at="2026-12-13T18:00:00Z", slip=_slip(),
+        )
+        assert first["inserted"] is True
+        assert replay["inserted"] is False
+        changed = _slip()
+        changed["legs"][0]["odds"] = 1.80
+        with pytest.raises(ValueError, match="immutable"):
+            record_proposed_slip(
+                connection, slip_id="slip-001", source_snapshot_id="snapshot-001",
+                generated_at="2026-12-13T18:00:00Z", slip=changed,
+            )
+    finally:
+        connection.close()
+
+
+def test_void_requires_policy_review_and_is_not_a_win(tmp_path):
+    connection = connect(tmp_path / "ledger-void.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "void")
+        _observe(connection, legs[1], "won")
+        status = get_slip_settlement(connection, "slip-001")
+        assert status["status"] == "VOID_REVIEW"
+        assert slip_ledger_report(connection)["settled"] == 0
+    finally:
+        connection.close()
