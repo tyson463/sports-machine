@@ -4,11 +4,11 @@ import fansport_booking as fb
 
 def sample_slip():
     return {"legs": [
-        {"participant_a": "Arsenal", "participant_b": "Chelsea", "market": "totals",
+        {"sport": "football", "participant_a": "Arsenal", "participant_b": "Chelsea", "market": "totals",
          "selection": "Over", "point": 2.5, "odds": 1.8, "kickoff": "2026-12-10T19:00:00Z"},
-        {"participant_a": "Lakers", "participant_b": "Celtics", "market": "moneyline",
+        {"sport": "basketball", "participant_a": "Lakers", "participant_b": "Celtics", "market": "moneyline",
          "selection": "Lakers", "point": None, "odds": 1.9, "kickoff": "2026-12-10T20:00:00Z"},
-        {"participant_a": "Rangers", "participant_b": "Bruins", "market": "moneyline",
+        {"sport": "ice_hockey", "participant_a": "Rangers", "participant_b": "Bruins", "market": "moneyline",
          "selection": "Draw", "point": None, "odds": 2.1, "kickoff": "2026-12-10T21:00:00Z"},
     ]}
 
@@ -50,20 +50,25 @@ def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
             ]}
         calls.append((path, payload))
         if path == "/events/search":
-            events = []
-            for i, leg in enumerate(sample_slip()["legs"], 1):
+            results = []
+            for query in payload["queries"]:
+                leg = next(
+                    item for item in sample_slip()["legs"]
+                    if query["q"] == item["participant_a"] + " vs " + item["participant_b"]
+                )
+                index = sample_slip()["legs"].index(leg) + 1
                 market = "Over/Under" if leg["market"] == "totals" else "Moneyline"
                 outcome = "over" if leg["selection"] == "Over" else (
                     "home" if leg["selection"] == "Lakers" else "draw"
                 )
-                events.append({"events": [{
-                    "event_id": f"e{i}", "home": leg["participant_a"], "away": leg["participant_b"],
+                results.append({"events": [{
+                    "event_id": f"e{index}", "home": leg["participant_a"], "away": leg["participant_b"],
                     "confidence": "exact", "bookable": True,
-                    "markets": [{"canonical_market": market, "line": "2.5" if i == 1 else None,
-                        "outcomes": [{"canonical_outcome": outcome, "key": f"k{i}",
+                    "markets": [{"canonical_market": market, "line": "2.5" if index == 1 else None,
+                        "outcomes": [{"canonical_outcome": outcome, "key": f"k{index}",
                                       "odds": str(leg["odds"]), "available": True}]}]
                 }]})
-            return {"results": events}
+            return {"results": results}
         if path == "/resolve":
             return {"status": "ready", "plan_id": "plan_123", "summary": {"resolved": 3}}
         if path == "/book":
@@ -73,9 +78,15 @@ def test_code_flow_searches_resolves_books_and_verifies(monkeypatch):
     result = fb.create_fansport_booking_code(sample_slip(), "test-key")
     assert result["code"] == "A1B2C"
     assert result["verified"] is True
-    assert [call[0] for call in calls] == ["/events/search", "/resolve", "/book"]
-    assert calls[1][1]["strict"] is True
-    assert calls[2][1]["accept_odds_change"] is False
+    search_calls = [payload for path, payload in calls if path == "/events/search"]
+    assert [payload["sport"] for payload in search_calls] == [
+        "football", "basketball", "ice_hockey"
+    ]
+    assert [call[0] for call in calls] == [
+        "/events/search", "/events/search", "/events/search", "/resolve", "/book"
+    ]
+    assert calls[-2][1]["strict"] is True
+    assert calls[-1][1]["accept_odds_change"] is False
 
 
 def test_missing_api_key_fails_closed():
@@ -444,3 +455,30 @@ def test_stops_bookmaker_rotation_after_uncertain_transport_failure(monkeypatch)
     with pytest.raises(fb.FanSportBookingError, match="No configured bookmaker produced"):
         fb.create_fansport_booking_code(sample_slip(), "secret")
     assert attempts == ["sportybet_ke"]
+
+
+
+def test_manage_bet_codes_maps_all_registered_sport_families():
+    expected = {
+        "football": "football",
+        "basketball": "basketball",
+        "tennis": "tennis",
+        "baseball": "baseball",
+        "ice hockey": "ice_hockey",
+        "american football": "american_football",
+        "cricket": "cricket",
+        "rugby league": "rugby_league",
+        "rugby union": "rugby_union",
+        "handball": "handball",
+        "aussie rules": "aussie_rules",
+        "lacrosse": "lacrosse",
+        "mma": "mma",
+        "boxing": "boxing",
+    }
+    for sport, provider_key in expected.items():
+        assert fb._sport_key({"sport": sport}) == provider_key
+
+
+def test_manage_bet_codes_rejects_unknown_sport_instead_of_guessing():
+    with pytest.raises(fb.FanSportBookingError, match="not configured"):
+        fb._sport_key({"sport": "unknown sport"})
