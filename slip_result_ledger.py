@@ -84,11 +84,14 @@ def record_proposed_slip(connection, *, slip_id, source_snapshot_id,
         raise ValueError("slip must contain at least one leg")
     encoded_slip = json.dumps(slip, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     existing = connection.execute(
-        "SELECT original_payload_json FROM settled_slips WHERE slip_id = ?",
+        "SELECT generated_at, source_snapshot_id, original_payload_json "
+        "FROM settled_slips WHERE slip_id = ?",
         (slip_id,),
     ).fetchone()
     if existing:
-        if existing["original_payload_json"] != encoded_slip:
+        if (existing["generated_at"] != generated_at
+                or existing["source_snapshot_id"] != source_snapshot_id
+                or existing["original_payload_json"] != encoded_slip):
             raise ValueError("slip_id already exists with different immutable content")
         return {"slip_id": slip_id, "inserted": False, "leg_count": len(slip["legs"])}
 
