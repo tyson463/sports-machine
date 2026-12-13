@@ -355,25 +355,6 @@ def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path
     assert sent == []
 
 
-def test_booking_provider_cooldown_store_persists_only_hashed_keys(tmp_path):
-    key = "secret-api-key"
-    path = tmp_path / "booking_provider_cooldowns.json"
-    cooldowns = {
-        "version": 1,
-        "providers": {
-            "MyBetCode": {
-                publisher._booking_key_id(key): (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
-            }
-        },
-    }
-
-    publisher._save_booking_cooldowns(path, cooldowns)
-    saved = json.loads(path.read_text())
-    loaded = publisher._load_booking_cooldowns(path)
-
-    assert key not in path.read_text()
-    assert publisher._booking_key_id(key) in saved["providers"]["MyBetCode"]
-    assert publisher._booking_key_id(key) in loaded["providers"]["MyBetCode"]
 
 
 def test_booking_api_key_rotation_skips_credit_exhausted_key(tmp_path, monkeypatch):
@@ -416,19 +397,20 @@ def test_rate_limited_mybetcode_key_is_not_retried_for_each_candidate(monkeypatc
         raise RuntimeError('MyBetCode rejected /generate (HTTP 429): {"error":"Rate limit exceeded."}')
     monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", create)
     cooldowns = {"version": 1, "providers": {}}
+    blocked = {"Manage Bet Codes": set(), "MyBetCode": set()}
     first, first_failures = publisher._attempt_booking_code(
-        sample_slip(), {"Manage Bet Codes": set(), "MyBetCode": set()}, cooldowns
+        sample_slip(), blocked, cooldowns
     )
-    # Simulate a new scheduled workflow run: in-memory blocked sets are empty,
-    # but the persisted cooldown map must still suppress another paid request.
+    # A provider rate-limit response blocks this key for the rest of this run,
+    # but no locally invented 24-hour cooldown survives into another run.
     second, second_failures = publisher._attempt_booking_code(
-        sample_slip(), {"Manage Bet Codes": set(), "MyBetCode": set()}, cooldowns
+        sample_slip(), blocked, cooldowns
     )
 
     assert first["verified"] is False
     assert second["verified"] is False
     assert calls == ["my-key-one"]
-    assert publisher._booking_key_id("my-key-one") in cooldowns["providers"]["MyBetCode"]
+    assert publisher._booking_key_id("my-key-one") not in cooldowns["providers"].get("MyBetCode", {})
 
 
 def test_verified_booking_stream_attempts_live_code_when_research_prices_are_stale(tmp_path, monkeypatch):
