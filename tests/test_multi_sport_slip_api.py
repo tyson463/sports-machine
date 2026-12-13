@@ -69,7 +69,7 @@ def test_internal_builder_can_return_full_feed_with_bearer_token(monkeypatch, tm
         "status": "proposed",
         "eligible_slip_count": 4,
         "candidate_count": 9,
-        "slips": [{"slip_number": i} for i in range(4)],
+        "slips": [{"slip_number": i, "legs": [{"event_id": f"event-{i}"}]} for i in range(4)],
         "candidate_pool": [{"candidate": i} for i in range(9)],
         "filters": {},
     }
