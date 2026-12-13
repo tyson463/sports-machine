@@ -6,6 +6,7 @@ this module deliberately does not guess market settlement rules.
 """
 import hashlib
 import json
+import math
 from datetime import datetime
 
 
@@ -178,7 +179,7 @@ def get_slip_settlement(connection, slip_id):
         return None
     legs = connection.execute("""
         SELECT leg_id, leg_number, event_id, sport, competition, kickoff, market,
-               selection, odds
+               selection, odds, original_leg_json
         FROM settled_slip_legs WHERE slip_id = ? ORDER BY leg_number
     """, (slip_id,)).fetchall()
     statuses = []
@@ -195,12 +196,25 @@ def get_slip_settlement(connection, slip_id):
             status = "PENDING"
         else:
             status = next(iter(outcomes)).upper()
+        original_leg = json.loads(leg["original_leg_json"])
+        raw_probability = original_leg.get("market_consensus_probability")
+        probability = (
+            float(raw_probability)
+            if isinstance(raw_probability, (int, float))
+            and not isinstance(raw_probability, bool)
+            and math.isfinite(float(raw_probability))
+            and 0 < float(raw_probability) < 1
+            else None
+        )
         statuses.append({
             "leg_id": leg["leg_id"],
             "leg_number": leg["leg_number"],
             "event_id": leg["event_id"],
             "sport": leg["sport"],
+            "competition": leg["competition"],
             "market": leg["market"],
+            "market_consensus_probability": probability,
+            "probability_source": original_leg.get("probability_source"),
             "selection": leg["selection"],
             "odds": leg["odds"],
             "status": status,
@@ -238,16 +252,102 @@ def get_slip_settlement(connection, slip_id):
 
 
 def slip_ledger_report(connection):
-    """Return settled-only counts; pending, disputed and void-review are not wins."""
+    """Return settled-only hit rate, realized unit-stake ROI and descriptive calibration."""
     initialize_slip_ledger(connection)
     rows = connection.execute(
         "SELECT slip_id FROM settled_slips ORDER BY generated_at, slip_id"
     ).fetchall()
     counts = {"WON": 0, "LOST": 0, "PENDING": 0, "DISPUTED": 0, "VOID_REVIEW": 0}
+    by_leg_count = {}
+    by_market = {}
+    gross_return_units = 0.0
+    net_units = 0.0
     for row in rows:
-        status = get_slip_settlement(connection, row["slip_id"])["status"]
+        settlement = get_slip_settlement(connection, row["slip_id"])
+        status = settlement["status"]
         counts[status] = counts.get(status, 0) + 1
+        leg_count = settlement["leg_count"]
+        if status in {"WON", "LOST"}:
+            gross_return = (
+                math.prod(float(leg["odds"]) for leg in settlement["legs"])
+                if status == "WON" else 0.0
+            )
+            net = gross_return - 1.0
+            gross_return_units += gross_return
+            net_units += net
+            bucket = by_leg_count.setdefault(leg_count, {
+                "leg_count": leg_count, "won": 0, "lost": 0,
+                "settled": 0, "gross_return_units": 0.0, "net_units": 0.0,
+            })
+            bucket["won" if status == "WON" else "lost"] += 1
+            bucket["settled"] += 1
+            bucket["gross_return_units"] += gross_return
+            bucket["net_units"] += net
+
+        for leg in settlement["legs"]:
+            if leg["status"] not in {"WON", "LOST"}:
+                continue
+            key = (leg["sport"], leg["competition"], leg["market"])
+            bucket = by_market.setdefault(key, {
+                "sport": key[0], "competition": key[1], "market": key[2],
+                "won": 0, "lost": 0, "settled_legs": 0,
+                "probability_count": 0, "probability_sum": 0.0,
+                "brier_sum": 0.0, "log_loss_sum": 0.0,
+            })
+            won = leg["status"] == "WON"
+            bucket["won" if won else "lost"] += 1
+            bucket["settled_legs"] += 1
+            probability = leg.get("market_consensus_probability")
+            if probability is not None:
+                actual = 1.0 if won else 0.0
+                bucket["probability_count"] += 1
+                bucket["probability_sum"] += probability
+                bucket["brier_sum"] += (probability - actual) ** 2
+                clipped = min(max(probability, 1e-12), 1 - 1e-12)
+                bucket["log_loss_sum"] += (
+                    -math.log(clipped) if won else -math.log(1 - clipped)
+                )
+
     settled = counts["WON"] + counts["LOST"]
+    leg_count_report = []
+    for bucket in sorted(by_leg_count.values(), key=lambda item: item["leg_count"]):
+        sample = bucket["settled"]
+        leg_count_report.append({
+            **bucket,
+            "win_rate": bucket["won"] / sample if sample else None,
+            "roi_per_unit_stake": bucket["net_units"] / sample if sample else None,
+            "gross_return_units": round(bucket["gross_return_units"], 6),
+            "net_units": round(bucket["net_units"], 6),
+            "comparison_status": "DESCRIPTIVE_ONLY_NO_SUPERIORITY_CLAIM",
+        })
+
+    market_report = []
+    for bucket in sorted(by_market.values(), key=lambda item: item["sport"] + "|" + item["competition"] + "|" + item["market"]):
+        sample = bucket["settled_legs"]
+        probability_count = bucket["probability_count"]
+        market_report.append({
+            "sport": bucket["sport"],
+            "competition": bucket["competition"],
+            "market": bucket["market"],
+            "won": bucket["won"],
+            "lost": bucket["lost"],
+            "settled_legs": sample,
+            "win_rate": bucket["won"] / sample if sample else None,
+            "forecast_probability_count": probability_count,
+            "mean_forecast_probability": (
+                bucket["probability_sum"] / probability_count if probability_count else None
+            ),
+            "brier_score": (
+                bucket["brier_sum"] / probability_count if probability_count else None
+            ),
+            "log_loss": (
+                bucket["log_loss_sum"] / probability_count if probability_count else None
+            ),
+            "forecast_note": (
+                "Market-consensus proxy, not an independently validated model probability."
+            ),
+        })
+
     return {
         "slips_recorded": len(rows),
         "won": counts["WON"],
@@ -257,5 +357,17 @@ def slip_ledger_report(connection):
         "void_review": counts["VOID_REVIEW"],
         "settled": settled,
         "win_rate": counts["WON"] / settled if settled else None,
-        "note": "Only fully verified WON and LOST slips enter the settled win-rate denominator; this report does not imply profitability.",
+        "unit_stake_assumption": 1.0,
+        "gross_return_units": round(gross_return_units, 6),
+        "net_units": round(net_units, 6),
+        "roi_per_unit_stake": net_units / settled if settled else None,
+        "performance_by_leg_count": leg_count_report,
+        "performance_by_sport_competition_market": market_report,
+        "note": (
+            "Only fully verified WON and LOST slips enter slip hit-rate and ROI. "
+            "ROI assumes one unit staked per settled slip and uses recorded decimal odds. "
+            "Pending, disputed and void-review slips are excluded. Leg-level Brier/log loss "
+            "are descriptive diagnostics of stored market-consensus probabilities, not "
+            "proof of calibrated forecasts or future profitability."
+        ),
     }
