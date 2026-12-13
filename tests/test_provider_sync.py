@@ -319,7 +319,7 @@ def test_provider_sync_and_one_shot_limit_approved_booking_to_one_message():
     assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in one_shot
 
 
-def test_booking_code_workflows_cap_provider_attempts_at_one_per_run():
+def test_booking_code_workflows_allow_ten_manual_attempts_per_run():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
@@ -330,4 +330,4 @@ def test_booking_code_workflows_cap_provider_attempts_at_one_per_run():
         "retry-booking-from-candidate-artifact.yml",
     ):
         workflow = (root / filename).read_text(encoding="utf-8")
-        assert 'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"' in workflow
+        assert 'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"' in workflow
