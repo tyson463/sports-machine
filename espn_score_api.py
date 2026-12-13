@@ -123,6 +123,7 @@ def fetch_espn_scores(*, sport_key, days_from=3, now=None, client=None):
                 "provider": "espn",
                 "score_provider": "espn",
                 "sport_key": sport_key,
+                "source_url": f"{BASE_URL}/{sport}/{league}/scoreboard",
                 "fetched_at": now.isoformat(),
                 "events": events,
                 "event_count": len(events),
