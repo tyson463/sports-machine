@@ -4,24 +4,24 @@ from slip_result_ledger import record_proposed_slip, get_slip_settlement
 from espn_slip_settlement import settle_from_espn_feed
 
 
-def _connection():
+def _connection(*, sport="basketball", competition="NBA", market="moneyline", selection="Boston Celtics", slip_id="nba-slip", participant_a="Boston Celtics", participant_b="New York Knicks"):
     connection = sqlite3.connect(":memory:")
     connection.row_factory = sqlite3.Row
     record_proposed_slip(
         connection,
-        slip_id="nba-slip",
+        slip_id=slip_id,
         source_snapshot_id="snapshot",
         generated_at="2026-12-13T12:00:00Z",
         slip={"legs": [{
             "event_id": "odds-api-event-1",
-            "sport": "basketball",
-            "competition": "NBA",
+            "sport": sport,
+            "competition": competition,
             "kickoff": "2026-12-13T20:00:00Z",
-            "market": "moneyline",
-            "selection": "Boston Celtics",
+            "market": market,
+            "selection": selection,
             "odds": 1.70,
-            "participant_a": "Boston Celtics",
-            "participant_b": "New York Knicks",
+            "participant_a": participant_a,
+            "participant_b": participant_b,
         }]},
     )
     return connection
@@ -115,3 +115,81 @@ def test_espn_adapter_rejects_non_espn_or_missing_source_url():
             assert "HTTPS" in str(error)
     finally:
         connection.close()
+
+
+
+def test_espn_adapter_does_not_cross_settle_same_teams_from_other_competition():
+    connection = _connection(competition="EuroLeague")
+    try:
+        report = settle_from_espn_feed(connection, _feed())
+        assert report["unmatched"] == 0
+        assert report["observations_recorded"] == 0
+        assert get_slip_settlement(connection, "nba-slip")["status"] == "PENDING"
+    finally:
+        connection.close()
+
+
+def _football_feed():
+    return {
+        "provider": "espn",
+        "sport_key": "soccer_epl",
+        "source_url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard",
+        "fetched_at": "2026-12-14T01:00:00Z",
+        "events": [{
+            "id": "football-event",
+            "home_team": "Arsenal",
+            "away_team": "Chelsea",
+            "commence_time": "2026-12-13T20:00:00Z",
+            "completed": True,
+            "scores": [{"name": "Arsenal", "score": 1},
+                       {"name": "Chelsea", "score": 1}],
+        }],
+    }
+
+
+def test_espn_adapter_settles_1x2_draw_as_won_for_draw_selection():
+    connection = _connection(
+        sport="football", competition="Premier League", market="1x2",
+        selection="Draw", slip_id="football-draw",
+        participant_a="Arsenal", participant_b="Chelsea",
+    )
+    try:
+        report = settle_from_espn_feed(connection, _football_feed())
+        assert report["observations_recorded"] == 1
+        assert get_slip_settlement(connection, "football-draw")["status"] == "WON"
+    finally:
+        connection.close()
+
+
+def test_espn_adapter_marks_draw_no_bet_tie_void_for_review():
+    connection = _connection(
+        sport="football", competition="Premier League", market="draw_no_bet",
+        selection="Arsenal", slip_id="football-dnb",
+        participant_a="Arsenal", participant_b="Chelsea",
+    )
+    try:
+        report = settle_from_espn_feed(connection, _football_feed())
+        assert report["observations_recorded"] == 1
+        assert get_slip_settlement(connection, "football-dnb")["status"] == "VOID_REVIEW"
+    finally:
+        connection.close()
+
+
+def test_espn_adapter_rejects_unmapped_or_wrong_scoreboard_url():
+    connection = _connection()
+    try:
+        feed = _feed()
+        feed["source_url"] = "https://attacker.example/fake-scoreboard"
+        try:
+            settle_from_espn_feed(connection, feed)
+            assert False, "expected mapped ESPN URL validation"
+        except ValueError as error:
+            assert "mapped HTTPS" in str(error)
+    finally:
+        connection.close()
+
+
+def test_every_espn_feed_key_has_a_competition_identity():
+    from espn_score_api import ESPN_LEAGUES
+    from espn_slip_settlement import ESPN_COMPETITIONS
+    assert set(ESPN_LEAGUES) == set(ESPN_COMPETITIONS)
