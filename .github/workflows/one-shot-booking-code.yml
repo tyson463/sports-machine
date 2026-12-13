@@ -179,14 +179,24 @@ jobs:
           Path("automatic_multi_sport_slips.json").write_text(
               json.dumps(data, indent=2, ensure_ascii=False)
           )
-          slips = data.get("slips", [])
+          all_slips = data.get("slips", [])
+          slips = [
+              slip for slip in all_slips
+              if isinstance(slip, dict)
+              and slip.get("leg_count") == 3
+              and isinstance(slip.get("legs"), list)
+              and len(slip["legs"]) == 3
+          ]
+          data["slips"] = slips
+          Path("automatic_multi_sport_slips.json").write_text(
+              json.dumps(data, indent=2, ensure_ascii=False)
+          )
           print("Fresh sportsbook candidates:", data.get("candidate_count", 0))
+          print("Proposals before booking-code filter:", len(all_slips))
           print("Eligible exact-three-leg slips:", len(slips))
           print("Sports represented:", sorted({str(leg.get("sport") or leg.get("sport_name") or "unknown") for slip in slips for leg in slip.get("legs", [])}))
           if not slips:
-              raise SystemExit("No three-leg slip passed the live sportsbook, market, and freshness rules.")
-          if any(s.get("leg_count") != 3 or len(s.get("legs", [])) != 3 for s in slips):
-              raise SystemExit("The proposal engine returned a slip that is not exactly three legs.")
+              raise SystemExit("No exact-three-leg slip passed the live sportsbook, market, and freshness rules.")
           PY
 
       - name: Create verified FanSport booking code and send Telegram message
