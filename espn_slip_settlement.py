@@ -33,7 +33,9 @@ ESPN_COMPETITIONS = {
     "soccer_saudi_arabia_pro_league": "sau_pro_league",
     "soccer_turkey_super_league": "tur_super_lig",
     "icehockey_nhl": "nhl",
+    "baseball_mlb": "mlb",
     "basketball_nba": "nba",
+    "basketball_wnba": "wnba",
     "basketball_euroleague": "euroleague",
     "basketball_ncaab": "ncaa_mens",
     "basketball_wncaab": "ncaa_womens",
@@ -133,6 +135,12 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
             counts["ambiguous"] += 1
             continue
         event = matches[0]
+        status_detail = _norm(event.get("status_detail"))
+        if sport_key.startswith("soccer_") and any(
+            marker in status_detail for marker in ("aet", "after extra time", "extra time", "penalty shootout", "penalties")
+        ):
+            counts["unsupported_sport_event"] += 1
+            continue
         winner_name = _score_winner_name(event)
         if winner_name is None:
             counts["unsupported_sport_event"] += 1
@@ -179,5 +187,5 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
         "sport_key": sport_key,
         "status": "completed",
         **counts,
-        "note": "Only uniquely matched completed winner markets in the mapped competition are recorded. Exact participant names and kickoff within six hours are required. 1X2 draws settle as draw outcomes; draw-no-bet draws are void. Other tied two-way markets, totals, spreads, props, ambiguous and unmatched events remain unsettled.",
+        "note": "Only uniquely matched completed winner markets in the mapped competition are recorded. Exact participant names and kickoff within six hours are required. 1X2 draws settle as draw outcomes; draw-no-bet draws are void. Soccer events marked after extra time or penalties, other tied two-way markets, totals, spreads, props, ambiguous and unmatched events remain unsettled.",
     }
