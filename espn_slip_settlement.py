@@ -6,7 +6,7 @@ pending for a market-aware adapter or manual review.
 """
 from datetime import datetime, timezone
 
-from slip_result_ledger import record_leg_result_observation
+from slip_result_ledger import initialize_slip_ledger, record_leg_result_observation
 from espn_score_api import ESPN_LEAGUES
 
 
@@ -40,6 +40,7 @@ def _score_winner_name(event):
 
 def settle_from_espn_feed(connection, feed, *, observed_at=None):
     """Append evidence-backed outcomes for uniquely matched supported winner legs."""
+    initialize_slip_ledger(connection)
     if not isinstance(feed, dict) or feed.get("provider") != "espn":
         raise ValueError("an ESPN feed is required")
     sport_key = feed.get("sport_key")
