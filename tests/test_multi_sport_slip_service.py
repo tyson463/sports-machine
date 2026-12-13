@@ -31,7 +31,7 @@ def db():
     connection.close()
 
 
-def test_builds_exactly_three_leg_cross_sport_slip(db):
+def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-1", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -48,25 +48,20 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["status"] == "proposed"
+    assert result["status"] == "no_qualifying_slips"
     assert result["sports_considered"] == 14
-    assert result["sports_with_candidates"] == 3
-    assert result["sports_used_in_proposals"] == 3
-    assert result["candidate_count"] == 4
-    assert result["eligible_slip_count"] == 1
-    slip = result["slips"][0]
-    assert slip["leg_count"] == 3
-    assert len(slip["legs"]) == 3
-    assert {leg["sport"] for leg in slip["legs"]} == {"basketball", "tennis", "football"}
-    assert all(leg["market"] != "1x2" for leg in slip["legs"])
+    assert result["sports_with_candidates"] == 2
+    assert result["sports_used_in_proposals"] == 0
+    assert result["candidate_count"] == 3
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
     retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
     assert retired["slip_eligible"] is False
     assert "football_1x2_retired_from_automatic_slips" in retired["slip_exclusion_reasons"]
-    assert slip["automated_bet_placement"] is False
-    assert slip["approval_required"] is True
+    assert all(not item["slip_eligible"] for item in result["candidate_pool"])
 
 
-def test_bet365_only_basketball_is_an_explicit_single_book_candidate(db):
+def test_bet365_only_basketball_is_not_customer_slip_eligible(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(
         db, now, event_id="moviodds-nba", sport="basketball", competition="nba",
@@ -77,12 +72,9 @@ def test_bet365_only_basketball_is_an_explicit_single_book_candidate(db):
 
     result = build_multi_sport_slips(db, now=now, sports=["basketball"])
 
-    assert result["candidate_count"] == 1
-    candidate = result["candidate_pool"][0]
-    assert candidate["bookmaker_count"] == 1
-    assert candidate["bookmakers"] == ["bet365"]
-    assert candidate["probability_source"] == "single_bookmaker_no_vig_implied_probability"
-    assert result["sport_coverage"]["basketball"]["qualified_candidates"] == 1
+    assert result["candidate_count"] == 0
+    assert result["candidate_pool"] == []
+    assert result["sport_coverage"]["basketball"]["qualified_candidates"] == 0
 
 
 def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
@@ -203,9 +195,8 @@ def test_cricket_draw_is_included_in_three_way_match_winner_consensus(db):
          market="match_winner",
          outcomes=[("India", 1.7, None), ("Australia", 3.5, None), ("Draw", 3.5, None)])
     result = build_multi_sport_slips(db, now=now)
-    assert len(result["candidate_pool"]) == 1
-    assert result["candidate_pool"][0]["selection"] == "India"
-    assert result["candidate_pool"][0]["market_consensus_probability"] == pytest.approx(0.507246)
+    assert result["candidate_pool"] == []
+    assert result["candidate_count"] == 0
 
 
 
@@ -354,7 +345,7 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["candidate_count"] == 3
+    assert result["candidate_count"] == 0
     assert result["slip_eligible_candidate_count"] == 0
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
@@ -374,6 +365,8 @@ def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
     assert candidate["best_price_bookmaker"] in {"book_a", "book_b", "book_c"}
     assert isinstance(candidate["market_price_edge"], float)
     assert candidate["price_value_signal"] in {"POSITIVE_PRICE_EDGE", "NO_CLEAR_PRICE_EDGE"}
+    assert candidate["slip_eligible"] is False
+    assert "no_minimum_two_percent_price_shopping_edge" in candidate["slip_exclusion_reasons"]
 
 
 def test_allowed_market_filter_limits_candidate_pool_to_booker_supported_markets(db):
