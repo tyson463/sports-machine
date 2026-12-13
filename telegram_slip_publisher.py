@@ -722,7 +722,7 @@ def main():
                             _save_booking_code_cache(cache_path, code_cache)
                             report["booking_codes_created"] += 1
                     elif booking is None:
-                        booking = {"verified": False, "error": "Booking-code lookup is reserved for the football-compatible stream; this mixed-sport slip is published as research only."}
+                        booking = {"verified": False, "error": "Booking-code lookup was not enabled for this run; this slip is research only."}
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         report["slips_skipped_fansport_unavailable"] += 1
                         continue
