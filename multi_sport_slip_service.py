@@ -21,7 +21,7 @@ MAX_EVENT_HORIZON_HOURS = 72
 MAX_EVENT_OBSERVATION_AGE_HOURS = 336
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
-MIN_MARKET_PROBABILITY = 0.55
+MIN_MARKET_PROBABILITY = 0.40
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
 MIN_FOOTBALL_MARKET_PROBABILITY = 0.68
