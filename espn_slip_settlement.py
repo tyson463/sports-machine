@@ -24,17 +24,18 @@ def _parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
-def _score_winner(event):
+def _score_winner_name(event):
     scores = event.get("scores")
     if not isinstance(scores, list) or len(scores) != 2:
         return None
     try:
         values = [int(item["score"]) for item in scores]
+        names = [_norm(item["name"]) for item in scores]
     except (KeyError, TypeError, ValueError):
         return None
-    if values[0] == values[1]:
-        return "draw"
-    return "a" if values[0] > values[1] else "b"
+    if values[0] == values[1] or not all(names) or names[0] == names[1]:
+        return None
+    return names[0] if values[0] > values[1] else names[1]
 
 
 def settle_from_espn_feed(connection, feed, *, observed_at=None):
@@ -54,11 +55,6 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
         if isinstance(event, dict) and event.get("completed") is True
         and event.get("id") and event.get("commence_time")
     ]
-    rows = connection.execute("""
-        SELECT leg_id, sport, competition, kickoff, market, selection, original_leg_json
-        FROM settled_slip_legs
-        WHERE sport = ?
-    """, (str(feed.get("sport_key") or "").split("_")[0],)).fetchall()
     # Ledger sport labels use normalized internal categories (e.g. football,
     # basketball, hockey); ESPN keys are mapped explicitly below.
     prefix = str(sport_key).split("_")[0]
@@ -103,24 +99,21 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
             counts["ambiguous"] += 1
             continue
         event = matches[0]
-        winner = _score_winner(event)
-        if winner is None:
+        winner_name = _score_winner_name(event)
+        if winner_name is None:
             counts["unsupported_sport_event"] += 1
             continue
         selection = _norm(leg["selection"])
         if selection == participant_a:
-            selected_side = "a"
+            selected_team = participant_a
         elif selection == participant_b:
-            selected_side = "b"
+            selected_team = participant_b
         else:
             counts["unmatched"] += 1
             continue
-        if winner == "draw":
-            # A tied score does not settle moneyline/fight/match-winner safely;
-            # bookmaker-specific tie/refund rules require a dedicated policy.
-            counts["unsupported_sport_event"] += 1
-            continue
-        outcome = "won" if selected_side == winner else "lost"
+        # A tied score does not settle moneyline/fight/match-winner safely;
+        # bookmaker-specific tie/refund rules require a dedicated policy.
+        outcome = "won" if selected_team == winner_name else "lost"
         result = record_leg_result_observation(
             connection,
             leg_id=leg["leg_id"],
