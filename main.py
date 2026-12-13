@@ -843,13 +843,19 @@ def build_automatic_multi_sport_slip_proposals(
             )
             result = apply_daily_slip_cap(connection, result, target=10)
             archive = record_slip_snapshot(connection, result)
+            archived_snapshot = get_slip_snapshot(connection, archive["snapshot_id"])
+            if archived_snapshot is None:
+                raise ValueError("saved slip snapshot could not be reloaded")
+            # Snapshot identity intentionally deduplicates identical slip sets across
+            # repeated builder runs. Reuse the immutable archived timestamp on replay.
+            ledger_generated_at = archived_snapshot["generated_at"]
             ledger_records = []
             for index, slip in enumerate(result.get("slips", []), 1):
                 ledger_records.append(record_proposed_slip(
                     connection,
                     slip_id=f"{archive['snapshot_id']}:{index}",
                     source_snapshot_id=archive["snapshot_id"],
-                    generated_at=result["generated_at"],
+                    generated_at=ledger_generated_at,
                     slip=slip,
                 ))
             result["settlement_ledger"] = {
