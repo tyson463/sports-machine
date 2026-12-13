@@ -1,7 +1,7 @@
-"""Automated football slip proposals from fresh, multi-bookmaker 1X2 snapshots.
+"""Legacy football 1X2 diagnostics; automatic publication is intentionally disabled.
 
-This is a market-consensus filter, not a validated prediction model. It never
-places bets and deliberately returns no slips when the evidence is insufficient.
+Bookmaker consensus is not a validated prediction model. Candidates remain
+inspectable, but this module never publishes outright 1X2 slip proposals.
 """
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
