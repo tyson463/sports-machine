@@ -37,7 +37,6 @@ jobs:
 
       - name: Verify required credentials without exposing them
         env:
-          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -45,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in ODDSPAPI_API_KEY SPORTS_MACHINE_INGEST_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID FANSPORT_MBC_API_KEY; do
+          for name in SPORTS_MACHINE_INGEST_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID FANSPORT_MBC_API_KEY; do
             if [ -z "${!name:-}" ]; then
               echo "Required credential is missing: ${name}"
               exit 1
@@ -63,7 +62,9 @@ jobs:
             "${SPORTS_MACHINE_API_URL%/}/health?booking_run=${GITHUB_RUN_ID}" -o /dev/null
           echo "Existing production API is responding."
 
-      - name: Refresh football plus a rotating registered sport within the twelve-request quota budget
+      - name: Try primary OddsPapi refresh within the bounded request budget
+        if: env.ODDSPAPI_API_KEY != ''
+        continue-on-error: true
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
           ODDSPAPI_REQUEST_BUDGET: "12"
@@ -91,6 +92,40 @@ jobs:
               raise SystemExit("The provider returned no usable bookmaker quotes.")
           if int(report.get("requests_made", 0)) > 12:
               raise SystemExit("Provider request budget was exceeded.")
+          PY
+
+      - name: Automatic provider failover — PinnFeed and free SportyBet
+        id: provider_failover
+        env:
+          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          PINNFEED_SYNC_REPORT: pinnfeed_failover.json
+          SPORTYBET_SYNC_REPORT: sportybet_failover.json
+        run: |
+          set -uo pipefail
+          python - <<'PY'
+          import json, os, subprocess, sys
+          from pathlib import Path
+          reports = []
+          if os.getenv("PINNFEED_KEY", "").strip():
+              result = subprocess.run([sys.executable, "pinnfeed_sync.py"], check=False)
+              path = Path("pinnfeed_sync.json")
+              if path.exists():
+                  report = json.loads(path.read_text())
+                  report["provider"] = "pinnfeed"
+                  reports.append(report)
+              print("PinnFeed fallback process exit:", result.returncode)
+          else:
+              reports.append({"provider": "pinnfeed", "status": "not_configured", "quotes_inserted": 0})
+          result = subprocess.run([sys.executable, "sportybet_sync.py"], check=False)
+          path = Path("sportybet_sync_report.json")
+          if path.exists():
+              reports.append(json.loads(path.read_text()))
+          print("SportyBet fallback process exit:", result.returncode)
+          Path("provider_failover_report.json").write_text(json.dumps(reports, indent=2))
+          for report in reports:
+              print("Fallback provider:", report.get("provider"), "status:", report.get("status"),
+                    "quotes:", report.get("quotes_inserted", report.get("quotes_received", 0)))
           PY
 
       - name: Transfer refreshed events and quotes into existing PostgreSQL
