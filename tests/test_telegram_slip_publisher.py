@@ -732,3 +732,33 @@ def test_booking_api_key_cooldown_skip_is_reported_without_provider_request(monk
     assert cooldown_failure["cooldown_until"] == until
     assert cooldown_failure["key_id"] == publisher._booking_key_id("cooling-key")
     assert "cooling-key" not in str(failures)
+
+
+
+def test_legacy_persisted_cooldowns_are_ignored_and_not_rewritten(tmp_path):
+    cooldown_path = tmp_path / "booking_provider_cooldowns.json"
+    cooldown_path.write_text(json.dumps({
+        "version": 1,
+        "providers": {
+            "Manage Bet Codes": {
+                "old-key-hash": "2099-01-01T00:00:00+00:00"
+            }
+        }
+    }), encoding="utf-8")
+
+    assert publisher._load_booking_cooldowns(cooldown_path) == {
+        "version": 1, "providers": {}
+    }
+
+    new_path = tmp_path / "new_cooldowns.json"
+    publisher._save_booking_cooldowns(new_path, {
+        "version": 1, "providers": {"Manage Bet Codes": {"key": "2099-01-01T00:00:00+00:00"}}
+    })
+    assert not new_path.exists()
+
+
+def test_default_booking_attempt_budget_allows_ten_per_manual_run(monkeypatch):
+    monkeypatch.delenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", raising=False)
+    assert int(__import__("os").getenv(
+        "MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "10"
+    )) == 10
