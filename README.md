@@ -496,3 +496,27 @@ win-rate denominator. Win rate is not ROI or proof of profitability.
 No automatic result-feed adapter is enabled by this change. Connect and validate one adapter
 per sport/market before claiming complete settlement coverage. Do not manually label outcomes
 as verified without checking the cited source and market settlement rules.
+
+
+#### ESPN winner-market settlement adapter
+
+An opt-in authenticated endpoint can fetch a mapped ESPN scoreboard and settle supported
+winner legs against the immutable slip ledger:
+
+`POST /slips/settlement/espn/{sport_key}?days_from=3`
+
+Supply `Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN`. The endpoint is disabled
+until that secret is configured and accepts only explicit keys in `ESPN_LEAGUES`.
+It fetches the public ESPN scoreboard at request time; no scheduled job is enabled by
+this code change.
+
+The adapter currently supports only `moneyline`, `match_winner`, and `fight_winner`
+legs where both participant names match ESPN exactly and kickoff times are within six
+hours. It requires exactly one completed event match. Tied scores, incomplete events,
+unmatched or ambiguous events, spreads, totals, props, and other market types remain
+unsettled for manual review or a market-specific adapter. It compares the selected team
+to the winning team by name, not assumed home/away ordering.
+
+This is a single-source ESPN scoreboard observation, not independent multi-source
+confirmation. Review source quality and bookmaker settlement rules before relying on
+any outcome. No result-feed scheduler or automated Telegram publication is enabled.
