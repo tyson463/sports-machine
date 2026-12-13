@@ -39,6 +39,7 @@ from sports_market_store import (
 )
 from slip_result_ledger import (
     record_proposed_slip,
+    record_leg_result_observation,
     get_slip_settlement,
     slip_ledger_report,
 )
@@ -690,6 +691,48 @@ def build_football_slip_proposals(request: dict):
         ],
         "warning": "Probability products assume independence across fixtures and are estimates, not guarantees. No slip is forced when evidence or qualification is insufficient.",
     }
+
+
+@app.post("/slips/settlement/observations")
+def ingest_slip_leg_result_observation(
+    payload: dict,
+    authorization: str = Header(default=""),
+):
+    """Ingest a normalized result observation from an authenticated trusted adapter."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if (scheme.lower() != "bearer" or not supplied_token
+            or not hmac.compare_digest(supplied_token, expected_token)):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    required = ("leg_id", "outcome", "source", "source_url", "observed_at", "evidence_reference")
+    if any(not isinstance(payload.get(key), str) or not payload[key].strip() for key in required):
+        raise HTTPException(status_code=422, detail="All result evidence fields are required.")
+    if not payload["source_url"].startswith("https://"):
+        raise HTTPException(status_code=422, detail="source_url must use HTTPS.")
+    connection = connect_sports_market_db()
+    try:
+        try:
+            result = record_leg_result_observation(
+                connection,
+                leg_id=payload["leg_id"],
+                outcome=payload["outcome"].strip().lower(),
+                source=payload["source"],
+                source_url=payload["source_url"],
+                observed_at=payload["observed_at"],
+                evidence_reference=payload["evidence_reference"],
+                verified=True,
+            )
+            return {
+                "status": "recorded" if result["inserted"] else "already_recorded",
+                **result,
+                "note": "The authenticated adapter attested that the referenced source supports this normalized outcome. Conflicting observations remain disputed.",
+            }
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
 
 
 @app.get("/slips/settlement")
