@@ -534,11 +534,13 @@ def build_multi_sport_slips(
             slip_candidates.append(item)
     slips, evaluated, used_events = [], 0, set()
     possible = []
+    combination_search_truncated = False
     for size in range(MIN_LEGS, min(MAX_LEGS, len(slip_candidates)) + 1):
         for legs in combinations(slip_candidates, size):
-            evaluated += 1
-            if evaluated > MAX_COMBINATIONS:
+            if evaluated >= MAX_COMBINATIONS:
+                combination_search_truncated = True
                 break
+            evaluated += 1
             if len({item["event_id"] for item in legs}) != size:
                 continue
             combined_odds = math.prod(item["odds"] for item in legs)
@@ -598,7 +600,7 @@ def build_multi_sport_slips(
                 "approval_required": True,
                 "automated_bet_placement": False,
             })
-        if evaluated > MAX_COMBINATIONS:
+        if combination_search_truncated:
             break
     possible_slips_by_leg_count = {
         str(size): sum(1 for item in possible if item["leg_count"] == size)
@@ -665,6 +667,8 @@ def build_multi_sport_slips(
         "raw_market_candidate_count": len(raw_candidates),
         "eligible_slip_count": len(slips),
         "possible_slips_by_leg_count": possible_slips_by_leg_count,
+        "combinations_evaluated": evaluated,
+        "combination_search_truncated": combination_search_truncated,
         "automated_bet_placement": False,
         "approval_required": True,
         "candidate_pool": candidates,
