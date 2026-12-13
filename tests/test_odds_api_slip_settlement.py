@@ -76,7 +76,7 @@ def test_odds_api_adapter_rejects_competition_or_sport_mismatch():
             assert False, "expected competition/sport mismatch"
         except ValueError as error:
             assert "registered sport" in str(error)
-        wrong = dict(MAPPING, sport_key="basketball_wnba")
+        wrong = dict(MAPPING, provider_sport_key="basketball_wnba")
         try:
             settle_from_odds_api_feed(connection, _feed(), mapping=wrong)
             assert False, "expected feed mapping mismatch"
