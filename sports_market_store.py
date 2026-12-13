@@ -529,7 +529,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         signature = tuple(sorted(event_ids))
         if signature in existing_signatures or event_ids & used_events:
             continue
-        if len(existing_signatures) + len(accepted) >= target:
+        if len(existing_signatures) >= target:
             break
         accepted.append(slip)
         used_events.update(event_ids)
