@@ -224,6 +224,7 @@ def test_fetch_scores_returns_completed_provider_events():
     adapter = TheOddsApi(api_key="secret-test-key", client=client)
     result = adapter.fetch_scores(sport_key="basketball_nba", days_from=3)
     assert result["completed_count"] == 1
+    assert result["source_url"] == "https://api.the-odds-api.com/v4/sports/basketball_nba/scores/"
     assert result["events"][0]["scores"][0]["score"] == "3"
     assert result["requests_remaining"] == 88
     client.close()
