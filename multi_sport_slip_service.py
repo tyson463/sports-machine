@@ -32,12 +32,13 @@ MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
 MAX_COMBINED_ODDS = 20.00
-MIN_LEGS = 3
+# Evaluate both two-leg and three-leg structures. Two-leg slips reduce
+# compounded leg exposure; neither structure is considered superior until
+# settled, out-of-sample slip results establish that.
+MIN_LEGS = 2
 MAX_LEGS = 3
 MAX_SLIPS = 10
-# Evaluate the full 3-leg combination space for typical daily candidate pools.
-# At 73 candidates there are 62,196 combinations; a 20k cap silently starved
-# later fixtures and reduced the rotating publication pool to a few slips.
+# Evaluate the full combination space for typical daily candidate pools.
 MAX_COMBINATIONS = 100000
 
 # These sources are prediction markets or betting exchanges, not fixed-odds
@@ -599,6 +600,10 @@ def build_multi_sport_slips(
             })
         if evaluated > MAX_COMBINATIONS:
             break
+    possible_slips_by_leg_count = {
+        str(size): sum(1 for item in possible if item["leg_count"] == size)
+        for size in range(MIN_LEGS, MAX_LEGS + 1)
+    }
     remaining = list(possible)
     used_sports = set()
     while remaining and len(slips) < MAX_SLIPS:
@@ -659,6 +664,7 @@ def build_multi_sport_slips(
         "slip_eligible_candidate_count": len(slip_candidates),
         "raw_market_candidate_count": len(raw_candidates),
         "eligible_slip_count": len(slips),
+        "possible_slips_by_leg_count": possible_slips_by_leg_count,
         "automated_bet_placement": False,
         "approval_required": True,
         "candidate_pool": candidates,
@@ -700,6 +706,7 @@ def build_multi_sport_slips(
             "match_intensity": "only scored when explicit evidence fields are present; otherwise NOT_ASSESSED",
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
+            "leg_structure_policy": "two_and_three_leg_structures_are_compared; no_claim_of_superiority_without_settled_out_of_sample_results",
             "unique_fixtures_across_slips": True,
             "same_event_multi_market_enabled": False,
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
