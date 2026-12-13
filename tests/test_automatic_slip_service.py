@@ -49,15 +49,12 @@ def test_automatically_builds_slips_from_fresh_multi_bookmaker_data(database):
 
     result = build_automatic_football_slips(database, now=now)
 
-    assert result["status"] == "proposed"
+    assert result["status"] == "retired_1x2_only"
     assert result["candidate_count"] == 2
-    assert result["eligible_slip_count"] == 1
-    slip = result["slips"][0]
-    assert slip["leg_count"] == 2
-    assert slip["combined_odds"] == pytest.approx(2.56)
-    assert slip["automated_bet_placement"] is False
-    assert slip["approval_required"] is True
-    assert all(leg["bookmaker_count"] == 3 for leg in slip["legs"])
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
+    assert result["filters"]["automatic_publication_enabled"] is False
+    assert all(leg["market"] == "1x2" for leg in result["candidate_pool"])
 
 
 
@@ -69,8 +66,8 @@ def test_configured_two_bookmaker_threshold_is_respected(database):
     result = build_automatic_football_slips(database, now=now, min_bookmakers=2)
 
     assert result["candidate_count"] == 2
-    assert result["eligible_slip_count"] == 1
-    assert all(leg["bookmaker_count"] == 2 for leg in result["slips"][0]["legs"])
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
     assert result["filters"]["minimum_bookmakers_per_event"] == 2
 
 
