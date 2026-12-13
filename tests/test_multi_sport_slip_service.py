@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+import multi_sport_slip_service as slip_service
+
 from sports_market_store import connect, record_event, record_market_quote
 from multi_sport_slip_service import build_multi_sport_slips
 
@@ -575,3 +577,23 @@ def test_evaluates_two_and_three_leg_structures_without_claiming_either_is_bette
     assert result["filters"]["legs_per_slip"] == [2, 3]
     assert "no_claim_of_superiority" in result["filters"]["leg_structure_policy"]
     assert all(slip["leg_count"] in {2, 3} for slip in result["slips"])
+
+
+def test_combination_search_cap_is_global_across_two_and_three_leg_sizes(db, monkeypatch):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="cap-nba", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.7, None), ("New York", 4.0, None)])
+    seed(db, now, event_id="cap-atp", sport="tennis", competition="atp_tour",
+         a="Player A", b="Player B", market="match_winner",
+         outcomes=[("Player A", 1.7, None), ("Player B", 4.0, None)])
+    seed(db, now, event_id="cap-mlb", sport="baseball", competition="mlb",
+         a="Team A", b="Team B", market="moneyline",
+         outcomes=[("Team A", 1.7, None), ("Team B", 4.0, None)])
+    monkeypatch.setattr(slip_service, "MAX_COMBINATIONS", 1)
+
+    result = slip_service.build_multi_sport_slips(db, now=now)
+
+    assert result["combinations_evaluated"] == 1
+    assert result["combination_search_truncated"] is True
+    assert result["possible_slips_by_leg_count"]["3"] == 0
