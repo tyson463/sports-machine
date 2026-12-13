@@ -166,7 +166,7 @@ jobs:
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}
           MAX_QUOTE_AGE_MINUTES: "15"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
