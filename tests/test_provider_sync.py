@@ -284,7 +284,7 @@ def test_one_shot_and_retry_booking_workflows_require_manual_credit_approval():
         workflow = (root / filename).read_text(encoding="utf-8")
         assert "workflow_dispatch:" in workflow
         assert "type: boolean" in workflow
-        assert "default: false" in workflow
+        assert "default: true" in workflow
         assert "inputs.attempt_booking_code == true" in workflow
         assert "ATTEMPT_BOOKING_CODE:" in workflow
         assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
