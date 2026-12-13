@@ -309,14 +309,14 @@ def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
     assert "ATTEMPT_BOOKING_CODE" not in workflow
 
 
-def test_provider_sync_and_one_shot_limit_approved_booking_to_one_message():
+def test_manual_booking_runs_can_publish_ten_codes_but_schedule_stays_single_message():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
     provider = (root / "provider-sync.yml").read_text(encoding="utf-8")
     one_shot = (root / "one-shot-booking-code.yml").read_text(encoding="utf-8")
-    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in provider
-    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in one_shot
+    assert "inputs.attempt_booking_code == true && '10' || '1'" in provider
+    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "10"' in one_shot
 
 
 def test_booking_code_workflows_allow_ten_manual_attempts_per_run():
