@@ -193,3 +193,25 @@ def test_every_espn_feed_key_has_a_competition_identity():
     from espn_score_api import ESPN_LEAGUES
     from espn_slip_settlement import ESPN_COMPETITIONS
     assert set(ESPN_LEAGUES) == set(ESPN_COMPETITIONS)
+
+
+def test_espn_adapter_quarantines_soccer_final_after_extra_time():
+    connection = _connection(
+        sport="football", competition="Premier League", market="1x2",
+        selection="Draw", slip_id="football-aet",
+        participant_a="Arsenal", participant_b="Chelsea",
+    )
+    try:
+        feed = _football_feed()
+        feed["events"][0]["status_detail"] = "Final/After Extra Time"
+        report = settle_from_espn_feed(connection, feed)
+        assert report["unsupported_sport_event"] == 1
+        assert get_slip_settlement(connection, "football-aet")["status"] == "PENDING"
+    finally:
+        connection.close()
+
+
+def test_espn_competition_map_includes_mlb_and_wnba():
+    from espn_slip_settlement import ESPN_COMPETITIONS
+    assert ESPN_COMPETITIONS["baseball_mlb"] == "mlb"
+    assert ESPN_COMPETITIONS["basketball_wnba"] == "wnba"
