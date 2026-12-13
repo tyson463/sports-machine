@@ -571,3 +571,17 @@ Missing/ambiguous scores, tied two-way moneyline results and unsupported score f
 remain pending. This is a single-provider score observation, not independent
 multi-source confirmation. It does not settle player props or other markets whose rules
 cannot be derived safely from the final score.
+
+
+#### Production readiness and durable storage
+
+`GET /slips/settlement/readiness` reports whether the ingestion token, explicit
+The Odds API mapping, provider key and a PostgreSQL URL are configured. It does not
+test connectivity or make provider requests.
+
+The current `render.yaml` declares only the web service; it does not provision a
+PostgreSQL database or persistent disk. Before relying on settlement history in Render,
+configure `SPORTS_MARKET_DATABASE_URL` or `DATABASE_URL` to a durable PostgreSQL
+database. Without one, the adapter falls back to local SQLite, which must not be treated
+as durable across Render restarts/redeploys. No paid Render resource or deployment is
+created by this PR.
