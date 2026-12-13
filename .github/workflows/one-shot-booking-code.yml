@@ -86,7 +86,7 @@ jobs:
           if report.get("status") != "completed":
               raise SystemExit("OddsPapi did not complete the controlled refresh.")
           if int(report.get("events_inserted", 0)) < 3:
-              raise SystemExit("Fewer than three mapped football fixtures were refreshed.")
+              raise SystemExit("Fewer than three mapped registered-sport fixtures were refreshed.")
           if int(report.get("quotes_received", 0)) == 0:
               raise SystemExit("The provider returned no usable bookmaker quotes.")
           if int(report.get("requests_made", 0)) > 12:
