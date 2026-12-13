@@ -468,3 +468,31 @@ The endpoint reads persisted provider events and bookmaker quotes and generates 
 The scheduled GitHub Actions provider-sync workflow also generates an automatic-football-slips artifact and includes the full proposal legs in the run summary. The artifact is a historical snapshot of that run; use the live API endpoint for a fresh calculation against currently stored quotes.
 
 Current proposal filters require at least three bookmakers per event, quotes no older than six hours, a 72-hour kickoff horizon, and combined odds from 2.50 to 3.00. Ukrainian club names on the explicit exclusion list are filtered; this is a best-effort name-based exclusion, not a complete authoritative country registry.
+
+
+### Multi-sport slip settlement ledger
+
+The multi-sport slip builder now archives each full proposal as an immutable slip record,
+including its event identity, sport, competition, kickoff, market, selection, and captured
+decimal odds. Each slip is linked to the archived proposal snapshot. Replaying the same
+snapshot is idempotent; attempting to reuse a slip ID with altered selections, odds, or
+snapshot metadata is rejected.
+
+Settlement is evidence-gated and append-only:
+
+- `GET /slips/settlement` returns aggregate counts and win rate for fully settled slips.
+- `GET /slips/settlement/{slip_id}` returns leg-by-leg status and evidence-source counts.
+- `POST /slips/settlement/observations` accepts normalized leg outcomes from an authenticated
+  trusted adapter. It requires `SPORTS_MACHINE_INGEST_TOKEN`, an HTTPS source URL,
+  observation timestamp, source name, and evidence reference.
+
+The authenticated adapter is responsible for mapping an authoritative event result to the
+specific market selection and attesting that the cited evidence supports the outcome.
+This endpoint does not itself fetch or independently verify third-party results. A missing
+result remains pending; conflicting outcomes quarantine the slip as disputed; void legs
+remain in policy review. Only fully verified all-won and all-lost slips enter the settled
+win-rate denominator. Win rate is not ROI or proof of profitability.
+
+No automatic result-feed adapter is enabled by this change. Connect and validate one adapter
+per sport/market before claiming complete settlement coverage. Do not manually label outcomes
+as verified without checking the cited source and market settlement rules.
