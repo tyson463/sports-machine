@@ -69,7 +69,7 @@ def test_odds_api_adapter_settles_exact_mapped_event():
 def test_odds_api_adapter_rejects_competition_or_sport_mismatch():
     connection = _connection()
     try:
-        wrong = dict(MAPPING, competition_id="wnba")
+        wrong = dict(MAPPING, competition_id="atp_tour")
         report = None
         try:
             settle_from_odds_api_feed(connection, _feed(), mapping=wrong)
