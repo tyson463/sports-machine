@@ -137,7 +137,7 @@ def settle_from_odds_api_feed(connection, feed, *, mapping, observed_at=None):
             source="The Odds API scores",
             source_url=source_url,
             observed_at=observed_at,
-            evidence_reference=f"the_odds_api:{sport_key}:{event.get('id')}",
+            evidence_reference=f"the_odds_api:{sport_key}:ledger_event={event_id}:feed_event={event.get('id')}",
             verified=True,
         )
         counts["observations_recorded" if result["inserted"] else "already_recorded"] += 1
