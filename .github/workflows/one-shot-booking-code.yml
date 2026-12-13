@@ -171,8 +171,7 @@ jobs:
                   min_bookmakers=3,
                   min_combined_odds=2.50,
                   max_combined_odds=6.00,
-                  sports=["football"],
-                  allowed_markets={"1x2", "double_chance"},
+                  sports=sorted(SPORTS),
               )
           finally:
               connection.close()
