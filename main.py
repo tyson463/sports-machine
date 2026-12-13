@@ -37,6 +37,11 @@ from sports_market_store import (
     get_slip_snapshot,
     apply_daily_slip_cap,
 )
+from slip_result_ledger import (
+    record_proposed_slip,
+    get_slip_settlement,
+    slip_ledger_report,
+)
 
 
 app = FastAPI(
@@ -687,6 +692,29 @@ def build_football_slip_proposals(request: dict):
     }
 
 
+@app.get("/slips/settlement")
+def get_slip_settlement_report():
+    """Return verified multi-sport slip outcomes; proposals never count as wins."""
+    connection = connect_sports_market_db()
+    try:
+        return slip_ledger_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/slips/settlement/{slip_id}")
+def get_one_slip_settlement(slip_id: str):
+    """Return leg-by-leg evidence status for one immutable proposed slip."""
+    connection = connect_sports_market_db()
+    try:
+        result = get_slip_settlement(connection, slip_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Slip settlement record not found")
+        return result
+    finally:
+        connection.close()
+
+
 @app.get("/slips/history")
 def get_multi_sport_slip_history(limit: int = 20):
     connection = connect_sports_market_db()
@@ -772,6 +800,21 @@ def build_automatic_multi_sport_slip_proposals(
             )
             result = apply_daily_slip_cap(connection, result, target=10)
             archive = record_slip_snapshot(connection, result)
+            ledger_records = []
+            for index, slip in enumerate(result.get("slips", []), 1):
+                ledger_records.append(record_proposed_slip(
+                    connection,
+                    slip_id=f"{archive['snapshot_id']}:{index}",
+                    source_snapshot_id=archive["snapshot_id"],
+                    generated_at=result["generated_at"],
+                    slip=slip,
+                ))
+            result["settlement_ledger"] = {
+                "recorded_slips": len(ledger_records),
+                "new_slips": sum(item["inserted"] for item in ledger_records),
+                "status": "recorded" if ledger_records else "no_slips_to_record",
+                "note": "Proposal records are immutable; no result is assumed until verified evidence is ingested.",
+            }
             result["archive"] = {
                 "snapshot_id": archive["snapshot_id"],
                 "saved": True,
