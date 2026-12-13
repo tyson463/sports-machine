@@ -277,3 +277,34 @@ def test_odds_api_settlement_route_fetches_only_explicit_mapped_feed(monkeypatch
         assert get_slip_settlement(connection, "route-slip")["status"] == "WON"
     finally:
         connection.close()
+
+
+
+def test_settlement_readiness_reports_configuration_without_leaking_secrets(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    monkeypatch.setenv("THE_ODDS_API_KEY", "private-api-key")
+    monkeypatch.setenv("SPORTS_MARKET_DATABASE_URL", "postgresql://hidden")
+    monkeypatch.setenv("THE_ODDS_API_MAPPINGS", json.dumps([{
+        "competition_id": "nba", "sport": "basketball",
+        "provider_sport_key": "basketball_nba",
+    }]))
+    result = main.get_slip_settlement_readiness()
+    encoded = json.dumps(result)
+    assert result["status"] == "ready"
+    assert result["storage_backend"] == "postgres"
+    assert result["durable_storage_configured"] is True
+    assert result["the_odds_api_mappings"]["count"] == 1
+    assert result["automated_settlement_schedule_enabled"] is False
+    assert "secret-token" not in encoded
+    assert "private-api-key" not in encoded
+
+
+def test_settlement_readiness_flags_ephemeral_sqlite_without_secrets(monkeypatch):
+    for key in ("SPORTS_MACHINE_INGEST_TOKEN", "THE_ODDS_API_KEY",
+                "SPORTS_MARKET_DATABASE_URL", "DATABASE_URL", "THE_ODDS_API_MAPPINGS"):
+        monkeypatch.delenv(key, raising=False)
+    result = main.get_slip_settlement_readiness()
+    assert result["status"] == "configuration_required"
+    assert result["storage_backend"] == "local_sqlite"
+    assert result["durable_storage_configured"] is False
+    assert result["ingestion_token_configured"] is False
