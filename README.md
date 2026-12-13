@@ -493,9 +493,10 @@ result remains pending; conflicting outcomes quarantine the slip as disputed; vo
 remain in policy review. Only fully verified all-won and all-lost slips enter the settled
 win-rate denominator. Win rate is not ROI or proof of profitability.
 
-No automatic result-feed adapter is enabled by this change. Connect and validate one adapter
-per sport/market before claiming complete settlement coverage. Do not manually label outcomes
-as verified without checking the cited source and market settlement rules.
+The opt-in ESPN adapter below currently covers only its explicitly mapped leagues and
+supported winner markets. Other sports and markets remain pending until a separately tested
+provider adapter is added. Do not manually label outcomes as verified without checking the
+cited source and market settlement rules.
 
 
 #### ESPN winner-market settlement adapter
@@ -533,7 +534,12 @@ ROI are calculated from the actual recorded prices. Pending, disputed and void-r
 slips are excluded. This unit-stake ROI is not a projection and does not include fees,
 limits or bookmaker settlement adjustments.
 
-The report also groups settled slip outcomes by leg count (for later two-leg versus
+The report also includes a Kenya-local daily mission scorecard. It counts only slips
+generated on the current Africa/Nairobi date and only fully settled WON slips toward the
+ten-win target; pending, disputed, void-review and losing slips never count as wins. The
+target is a discipline scorecard, not a promise or a reason to weaken selection gates.
+
+It also groups settled slip outcomes by leg count (for later two-leg versus
 three-leg comparison) and settled leg outcomes by sport, competition and market.
 Brier score and log loss are shown only where a valid stored market-consensus probability
 exists. Those probability fields are explicitly unvalidated market proxies, so these
@@ -542,4 +548,5 @@ without adequate chronological out-of-sample settled evidence.
 
 
 ESPN scoreboard mappings also include MLB and WNBA. These are feed mappings only; no
-live-feed validation or model-performance claim is implied.
+live-feed validation or model-performance claim is implied. Tennis, cricket, rugby, handball,
+Aussie rules, lacrosse, MMA and boxing do not yet have an automated adapter in this ledger.
