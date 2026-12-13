@@ -756,9 +756,3 @@ def test_legacy_persisted_cooldowns_are_ignored_and_not_rewritten(tmp_path):
     })
     assert not new_path.exists()
 
-
-def test_default_booking_attempt_budget_allows_ten_per_manual_run(monkeypatch):
-    monkeypatch.delenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", raising=False)
-    assert int(__import__("os").getenv(
-        "MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "10"
-    )) == 10
