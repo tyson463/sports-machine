@@ -21,7 +21,8 @@ MAX_EVENT_HORIZON_HOURS = 72
 MAX_EVENT_OBSERVATION_AGE_HOURS = 336
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES = 15
 MIN_BOOKMAKERS = 3
-MIN_MARKET_PROBABILITY = 0.60
+MIN_MARKET_PROBABILITY = 0.40
+MIN_SLIP_MARKET_PROBABILITY = 0.60
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
 MIN_FOOTBALL_MARKET_PROBABILITY = 0.68
@@ -520,7 +521,7 @@ def build_multi_sport_slips(
         exclusion_reasons = []
         if item["sport"] == "football" and item["market"] == "1x2":
             exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
-        if item["market_consensus_probability"] < MIN_MARKET_PROBABILITY:
+        if item["market_consensus_probability"] < MIN_SLIP_MARKET_PROBABILITY:
             exclusion_reasons.append("market_consensus_below_minimum")
         if item["sport"] == "football" and item["market_consensus_probability"] < MIN_FOOTBALL_MARKET_PROBABILITY:
             exclusion_reasons.append("football_alternative_below_strict_consensus_floor")
@@ -682,7 +683,7 @@ def build_multi_sport_slips(
             },
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
-            "minimum_market_consensus_probability": MIN_MARKET_PROBABILITY,
+            "minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
             "selection_ranking": "sport_diversity_then_weakest_leg_consensus_probability_then_mean_leg_probability_then_minimum_leg_price_edge_then_lower_combined_odds",
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
