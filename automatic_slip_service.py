@@ -227,7 +227,7 @@ def build_automatic_football_slips(
     # independently validated probability model. Keep candidates for diagnostics,
     # but fail closed rather than publishing more outright-winner slips.
     return {
-        "status": "retired_1x2_only",
+        "status": "retired_1x2_only" if candidates else "no_qualifying_slips",
         "generated_at": now.isoformat(),
         "date_utc": now.date().isoformat(),
         "candidate_count": len(candidates),
