@@ -43,7 +43,7 @@ def test_public_slip_endpoint_returns_only_small_preview(monkeypatch, tmp_path):
         "status": "proposed",
         "eligible_slip_count": 4,
         "candidate_count": 9,
-        "slips": [{"slip_number": i} for i in range(4)],
+        "slips": [{"slip_number": i, "legs": [{"event_id": f"event-{i}"}]} for i in range(4)],
         "candidate_pool": [{"candidate": i} for i in range(9)],
         "filters": {},
     }
