@@ -491,6 +491,15 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
     if not isinstance(day, str) or len(day) != 10:
         raise ValueError("payload requires an ISO UTC date")
 
+    # Serialize read-filter-write across concurrent builder requests. The caller's
+    # subsequent record_slip_snapshot commit releases this transaction/lock.
+    if getattr(connection, "dialect", "sqlite") == "postgres":
+        connection.execute(
+            "LOCK TABLE multi_sport_slip_snapshots IN SHARE ROW EXCLUSIVE MODE"
+        )
+    elif not getattr(connection, "in_transaction", False):
+        connection.execute("BEGIN IMMEDIATE")
+
     rows = connection.execute(
         """SELECT payload_json FROM multi_sport_slip_snapshots
         WHERE substr(generated_at, 1, 10) = ?
