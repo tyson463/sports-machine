@@ -37,6 +37,8 @@ from sports_market_store import (
     get_slip_snapshot,
     apply_daily_slip_cap,
 )
+from espn_score_api import fetch_espn_scores, ESPN_LEAGUES
+from espn_slip_settlement import settle_from_espn_feed
 from slip_result_ledger import (
     record_proposed_slip,
     record_leg_result_observation,
@@ -691,6 +693,37 @@ def build_football_slip_proposals(request: dict):
         ],
         "warning": "Probability products assume independence across fixtures and are estimates, not guarantees. No slip is forced when evidence or qualification is insufficient.",
     }
+
+
+@app.post("/slips/settlement/espn/{sport_key}")
+def ingest_espn_slip_settlements(
+    sport_key: str,
+    days_from: int = 3,
+    authorization: str = Header(default=""),
+):
+    """Fetch one explicitly mapped ESPN scoreboard and settle supported winner legs."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if (scheme.lower() != "bearer" or not supplied_token
+            or not hmac.compare_digest(supplied_token, expected_token)):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    if sport_key not in ESPN_LEAGUES:
+        raise HTTPException(status_code=422, detail="No ESPN mapping exists for this sport key.")
+    if isinstance(days_from, bool) or not 1 <= days_from <= 3:
+        raise HTTPException(status_code=422, detail="days_from must be between 1 and 3.")
+    try:
+        feed = fetch_espn_scores(sport_key=sport_key, days_from=days_from)
+    except Exception as error:
+        raise HTTPException(status_code=502, detail=f"ESPN result feed unavailable: {error}")
+    connection = connect_sports_market_db()
+    try:
+        return settle_from_espn_feed(connection, feed)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
 
 
 @app.post("/slips/settlement/observations")
