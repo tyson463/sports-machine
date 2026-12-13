@@ -252,7 +252,12 @@ def test_booking_falls_back_from_fansport_to_sportybet_kenya(monkeypatch):
         calls.append((path, payload))
         if path == "/events/search":
             results = []
-            for i, leg in enumerate(slip["legs"], 1):
+            for query in payload["queries"]:
+                leg = next(
+                    item for item in slip["legs"]
+                    if query["q"] == item["participant_a"] + " vs " + item["participant_b"]
+                )
+                i = slip["legs"].index(leg) + 1
                 if payload["bookmaker"] == "fansport":
                     markets = []
                 else:
