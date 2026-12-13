@@ -86,8 +86,8 @@ def test_tracker_result_conflicting_with_csv_is_quarantined(tmp_path, monkeypatc
     leagues = tmp_path / "leagues" / "epl" / "data"
     leagues.mkdir(parents=True)
     (leagues / "results.csv").write_text(
-        "Date,HomeTeam,AwayTeam,FTHG,FTAG\\n"
-        "12/12/2026,Arsenal,Chelsea,0,1\\n",
+        "Date,HomeTeam,AwayTeam,FTHG,FTAG\n"
+        "12/12/2026,Arsenal,Chelsea,0,1\n",
         encoding="utf-8",
     )
     database = tmp_path / "results.sqlite3"
