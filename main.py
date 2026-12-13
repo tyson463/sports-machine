@@ -35,6 +35,7 @@ from sports_market_store import (
     record_slip_snapshot,
     list_slip_snapshots,
     get_slip_snapshot,
+    apply_daily_slip_cap,
 )
 
 
@@ -769,7 +770,8 @@ def build_automatic_multi_sport_slip_proposals(
                 sports=selected_sports,
                 allowed_markets=selected_markets,
             )
-            result = apply_daily_slip_cap(connection, result, target=10)\n            archive = record_slip_snapshot(connection, result)
+            result = apply_daily_slip_cap(connection, result, target=10)
+            archive = record_slip_snapshot(connection, result)
             result["archive"] = {
                 "snapshot_id": archive["snapshot_id"],
                 "saved": True,
