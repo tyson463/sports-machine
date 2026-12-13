@@ -520,3 +520,19 @@ to the winning team by name, not assumed home/away ordering.
 This is a single-source ESPN scoreboard observation, not independent multi-source
 confirmation. Review source quality and bookmaker settlement rules before relying on
 any outcome. No result-feed scheduler or automated Telegram publication is enabled.
+
+
+#### Settled performance and calibration report
+
+`GET /slips/settlement` reports only immutable ledger records. Fully settled WON/LOST slips
+are scored at a one-unit stake using the stored decimal odds: gross return, net units and
+ROI are calculated from the actual recorded prices. Pending, disputed and void-review
+slips are excluded. This unit-stake ROI is not a projection and does not include fees,
+limits or bookmaker settlement adjustments.
+
+The report also groups settled slip outcomes by leg count (for later two-leg versus
+three-leg comparison) and settled leg outcomes by sport, competition and market.
+Brier score and log loss are shown only where a valid stored market-consensus probability
+exists. Those probability fields are explicitly unvalidated market proxies, so these
+metrics are diagnostics, not proof of model calibration. No structure is declared better
+without adequate chronological out-of-sample settled evidence.
