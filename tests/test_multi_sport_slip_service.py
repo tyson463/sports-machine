@@ -42,6 +42,9 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
     seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
          a="Arsenal", b="Chelsea", market="1x2",
          outcomes=[("Arsenal", 1.25, None), ("Chelsea", 5.0, None), ("Draw", 5.5, None)])
+    seed(db, now, event_id="epl-1", sport="football", competition="eng_premier_league",
+         a="Arsenal", b="Chelsea", market="totals",
+         outcomes=[("Over", 1.25, 2.5), ("Under", 5.5, 2.5)])
 
     result = build_multi_sport_slips(db, now=now)
 
@@ -49,12 +52,16 @@ def test_builds_exactly_three_leg_cross_sport_slip(db):
     assert result["sports_considered"] == 14
     assert result["sports_with_candidates"] == 3
     assert result["sports_used_in_proposals"] == 3
-    assert result["candidate_count"] == 3
+    assert result["candidate_count"] == 4
     assert result["eligible_slip_count"] == 1
     slip = result["slips"][0]
     assert slip["leg_count"] == 3
     assert len(slip["legs"]) == 3
     assert {leg["sport"] for leg in slip["legs"]} == {"basketball", "tennis", "football"}
+    assert all(leg["market"] != "1x2" for leg in slip["legs"])
+    retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
+    assert retired["slip_eligible"] is False
+    assert "football_1x2_retired_from_automatic_slips" in retired["slip_exclusion_reasons"]
     assert slip["automated_bet_placement"] is False
     assert slip["approval_required"] is True
 
@@ -492,7 +499,7 @@ def test_football_selector_rejects_market_with_less_than_60_percent_consensus(db
     assert result["candidate_count"] == 1
     assert result["candidate_pool"][0]["market_consensus_probability"] < 0.55
     assert result["slip_eligible_candidate_count"] == 0
-    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.60
+    assert result["filters"]["minimum_football_market_consensus_probability"] == 0.70
     assert result["eligible_slip_count"] == 0
 
 
