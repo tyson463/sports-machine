@@ -804,7 +804,7 @@ def build_automatic_football_slip_proposals(
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 3.00,
 ):
-    """Build daily football slips across the next 72 hours from fresh persisted odds."""
+    """Return legacy football 1X2 diagnostics; automatic publication is retired."""
     connection = connect_sports_market_db()
     try:
         try:
