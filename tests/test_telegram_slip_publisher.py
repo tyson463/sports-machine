@@ -470,7 +470,7 @@ def test_mixed_sport_publication_skips_booking_lookup_when_disabled(tmp_path, mo
 
     assert report["status"] == "sent"
     assert report["messages_sent"] == 1
-    assert "Booking-code lookup is reserved for the football-compatible stream" in sent[0]
+    assert "Booking-code lookup was not enabled for this run" in sent[0]
 
 
 
