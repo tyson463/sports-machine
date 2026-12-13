@@ -301,7 +301,8 @@ def test_booking_falls_back_from_fansport_to_sportybet_kenya(monkeypatch):
     assert result["bookmaker_key"] == "sportybet_ke"
     assert result["code"] == "KE123"
     assert [payload["bookmaker"] for path, payload in calls if path == "/events/search"] == [
-        "fansport", "sportybet_ke"
+        "fansport", "fansport", "fansport",
+        "sportybet_ke", "sportybet_ke", "sportybet_ke",
     ]
 
 
