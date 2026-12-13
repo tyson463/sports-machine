@@ -176,9 +176,6 @@ jobs:
           finally:
               connection.close()
           data["preview"] = False
-          Path("automatic_multi_sport_slips.json").write_text(
-              json.dumps(data, indent=2, ensure_ascii=False)
-          )
           all_slips = data.get("slips", [])
           slips = [
               slip for slip in all_slips
