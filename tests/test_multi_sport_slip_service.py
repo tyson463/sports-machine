@@ -554,3 +554,24 @@ def test_non_football_market_below_sixty_percent_is_audit_only(db):
     assert candidate["slip_eligible"] is False
     assert "market_consensus_below_minimum" in candidate["slip_exclusion_reasons"]
     assert result["filters"]["minimum_market_consensus_probability"] == 0.60
+
+
+def test_evaluates_two_and_three_leg_structures_without_claiming_either_is_better(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="nba-two-three-1", sport="basketball", competition="nba",
+         a="Boston", b="New York", market="moneyline",
+         outcomes=[("Boston", 1.7, None), ("New York", 4.0, None)])
+    seed(db, now, event_id="atp-two-three-2", sport="tennis", competition="atp_tour",
+         a="Player A", b="Player B", market="match_winner",
+         outcomes=[("Player A", 1.7, None), ("Player B", 4.0, None)])
+    seed(db, now, event_id="mlb-two-three-3", sport="baseball", competition="mlb",
+         a="Team A", b="Team B", market="moneyline",
+         outcomes=[("Team A", 1.7, None), ("Team B", 4.0, None)])
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["possible_slips_by_leg_count"]["2"] > 0
+    assert result["possible_slips_by_leg_count"]["3"] > 0
+    assert result["filters"]["legs_per_slip"] == [2, 3]
+    assert "no_claim_of_superiority" in result["filters"]["leg_structure_policy"]
+    assert all(slip["leg_count"] in {2, 3} for slip in result["slips"])
