@@ -697,6 +697,39 @@ def build_football_slip_proposals(request: dict):
     }
 
 
+@app.get("/slips/settlement/readiness")
+def get_slip_settlement_readiness():
+    """Report required settlement configuration without exposing secrets or making requests."""
+    raw_mappings = os.getenv("THE_ODDS_API_MAPPINGS", "")
+    mapping_count = 0
+    mapping_status = "not_configured"
+    if raw_mappings:
+        try:
+            mappings = json.loads(raw_mappings)
+            if isinstance(mappings, list):
+                mapping_count = sum(1 for item in mappings if isinstance(item, dict))
+                mapping_status = "configured" if mapping_count else "empty"
+            else:
+                mapping_status = "invalid_shape"
+        except (TypeError, ValueError):
+            mapping_status = "invalid_json"
+    persistent_database_url = bool(
+        os.getenv("SPORTS_MARKET_DATABASE_URL") or os.getenv("DATABASE_URL")
+    )
+    return {
+        "status": "ready" if persistent_database_url and os.getenv("SPORTS_MACHINE_INGEST_TOKEN") else "configuration_required",
+        "storage_backend": "postgres" if persistent_database_url else "local_sqlite",
+        "durable_storage_configured": persistent_database_url,
+        "ingestion_token_configured": bool(os.getenv("SPORTS_MACHINE_INGEST_TOKEN")),
+        "the_odds_api_key_configured": bool(os.getenv("THE_ODDS_API_KEY")),
+        "the_odds_api_mappings": {"status": mapping_status, "count": mapping_count},
+        "espn_competition_mapping_count": len(ESPN_LEAGUES),
+        "automated_settlement_schedule_enabled": False,
+        "external_score_requests_made": False,
+        "note": "Configuration presence only; this endpoint does not test database connectivity, provider credentials, feed availability, or settlement accuracy.",
+    }
+
+
 @app.post("/slips/settlement/espn/{sport_key}")
 def ingest_espn_slip_settlements(
     sport_key: str,
