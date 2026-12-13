@@ -363,7 +363,7 @@ def _booking_is_verified(booking):
 
 
 def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
-    """Rotate independent booking API keys and cool down quota-limited keys per run."""
+    """Rotate provider keys; honor rate limits for this run without persistent local cooldowns."""
     if os.getenv("ATTEMPT_BOOKING_CODE", "false").strip().lower() != "true":
         return {"verified": False, "error": "Booking-code lookup is disabled for this stream."}, []
     blocked_keys = blocked_keys if isinstance(blocked_keys, dict) else {}
@@ -433,15 +433,6 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                     "error": "Key was blocked after an earlier provider response; no repeat request attempted.",
                 })
                 continue
-            if key_id in active_cooldowns:
-                failures.append({
-                    "provider": "Manage Bet Codes",
-                    "key_id": key_id,
-                    "cooldown_until": active_cooldowns[key_id],
-                    "skip_reason": "active_persisted_cooldown",
-                    "error": "Key is in a persisted cooldown; no provider request attempted.",
-                })
-                continue
             attempt = provider_adapter.create_booking_code(slip, key)
             if attempt.verified:
                 booking = dict(attempt.booking)
@@ -456,9 +447,6 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                 "credit balance could not be verified",
             )):
                 blocked_keys["Manage Bet Codes"].add(key)
-                active_cooldowns[key_id] = (
-                    datetime.now(timezone.utc) + timedelta(hours=24)
-                ).isoformat()
 
     if not _booking_is_verified(booking) and not (
         isinstance(booking, dict) and booking.get("stop_run") is True
@@ -469,7 +457,6 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
         else:
             from booking_provider_adapters import MyBetCodeProvider
             provider_adapter = MyBetCodeProvider()
-            active_cooldowns = cooldowns["providers"].setdefault("MyBetCode", {})
             for key in mybetcode_keys:
                 key_id = _booking_key_id(key)
                 if key in blocked_keys["MyBetCode"]:
@@ -478,15 +465,6 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                         "key_id": key_id,
                         "skip_reason": "blocked_after_provider_response_in_this_run",
                         "error": "Key was blocked after an earlier provider response; no repeat request attempted.",
-                    })
-                    continue
-                if key_id in active_cooldowns:
-                    failures.append({
-                        "provider": "MyBetCode",
-                        "key_id": key_id,
-                        "cooldown_until": active_cooldowns[key_id],
-                        "skip_reason": "active_persisted_cooldown",
-                        "error": "Key is in a persisted cooldown; no provider request attempted.",
                     })
                     continue
                 attempt = provider_adapter.create_booking_code(slip, key)
@@ -502,9 +480,6 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
                     "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
                 )):
                     blocked_keys["MyBetCode"].add(key)
-                    active_cooldowns[key_id] = (
-                        datetime.now(timezone.utc) + timedelta(hours=24)
-                    ).isoformat()
 
     # Optional free-tier fan-out: convert a verified SportyBet code to Melbet.
     # Check remaining quota before the single conversion POST; reject partial conversions.
