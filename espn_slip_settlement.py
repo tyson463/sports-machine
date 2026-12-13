@@ -60,7 +60,7 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
     prefix = str(sport_key).split("_")[0]
     internal_sport = {
         "soccer": "football", "basketball": "basketball",
-        "icehockey": "hockey", "americanfootball": "american_football",
+        "icehockey": "ice_hockey", "americanfootball": "american_football",
     }.get(prefix, prefix)
     rows = connection.execute("""
         SELECT leg_id, sport, competition, kickoff, market, selection, original_leg_json
