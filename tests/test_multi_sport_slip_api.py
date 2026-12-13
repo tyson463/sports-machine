@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 import pytest
 
@@ -192,3 +193,87 @@ def test_espn_settlement_route_calls_feed_and_adapter(monkeypatch, tmp_path):
     assert result["provider"] == "espn"
     assert result["status"] == "completed"
     assert result["observations_recorded"] == 0
+
+
+
+def test_odds_api_settlement_route_requires_ingestion_token(monkeypatch):
+    monkeypatch.delenv("SPORTS_MACHINE_INGEST_TOKEN", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_odds_api_slip_settlements("nba", authorization="Bearer x")
+    assert error.value.status_code == 503
+
+
+def test_odds_api_settlement_route_requires_explicit_competition_mapping(monkeypatch):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    monkeypatch.delenv("THE_ODDS_API_MAPPINGS", raising=False)
+    with pytest.raises(main.HTTPException) as error:
+        main.ingest_odds_api_slip_settlements(
+            "nba", authorization="Bearer secret-token"
+        )
+    assert error.value.status_code == 503
+
+
+def test_odds_api_settlement_route_fetches_only_explicit_mapped_feed(monkeypatch, tmp_path):
+    database_path = tmp_path / "odds-api-route.sqlite3"
+    connection = connect(database_path)
+    from slip_result_ledger import record_proposed_slip, get_slip_settlement
+    record_proposed_slip(
+        connection,
+        slip_id="route-slip",
+        source_snapshot_id="snapshot",
+        generated_at="2026-12-13T12:00:00Z",
+        slip={"legs": [{
+            "event_id": "route-event",
+            "sport": "basketball",
+            "competition": "NBA",
+            "kickoff": "2026-12-13T20:00:00Z",
+            "market": "moneyline",
+            "selection": "Boston Celtics",
+            "odds": 1.80,
+            "participant_a": "Boston Celtics",
+            "participant_b": "New York Knicks",
+        }]},
+    )
+    connection.close()
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "secret-token")
+    mapping = {
+        "competition_id": "nba", "sport": "basketball",
+        "provider_sport_key": "basketball_nba",
+        "markets": ["moneyline"], "provider_markets": ["h2h"],
+    }
+    monkeypatch.setenv("THE_ODDS_API_MAPPINGS", json.dumps([mapping]))
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    feed = {
+        "provider": "the_odds_api",
+        "sport_key": "basketball_nba",
+        "source_url": "https://api.the-odds-api.com/v4/sports/basketball_nba/scores/",
+        "fetched_at": "2026-12-14T01:00:00Z",
+        "events": [{
+            "id": "route-event",
+            "commence_time": "2026-12-13T20:00:00Z",
+            "home_team": "Boston Celtics",
+            "away_team": "New York Knicks",
+            "completed": True,
+            "scores": [
+                {"name": "Boston Celtics", "score": "110"},
+                {"name": "New York Knicks", "score": "100"},
+            ],
+        }],
+    }
+
+    class FakeOddsApi:
+        def fetch_scores(self, *, sport_key, days_from):
+            assert sport_key == "basketball_nba"
+            assert days_from == 3
+            return feed
+
+    monkeypatch.setattr(main, "TheOddsApi", FakeOddsApi)
+    result = main.ingest_odds_api_slip_settlements(
+        "nba", authorization="Bearer secret-token"
+    )
+    assert result["observations_recorded"] == 1
+    connection = connect(database_path)
+    try:
+        assert get_slip_settlement(connection, "route-slip")["status"] == "WON"
+    finally:
+        connection.close()
