@@ -550,3 +550,24 @@ without adequate chronological out-of-sample settled evidence.
 ESPN scoreboard mappings also include MLB and WNBA. These are feed mappings only; no
 live-feed validation or model-performance claim is implied. Tennis, cricket, rugby, handball,
 Aussie rules, lacrosse, MMA and boxing do not yet have an automated adapter in this ledger.
+
+
+#### The Odds API score settlement adapter
+
+For broader configured competition coverage, an additional opt-in endpoint is available:
+
+`POST /slips/settlement/odds-api/{competition_id}?days_from=3`
+
+It requires both `SPORTS_MACHINE_INGEST_TOKEN` and an explicit JSON
+`THE_ODDS_API_MAPPINGS` environment variable. The selected mapping must identify a
+registered competition, sport and provider sport key. The endpoint makes a live
+The Odds API scores request when called, so each manual invocation may consume provider
+quota. It is not scheduled by this code change.
+
+The adapter requires exact event/team identity and kickoff within six hours, and uses
+the existing deterministic score-market rules for supported winner, spread, totals,
+double-chance and BTTS markets. Pushes are recorded as void for bookmaker-policy review.
+Missing/ambiguous scores, tied two-way moneyline results and unsupported score formats
+remain pending. This is a single-provider score observation, not independent
+multi-source confirmation. It does not settle player props or other markets whose rules
+cannot be derived safely from the final score.
