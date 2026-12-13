@@ -510,11 +510,14 @@ until that secret is configured and accepts only explicit keys in `ESPN_LEAGUES`
 It fetches the public ESPN scoreboard at request time; no scheduled job is enabled by
 this code change.
 
-The adapter currently supports only `moneyline`, `match_winner`, and `fight_winner`
-legs where both participant names match ESPN exactly and kickoff times are within six
-hours. It requires exactly one completed event match. Tied scores, incomplete events,
-unmatched or ambiguous events, spreads, totals, props, and other market types remain
-unsettled for manual review or a market-specific adapter. It compares the selected team
+The adapter supports `moneyline`, `match_winner`, `fight_winner`, football `1x2`, and
+`draw_no_bet` legs where both participant names match ESPN exactly, the competition
+matches the explicit sport-key mapping, and kickoff times are within six hours. It
+requires exactly one completed event match. Football 1X2 draws settle as draws and
+draw-no-bet ties are recorded as void for bookmaker-policy review. Soccer events marked
+after extra time or penalties are quarantined. Incomplete events, unmatched or ambiguous
+events, spreads, totals, props, and other market types remain unsettled for manual review
+or a market-specific adapter. It compares the selected team
 to the winning team by name, not assumed home/away ordering.
 
 This is a single-source ESPN scoreboard observation, not independent multi-source
@@ -536,3 +539,7 @@ Brier score and log loss are shown only where a valid stored market-consensus pr
 exists. Those probability fields are explicitly unvalidated market proxies, so these
 metrics are diagnostics, not proof of model calibration. No structure is declared better
 without adequate chronological out-of-sample settled evidence.
+
+
+ESPN scoreboard mappings also include MLB and WNBA. These are feed mappings only; no
+live-feed validation or model-performance claim is implied.
