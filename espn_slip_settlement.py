@@ -7,10 +7,38 @@ pending for a market-aware adapter or manual review.
 from datetime import datetime, timezone
 
 from slip_result_ledger import initialize_slip_ledger, record_leg_result_observation
-from espn_score_api import ESPN_LEAGUES
+from espn_score_api import ESPN_LEAGUES, BASE_URL
+from sport_market_registry import COMPETITIONS
 
 
-WINNER_MARKETS = {"moneyline", "match_winner", "fight_winner"}
+WINNER_MARKETS = {"moneyline", "match_winner", "fight_winner", "1x2", "draw_no_bet"}
+
+# Every ESPN scoreboard key is tied to one internal competition. A sport-wide
+# match is never allowed to settle a leg from a different league.
+ESPN_COMPETITIONS = {
+    "soccer_uefa_europa_league": "uefa_europa_league",
+    "soccer_uefa_champs_league": "uefa_champions_league",
+    "soccer_epl": "eng_premier_league",
+    "soccer_efl_champ": "eng_championship",
+    "soccer_spain_la_liga": "esp_la_liga",
+    "soccer_italy_serie_a": "ita_serie_a",
+    "soccer_germany_bundesliga": "ger_bundesliga",
+    "soccer_france_ligue_one": "fra_ligue_1",
+    "soccer_netherlands_eredivisie": "ned_eredivisie",
+    "soccer_portugal_primeira_liga": "por_primeira_liga",
+    "soccer_spl": "sco_premiership",
+    "soccer_argentina_primera_division": "arg_primera",
+    "soccer_usa_mls": "usa_mls",
+    "soccer_japan_j_league": "jpn_j1",
+    "soccer_saudi_arabia_pro_league": "sau_pro_league",
+    "soccer_turkey_super_league": "tur_super_lig",
+    "icehockey_nhl": "nhl",
+    "basketball_nba": "nba",
+    "basketball_euroleague": "euroleague",
+    "basketball_ncaab": "ncaa_mens",
+    "basketball_wncaab": "ncaa_womens",
+    "americanfootball_nfl": "nfl",
+}
 
 
 def _norm(value):
@@ -33,8 +61,10 @@ def _score_winner_name(event):
         names = [_norm(item["name"]) for item in scores]
     except (KeyError, TypeError, ValueError):
         return None
-    if values[0] == values[1] or not all(names) or names[0] == names[1]:
+    if not all(names) or names[0] == names[1]:
         return None
+    if values[0] == values[1]:
+        return "draw"
     return names[0] if values[0] > values[1] else names[1]
 
 
@@ -44,11 +74,12 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
     if not isinstance(feed, dict) or feed.get("provider") != "espn":
         raise ValueError("an ESPN feed is required")
     sport_key = feed.get("sport_key")
-    if sport_key not in ESPN_LEAGUES:
-        raise ValueError("unsupported ESPN sport mapping")
+    if sport_key not in ESPN_LEAGUES or sport_key not in ESPN_COMPETITIONS:
+        raise ValueError("unsupported ESPN sport/competition mapping")
     source_url = feed.get("source_url")
-    if not isinstance(source_url, str) or not source_url.startswith("https://"):
-        raise ValueError("feed must include its HTTPS scoreboard source URL")
+    allowed_source_urls = {f"{BASE_URL}/{sport}/{league}/scoreboard" for sport, league in ESPN_LEAGUES[sport_key]}
+    if not isinstance(source_url, str) or source_url not in allowed_source_urls:
+        raise ValueError("feed must include the mapped HTTPS ESPN scoreboard source URL")
     observed_at = observed_at or feed.get("fetched_at")
     _parse_time(observed_at)
     events = [
@@ -63,10 +94,12 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
         "soccer": "football", "basketball": "basketball",
         "icehockey": "ice_hockey", "americanfootball": "american_football",
     }.get(prefix, prefix)
+    competition_id = ESPN_COMPETITIONS[sport_key]
+    expected_competition = COMPETITIONS[competition_id]["name"]
     rows = connection.execute("""
         SELECT leg_id, sport, competition, kickoff, market, selection, original_leg_json
-        FROM settled_slip_legs WHERE sport = ?
-    """, (internal_sport,)).fetchall()
+        FROM settled_slip_legs WHERE sport = ? AND competition = ?
+    """, (internal_sport, expected_competition)).fetchall()
 
     counts = {"observations_recorded": 0, "already_recorded": 0,
               "unmatched": 0, "ambiguous": 0, "unsupported_market": 0,
@@ -105,16 +138,30 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
             counts["unsupported_sport_event"] += 1
             continue
         selection = _norm(leg["selection"])
-        if selection == participant_a:
-            selected_team = participant_a
-        elif selection == participant_b:
-            selected_team = participant_b
+        if winner_name == "draw":
+            if market == "1x2":
+                outcome = "won" if selection in {"draw", "tie", "x"} else "lost"
+            elif market == "draw_no_bet":
+                outcome = "void"
+            else:
+                # Do not assume a bookmaker's tie/push rule for two-way markets.
+                counts["unsupported_sport_event"] += 1
+                continue
         else:
-            counts["unmatched"] += 1
-            continue
-        # A tied score does not settle moneyline/fight/match-winner safely;
-        # bookmaker-specific tie/refund rules require a dedicated policy.
-        outcome = "won" if selected_team == winner_name else "lost"
+            if selection == participant_a:
+                selected_team = participant_a
+            elif selection == participant_b:
+                selected_team = participant_b
+            else:
+                counts["unmatched"] += 1
+                continue
+            if market == "1x2" and selection in {"draw", "tie", "x"}:
+                outcome = "lost"
+            elif market == "draw_no_bet" and selection in {"draw", "tie", "x"}:
+                counts["unmatched"] += 1
+                continue
+            else:
+                outcome = "won" if selected_team == winner_name else "lost"
         result = record_leg_result_observation(
             connection,
             leg_id=leg["leg_id"],
@@ -132,5 +179,5 @@ def settle_from_espn_feed(connection, feed, *, observed_at=None):
         "sport_key": sport_key,
         "status": "completed",
         **counts,
-        "note": "Only uniquely matched completed winner markets are recorded. Exact participant names and kickoff within six hours are required; totals, spreads, props, draws, ambiguous and unmatched events remain unsettled.",
+        "note": "Only uniquely matched completed winner markets in the mapped competition are recorded. Exact participant names and kickoff within six hours are required. 1X2 draws settle as draw outcomes; draw-no-bet draws are void. Other tied two-way markets, totals, spreads, props, ambiguous and unmatched events remain unsettled.",
     }
