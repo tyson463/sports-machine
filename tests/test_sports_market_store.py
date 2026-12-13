@@ -253,7 +253,9 @@ def test_daily_slip_cap_prevents_repeated_fixtures_and_limits_total(tmp_path):
             "slips": [slip("event-a")],
         }
         apply_daily_slip_cap(connection, first, target=3)
+        assert connection.in_transaction is True
         record_slip_snapshot(connection, first)
+        assert connection.in_transaction is False
 
         second = {
             "generated_at": "2026-12-13T08:15:00+00:00",
