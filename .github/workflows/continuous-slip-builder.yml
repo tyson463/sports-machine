@@ -423,9 +423,9 @@ jobs:
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
+          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true && '10' || '1' }}
+          MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true')) && '10' || '1' }}
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"
           SLIPS_JSON: football_booking_slips.json
           DAILY_SLIP_QUEUE_ENABLED: "true"
@@ -448,9 +448,9 @@ jobs:
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
+          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true && '10' || '1' }}
+          MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true')) && '10' || '1' }}
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
