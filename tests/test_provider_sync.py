@@ -268,7 +268,7 @@ def test_continuous_publisher_requires_manual_booking_credit_approval_and_fresh_
     assert "type: boolean" in input_block
     assert "default: false" in input_block
     assert workflow.count("ATTEMPT_BOOKING_CODE:") == 2
-    assert workflow.count("vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true'") == 2
+    assert workflow.count("vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true'") == 4
     assert workflow.count("inputs.attempt_booking_code == true") >= 2
     assert 'SPORTYBET_DIRECT_BOOKING_ENABLED: "false"' in workflow
     assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
