@@ -373,6 +373,18 @@ jobs:
                 f"{data.get('eligible_slip_count', 0)} qualifying slips; markets used: {markets}.")
           PY
 
+      - name: Ensure safe proposal input when production data is unavailable
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -s automatic_multi_sport_slips.json ]; then
+            echo "Production proposal endpoint did not return usable data; publishing is safely suppressed."
+            printf '%s\\n' '{"status":"blocked_database_or_data_unavailable","generated_at":null,"total_candidate_count":0,"total_eligible_slip_count":0,"eligible_slip_count":0,"slips":[]}' > automatic_multi_sport_slips.json
+          fi
+          if [ ! -s football_booking_slips.json ]; then
+            printf '%s\\n' '{"status":"blocked_database_or_data_unavailable","generated_at":null,"candidate_count":0,"eligible_slip_count":0,"slips":[]}' > football_booking_slips.json
+          fi
+
       - name: Refresh Telegram duplicate ledger from latest main
         if: steps.credentials.outputs.configured == 'true'
         run: |
