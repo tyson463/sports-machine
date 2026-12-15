@@ -5,8 +5,10 @@ def evaluate_win_mode(pick, confidence, market=None, blend_pick=None,
                       blend_prob=None, strict=False):
     """
     Approve outright home or away predictions.
-    Strict mode also needs the bookmaker and the blend to agree,
-    and a minimum blended win probability.
+
+    Strict mode is the production gate: the independent model must report
+    high confidence, the market and blended signal must agree, and the
+    blended win probability must clear the configured threshold.
     """
 
     def reject(reason):
@@ -15,17 +17,26 @@ def evaluate_win_mode(pick, confidence, market=None, blend_pick=None,
     if pick not in ("home", "away"):
         return reject("Draw or invalid outcome rejected")
 
-    if confidence == "low":
-        return reject("Low confidence rejected")
+    if confidence not in ("medium", "high"):
+        return reject("Low or unknown confidence rejected")
 
     if strict:
-        if not market:
-            return reject("No bookmaker odds to confirm")
+        # A strong market blend must not upgrade a weak underlying model.
+        if confidence != "high":
+            return reject("Strict mode requires high model confidence")
+        if market not in ("home", "away"):
+            return reject("No valid bookmaker market signal")
         if market != pick:
-            return reject("Bookmaker favourite disagrees")
+            return reject("Market signal disagrees with model pick")
         if blend_pick != pick:
             return reject("Blend disagrees with engine pick")
-        if blend_prob is None or blend_prob < MIN_BLEND_PROB:
+        if (
+            not isinstance(blend_prob, (int, float))
+            or isinstance(blend_prob, bool)
+            or not 0 <= blend_prob <= 1
+        ):
+            return reject("Invalid blended probability")
+        if blend_prob < MIN_BLEND_PROB:
             return reject(
                 "Win probability below " + format(MIN_BLEND_PROB, ".0%")
             )
@@ -33,7 +44,10 @@ def evaluate_win_mode(pick, confidence, market=None, blend_pick=None,
     return {
         "approved": True,
         "selection": pick,
-        "reason": "Outright win candidate approved",
+        "reason": (
+            "Strict win candidate approved"
+            if strict else "Outright win candidate approved"
+        ),
     }
 
 
