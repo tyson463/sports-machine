@@ -2,6 +2,7 @@ import pytest
 
 from sport_market_registry import (
     COMPETITIONS,
+    PROVIDER_MAPPED_MARKETS,
     STATUSES,
     coverage_report,
     get_competition,
@@ -21,7 +22,7 @@ def test_competition_readiness_reflects_configured_provider_mappings_without_cla
     assert COMPETITIONS
     configured = [item for item in COMPETITIONS.values() if item["status"] == "configured"]
     planned = [item for item in COMPETITIONS.values() if item["status"] == "planned"]
-    assert len(configured) == 40
+    assert len(configured) == len(PROVIDER_MAPPED_MARKETS)
     assert configured and planned
     assert all(item["data_status"] == "provider_mapped" for item in configured)
     assert all(item["data_status"] == "not_connected" for item in planned)
