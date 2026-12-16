@@ -459,7 +459,7 @@ jobs:
 
       - name: Publish verified multi-sport booking codes after successful core refresh or manual authorization
         id: multisport_booking_publish
-        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
+        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -475,7 +475,7 @@ jobs:
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
+          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -490,7 +490,7 @@ jobs:
 
       - name: Publish cached verified codes on non-booking scheduled runs
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && github.event_name != 'workflow_run' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
+        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && github.event_name != 'workflow_run' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
