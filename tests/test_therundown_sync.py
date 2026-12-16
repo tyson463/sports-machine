@@ -339,7 +339,7 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
                 "monthly_datapoints_before": 0,
                 "daily_budget": 20_000,
             }
-        events = 0 if sport_id == 38 else 2
+        events = 0 if sport_id == 38 else 1
         quotes = 9 if sport_id in (4, 6) else 6
         points = 14 * events if sport_id in (4, 6) else (6 * events if sport_id in (38, 39) else (8 * events if sport_id == 13 else 0))
         return {
@@ -364,19 +364,19 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
 
     report = sync_core_set(sync_fn=fake_sync, now=NOW)
     assert calls == [
-        {"sport_id": 4, "market_ids": ["1", "3"], "max_events": 2},
-        {"sport_id": 6, "market_ids": ["1", "3"], "max_events": 2},
-        {"sport_id": 38, "market_ids": ["1"], "max_events": 2},
-        {"sport_id": 39, "market_ids": ["1"], "max_events": 2},
-        {"sport_id": 13, "market_ids": ["3"], "max_events": 2},
+        {"sport_id": 4, "market_ids": ["1", "3"], "max_events": 1},
+        {"sport_id": 6, "market_ids": ["1", "3"], "max_events": 1},
+        {"sport_id": 38, "market_ids": ["1"], "max_events": 1},
+        {"sport_id": 39, "market_ids": ["1"], "max_events": 1},
+        {"sport_id": 13, "market_ids": ["3"], "max_events": 1},
     ]
     assert report["status"] == "ingested"
     assert report["sport_ids"] == [4, 6, 38, 39, 13]
     assert report["sport"] == "basketball,ice_hockey,tennis,football"
     assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga"
-    assert report["events_received"] == 8
-    assert report["quotes_received"] == 60
-    assert report["data_points_billed"] == 84
+    assert report["events_received"] == 4
+    assert report["quotes_received"] == 30
+    assert report["data_points_billed"] == 42
     assert report["market_ids_used"] == ["1", "3"]
     assert report["sports_considered"] == 4
     assert len(report["snapshots"]) == 5
@@ -419,7 +419,7 @@ def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
 
 
 
-def test_sync_fetches_only_two_upcoming_events_per_core_sport(tmp_path):
+def test_sync_fetches_only_one_upcoming_event_per_core_sport(tmp_path):
     connection = connect(":memory:")
     calls = []
 
@@ -457,20 +457,20 @@ def test_sync_fetches_only_two_upcoming_events_per_core_sport(tmp_path):
     usage_path = tmp_path / "usage.json"
     report = sync(
         connection=connection, api_key="secret", now=NOW,
-        sport_id=4, market_ids=["1", "3"], max_events=2,
+        sport_id=4, market_ids=["1", "3"], max_events=1,
         client=client, usage_path=usage_path, sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
-    assert report["event_ids"] == ["event-1", "event-2"]
-    assert report["events_received"] == 2
-    assert report["quotes_received"] == 18
-    assert report["data_points_billed"] == 28
-    assert report["requests_made"] == 5
-    assert [request.url.path.rsplit("/", 1)[-1] for request in calls[-2:]] == ["event-1", "event-2"]
+    assert report["event_ids"] == ["event-1"]
+    assert report["events_received"] == 1
+    assert report["quotes_received"] == 9
+    assert report["data_points_billed"] == 14
+    assert report["requests_made"] == 4
+    assert [request.url.path.rsplit("/", 1)[-1] for request in calls[-1:]] == ["event-1"]
     usage = json.loads(usage_path.read_text())
-    assert usage["daily_datapoints"] == 28
-    assert usage["monthly_datapoints"] == 28
-    assert usage["requests"] == 5
+    assert usage["daily_datapoints"] == 14
+    assert usage["monthly_datapoints"] == 14
+    assert usage["requests"] == 4
     client.close()
     connection.close()
 
