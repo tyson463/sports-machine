@@ -1,4 +1,4 @@
-"""PinnFeed REST ingestion for the configured soccer + tennis Free plan."""
+"""PinnFeed REST ingestion for the configured basketball + ice-hockey Free plan."""
 from datetime import datetime, timezone
 import json
 import os
@@ -170,16 +170,48 @@ def sync(*, connection=None, api_key=None, now=None):
         return {"provider": PROVIDER, "status": "not_configured", "requests_made": 0}
     owns_connection = connection is None
     connection = connection or connect()
+    requests_made = 0
     try:
-        # Free PinnFeed permits two selected sports. Football/tennis are
-        # already covered by PinnFeed/other providers; reserve these slots
-        # for the two weakest sports in the current production feed.
-        params = urlencode({"sport": "soccer,tennis", "market": "moneyline,spread,total", "main": "true", "live": "false", "limit": 500})
+        # Free PinnFeed permits two selected sports in the account dashboard.
+        # Football/tennis already have broader coverage; reserve these slots for
+        # basketball and hockey (PinnFeed's REST slug for ice hockey).
+        sports_request = Request(f"{BASE_URL}/sports", headers={"Accept": "application/json", "x-api-key": api_key})
+        try:
+            with urlopen(sports_request, timeout=15) as response:
+                sports_payload = json.loads(response.read().decode("utf-8"))
+            requests_made += 1
+        except HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:250]
+            raise RuntimeError(f"PinnFeed sports preflight HTTP {error.code}: {detail}") from None
+        except (URLError, TimeoutError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"PinnFeed sports preflight failed: {type(error).__name__}") from None
+        sports = sports_payload.get("sports") if isinstance(sports_payload, dict) else None
+        if not isinstance(sports, list):
+            raise RuntimeError("PinnFeed sports preflight returned no sports list")
+        sports_in_plan = sorted({
+            str(item.get("slug") or "").lower()
+            for item in sports
+            if isinstance(item, dict) and item.get("inPlan") is True
+        })
+        required_sports = {"basketball", "hockey"}
+        if not required_sports.issubset(set(sports_in_plan)):
+            return {
+                "provider": PROVIDER,
+                "status": "target_sports_not_in_plan",
+                "required_sports": sorted(required_sports),
+                "sports_in_plan": sports_in_plan,
+                "requests_made": requests_made,
+                "events_inserted": 0,
+                "quotes_inserted": 0,
+            }
+
+        params = urlencode({"sport": "basketball,hockey", "market": "moneyline,spread,total", "main": "true", "live": "false", "limit": 500})
         request = Request(f"{BASE_URL}/odds?{params}", headers={"Accept": "application/json", "x-api-key": api_key})
         try:
             with urlopen(request, timeout=20) as response:
                 payload = json.loads(response.read().decode("utf-8"))
                 delay = response.headers.get("X-Data-Delay-Seconds")
+            requests_made += 1
         except HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")[:250]
             raise RuntimeError(f"PinnFeed HTTP {error.code}: {detail}") from None
@@ -193,17 +225,19 @@ def sync(*, connection=None, api_key=None, now=None):
                 "provider": PROVIDER,
                 "status": "free_plan_delay_not_confirmed",
                 "data_delay_seconds": data_delay_seconds,
-                "requests_made": 1,
+                "sports_in_plan": sports_in_plan,
+                "requests_made": requests_made,
                 "events_inserted": 0,
                 "quotes_inserted": 0,
             }
         report = ingest_payload(connection, payload, now=now)
         report["data_delay_seconds"] = data_delay_seconds
-        report["requests_made"] = 1
+        report["sports_in_plan"] = sports_in_plan
+        report["requests_made"] = requests_made
         report["status"] = "ingested" if report["quotes_inserted"] else "no_eligible_quotes"
         return report
     except Exception as error:
-        return {"provider": PROVIDER, "status": "provider_error", "error": str(error)[:400], "requests_made": 1, "quotes_inserted": 0}
+        return {"provider": PROVIDER, "status": "provider_error", "error": str(error)[:400], "requests_made": requests_made, "quotes_inserted": 0}
     finally:
         if owns_connection:
             connection.close()
