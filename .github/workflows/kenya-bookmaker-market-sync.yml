@@ -11,6 +11,8 @@ on:
       - "kenya_bookmaker_sync.py"
       - "sportybet_sync.py"
       - "event_identity.py"
+      - "betpawa_direct_booking.py"
+      - "tests/test_betpawa_direct_booking.py"
       - "tests/test_event_identity.py"
       - "tests/test_kenya_bookmaker_sync.py"
       - "tests/test_sportybet_sync.py"
