@@ -26,6 +26,7 @@ on:
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
+      - "therundown_sync.py"
 
 permissions:
   contents: write
