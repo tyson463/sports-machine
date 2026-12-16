@@ -313,25 +313,29 @@ def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
     assert "ATTEMPT_BOOKING_CODE" not in workflow
 
 
-def test_manual_booking_runs_can_publish_ten_codes_but_schedule_stays_single_message():
+def test_manual_provider_run_allows_ten_but_one_shot_stays_single_message():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
     provider = (root / "provider-sync.yml").read_text(encoding="utf-8")
     one_shot = (root / "one-shot-booking-code.yml").read_text(encoding="utf-8")
     assert "inputs.attempt_booking_code == true && '10' || '1'" in provider
-    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "10"' in one_shot
+    assert 'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"' in provider
+    assert "MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ inputs.attempt_booking_code == true && '10' || '1' }}" in provider
+    assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in one_shot
+    assert 'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"' in one_shot
 
 
-def test_booking_code_workflows_allow_ten_manual_attempts_per_run():
+def test_booking_code_workflow_caps_match_manual_and_scheduled_safety_policy():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
-    for filename in (
-        "provider-sync.yml",
-        "continuous-slip-builder.yml",
-        "one-shot-booking-code.yml",
-        "retry-booking-from-candidate-artifact.yml",
-    ):
+    expected_caps = {
+        "provider-sync.yml": "10",
+        "continuous-slip-builder.yml": "1",
+        "one-shot-booking-code.yml": "1",
+        "retry-booking-from-candidate-artifact.yml": "10",
+    }
+    for filename, cap in expected_caps.items():
         workflow = (root / filename).read_text(encoding="utf-8")
-        assert 'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"' in workflow
+        assert f'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "{cap}"' in workflow
