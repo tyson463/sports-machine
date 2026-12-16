@@ -61,10 +61,10 @@ PROVIDERS = (
         display_name="MyBetCode",
         role="booking_engine",
         independence_group="mybetcode",
-        env_enabled="ATTEMPT_BOOKING_CODE",
+        env_enabled="MYBETCODE_LIVE_BOOKING_ENABLED",
         env_credentials=("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS"),
         sports=frozenset({"football", "soccer", "basketball"}),
-        notes="Independent API; current adapter supports football and basketball only.",
+        notes="Live-key gate required; free API tier is test-mode only; adapter supports football and basketball only.",
     ),
     ProviderSpec(
         provider_id="betpawa_direct_ke",
