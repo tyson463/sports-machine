@@ -451,35 +451,41 @@ def _attempt_booking_code(slip, blocked_keys=None, cooldowns=None):
     if not _booking_is_verified(booking) and not (
         isinstance(booking, dict) and booking.get("stop_run") is True
     ):
-        mybetcode_keys = _configured_api_keys("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS")
-        if not mybetcode_keys:
-            failures.append({"provider": "MyBetCode", "error": "API key is not configured."})
+        if os.getenv("MYBETCODE_LIVE_BOOKING_ENABLED", "false").strip().lower() != "true":
+            failures.append({
+                "provider": "MyBetCode",
+                "error": "Live booking is disabled: the configured API Free plan supports test-mode keys only.",
+            })
         else:
-            from booking_provider_adapters import MyBetCodeProvider
-            provider_adapter = MyBetCodeProvider()
-            for key in mybetcode_keys:
-                key_id = _booking_key_id(key)
-                if key in blocked_keys["MyBetCode"]:
-                    failures.append({
-                        "provider": "MyBetCode",
-                        "key_id": key_id,
-                        "skip_reason": "blocked_after_provider_response_in_this_run",
-                        "error": "Key was blocked after an earlier provider response; no repeat request attempted.",
-                    })
-                    continue
-                attempt = provider_adapter.create_booking_code(slip, key)
-                if attempt.verified:
-                    booking = dict(attempt.booking)
-                    break
-                safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
-                failures.append({"provider": "MyBetCode", "error": safe_error})
-                if attempt.stop_fallback:
-                    booking = {"verified": False, "error": safe_error, "stop_run": True}
-                    break
-                if any(marker in safe_error for marker in (
-                    "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
-                )):
-                    blocked_keys["MyBetCode"].add(key)
+            mybetcode_keys = _configured_api_keys("MYBETCODE_API_KEY", "MYBETCODE_API_KEYS")
+            if not mybetcode_keys:
+                failures.append({"provider": "MyBetCode", "error": "API key is not configured."})
+            else:
+                from booking_provider_adapters import MyBetCodeProvider
+                provider_adapter = MyBetCodeProvider()
+                for key in mybetcode_keys:
+                    key_id = _booking_key_id(key)
+                    if key in blocked_keys["MyBetCode"]:
+                        failures.append({
+                            "provider": "MyBetCode",
+                            "key_id": key_id,
+                            "skip_reason": "blocked_after_provider_response_in_this_run",
+                            "error": "Key was blocked after an earlier provider response; no repeat request attempted.",
+                        })
+                        continue
+                    attempt = provider_adapter.create_booking_code(slip, key)
+                    if attempt.verified:
+                        booking = dict(attempt.booking)
+                        break
+                    safe_error = _safe_booking_error(RuntimeError(attempt.error or attempt.status.value))
+                    failures.append({"provider": "MyBetCode", "error": safe_error})
+                    if attempt.stop_fallback:
+                        booking = {"verified": False, "error": safe_error, "stop_run": True}
+                        break
+                    if any(marker in safe_error for marker in (
+                        "HTTP 401", "HTTP 403", "HTTP 429", "Rate limit exceeded",
+                    )):
+                        blocked_keys["MyBetCode"].add(key)
 
     # Optional free-tier fan-out: convert a verified SportyBet code to Melbet.
     # Check remaining quota before the single conversion POST; reject partial conversions.
