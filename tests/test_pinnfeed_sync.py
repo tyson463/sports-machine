@@ -134,3 +134,66 @@ def test_pinnfeed_maps_challenger_and_wta_125_to_shared_competitions():
         "tennis", "wta_tour"
     )
 
+
+
+
+def test_pinnfeed_normalizes_basketball_and_hockey_free_sports():
+    from pinnfeed_sync import normalize_snapshot
+
+    now, payload = sample_payload()
+    updated = (now - timedelta(minutes=2)).isoformat()
+    cutoff = (now + timedelta(hours=3)).isoformat()
+    start = (now + timedelta(hours=4)).isoformat()
+
+    payload["events"].extend([
+        {
+            "id": 3003, "sport": "basketball",
+            "league": {"id": 3, "name": "NBA", "group": "USA"},
+            "home": "Boston Celtics", "away": "New York Knicks", "startTime": start,
+            "live": False,
+            "markets": [
+                {"type": "moneyline", "main": True, "live": False, "cutoffAt": cutoff,
+                 "updatedAt": updated, "line": None,
+                 "outcomes": [{"name": "home", "decimal": 1.8}, {"name": "away", "decimal": 2.0}]},
+                {"type": "spread", "main": True, "live": False, "cutoffAt": cutoff,
+                 "updatedAt": updated, "line": -4.5,
+                 "outcomes": [{"name": "home", "decimal": 1.9}, {"name": "away", "decimal": 1.9}]},
+                {"type": "total", "main": True, "live": False, "cutoffAt": cutoff,
+                 "updatedAt": updated, "line": 220.5,
+                 "outcomes": [{"name": "over", "decimal": 1.9, "points": 220.5},
+                              {"name": "under", "decimal": 1.9, "points": 220.5}]},
+            ],
+        },
+        {
+            "id": 4004, "sport": "hockey",
+            "league": {"id": 4, "name": "National Hockey League", "group": "North America"},
+            "home": "Toronto Maple Leafs", "away": "Montreal Canadiens", "startTime": start,
+            "live": False,
+            "markets": [
+                {"type": "moneyline", "main": True, "live": False, "cutoffAt": cutoff,
+                 "updatedAt": updated, "line": None,
+                 "outcomes": [{"name": "home", "decimal": 1.7}, {"name": "away", "decimal": 2.1}]},
+                {"type": "spread", "main": True, "live": False, "cutoffAt": cutoff,
+                 "updatedAt": updated, "line": -1.5,
+                 "outcomes": [{"name": "home", "decimal": 2.0}, {"name": "away", "decimal": 1.8}]},
+                {"type": "total", "main": True, "live": False, "cutoffAt": cutoff,
+                 "updatedAt": updated, "line": 6.5,
+                 "outcomes": [{"name": "over", "decimal": 1.9, "points": 6.5},
+                              {"name": "under", "decimal": 1.9, "points": 6.5}]},
+            ],
+        },
+    ])
+
+    result = normalize_snapshot(payload, now=now)
+    added_events = [row for row in result["events"] if row["sport"] in {"basketball", "ice_hockey"}]
+    added_quotes = [row for row in result["quotes"] if row["sport"] in {"basketball", "ice_hockey"}]
+    assert {(row["sport"], row["competition_id"]) for row in added_events} == {
+        ("basketball", "nba"), ("ice_hockey", "nhl")
+    }
+    assert {row["market"] for row in added_quotes if row["sport"] == "basketball"} == {
+        "moneyline", "spread", "game_totals"
+    }
+    assert {row["market"] for row in added_quotes if row["sport"] == "ice_hockey"} == {
+        "moneyline", "puck_line", "game_totals"
+    }
+    assert all(row["bookmaker"] == "pinnacle" for row in added_quotes)
