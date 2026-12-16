@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      TENNIS_API_RAPIDAPI_KEY: \${{ secrets.TENNIS_API_RAPIDAPI_KEY }}
+      TENNIS_API_RAPIDAPI_KEY: ${{ secrets.TENNIS_API_RAPIDAPI_KEY }}
       TENNIS_API_USAGE_FILE: tennis_api_usage.json
       TENNIS_API_REPORT_FILE: tennis_api_report.json
       SPORTS_MARKET_DB: sports_market_data.sqlite3
@@ -54,7 +54,7 @@ jobs:
           from pathlib import Path
           report = json.loads(Path("tennis_api_report.json").read_text())
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("has_data=%s\\n" % ("true" if report.get("quotes_received", 0) else "false"))
+              output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
           print("Tennis API status:", report.get("status"))
           print("Fresh Marathonbet quotes:", report.get("quotes_received", 0))
           print("Daily requests remaining:", report.get("requests_remaining", 0))
