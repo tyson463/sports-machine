@@ -107,7 +107,7 @@ jobs:
         run: |
           if [ -z "$MOVIODDS_API_KEY" ]; then
             echo "has_data=false" >> "$GITHUB_OUTPUT"
-            printf '%s\\n' '{"provider":"moviodds","status":"not_configured","events_received":0,"quotes_received":0}' > moviodds_sync.json
+            printf '%s\n' '{"provider":"moviodds","status":"not_configured","events_received":0,"quotes_received":0}' > moviodds_sync.json
             echo "MoviOdds key absent; TheRundown refresh can continue independently."
             exit 0
           fi
@@ -119,11 +119,13 @@ jobs:
           print("MoviOdds status:", report.get("status"))
           print("MoviOdds events:", report.get("events_received", 0))
           print("MoviOdds bet365 quotes:", report.get("quotes_received", 0))
+          if report.get("status") != "completed":
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  output.write("has_data=false\n")
+              raise SystemExit("MoviOdds all-sports refresh did not complete.")
           has_data = int(report.get("events_received", 0)) > 0 or int(report.get("quotes_received", 0)) > 0
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("has_data=%s\\n" % ("true" if has_data else "false"))
-          if report.get("status") != "completed":
-              raise SystemExit("MoviOdds all-sports refresh did not complete.")
+              output.write("has_data=%s\n" % ("true" if has_data else "false"))
           PY
 
       - name: Transfer fresh observations to production
@@ -138,7 +140,7 @@ jobs:
           print("Events:", report.get("events_received", 0))
           print("Quotes transferred:", report.get("quotes_received", 0))
           if report.get("status") != "completed":
-              raise SystemExit("Fresh TheRundown observations were not transferred.")
+              raise SystemExit("Fresh provider observations were not transferred.")
           PY
 
       - name: Persist free-tier usage ledger independently of booking and Telegram
