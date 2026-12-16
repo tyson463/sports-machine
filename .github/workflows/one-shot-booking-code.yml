@@ -103,38 +103,26 @@ jobs:
         if: vars.ODDSPAPI_ENABLED != 'true'
         run: echo "OddsPapi is disabled by default; no exhausted-quota request was made."
 
-      - name: Automatic provider failover — PinnFeed and free SportyBet
+      - name: Refresh free SportyBet Kenya quotes as provider fallback
         id: provider_failover
         env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
-          PINNFEED_SYNC_REPORT: pinnfeed_sync.json
           SPORTYBET_SYNC_REPORT: sportybet_sync_report.json
         run: |
           set -uo pipefail
+          python sportybet_sync.py || true
           python - <<'PY'
-          import json, os, subprocess, sys
+          import json
           from pathlib import Path
-          reports = []
-          if os.getenv("PINNFEED_KEY", "").strip():
-              result = subprocess.run([sys.executable, "pinnfeed_sync.py"], check=False)
-              path = Path("pinnfeed_sync.json")
-              if path.exists():
-                  report = json.loads(path.read_text())
-                  report["provider"] = "pinnfeed"
-                  reports.append(report)
-              print("PinnFeed fallback process exit:", result.returncode)
-          else:
-              reports.append({"provider": "pinnfeed", "status": "not_configured", "quotes_inserted": 0})
-          result = subprocess.run([sys.executable, "sportybet_sync.py"], check=False)
           path = Path("sportybet_sync_report.json")
-          if path.exists():
-              reports.append(json.loads(path.read_text()))
-          print("SportyBet fallback process exit:", result.returncode)
-          Path("provider_failover_report.json").write_text(json.dumps(reports, indent=2))
-          for report in reports:
-              print("Fallback provider:", report.get("provider"), "status:", report.get("status"),
-                    "quotes:", report.get("quotes_inserted", report.get("quotes_received", 0)))
+          report = json.loads(path.read_text()) if path.exists() else {
+              "provider": "sportybet", "status": "no_report", "quotes_inserted": 0
+          }
+          Path("provider_failover_report.json").write_text(json.dumps([report], indent=2))
+          print("SportyBet fallback status:", report.get("status"),
+                "quotes:", report.get("quotes_inserted", report.get("quotes_received", 0)))
+          if report.get("status") not in {"ingested", "no_eligible_quotes"}:
+              raise SystemExit("Free SportyBet fallback did not complete.")
           PY
 
       - name: Transfer refreshed events and quotes into existing PostgreSQL
@@ -294,7 +282,6 @@ jobs:
             deployed_storage_health.json
             automatic_multi_sport_slips.json
             provider_failover_report.json
-            pinnfeed_sync.json
             sportybet_sync_report.json
             telegram_slip_delivery.json
           if-no-files-found: warn

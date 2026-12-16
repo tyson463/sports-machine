@@ -1,7 +1,7 @@
 name: Sports Machine Continuous Slip Builder
 
 on:
-  # Daily EAT midnight refresh: PinnFeed, SportyBet, TheRundown, then slip generation.
+  # Daily EAT midnight refresh: SportyBet and TheRundown, then slip generation.
   schedule:
     - cron: "5 21 * * *"
   # A single controlled run when this workflow's own authorization wiring changes.
@@ -99,110 +99,6 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "Telegram credentials are missing; no publication will be attempted."
           fi
-
-      - name: Check PinnFeed credential and dedicated egress
-        id: pinnfeed_credentials
-        env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
-        shell: bash
-        run: |
-          if [ -n "$PINNFEED_KEY" ]; then
-            echo "key_present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "key_present=false" >> "$GITHUB_OUTPUT"
-          fi
-          if [ -n "$PINNFEED_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "PinnFeed key and dedicated egress proxy are configured."
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            if [ -z "$PINNFEED_KEY" ]; then
-              echo "PinnFeed key is absent."
-            else
-              echo "Dedicated egress proxy is absent; a single bounded refresh will be attempted from the production service egress."
-            fi
-          fi
-
-      - name: Refresh PinnFeed basketball and ice hockey quotes through dedicated egress
-        id: pinnfeed_refresh
-        if: steps.pinnfeed_credentials.outputs.configured == 'true' && ((github.event_name == 'schedule' && github.event.schedule == '5 21 * * *') || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh'))
-        continue-on-error: true
-        env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
-          SPORTS_MARKET_DB: sports_market_data.sqlite3
-          PINNFEED_SYNC_REPORT: pinnfeed_sync.json
-        run: |
-          python pinnfeed_sync.py
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          report = json.loads(Path("pinnfeed_sync.json").read_text())
-          print("PinnFeed sync: status=%s; events_inserted=%s; quotes_inserted=%s; skipped=%s" % (
-              report.get("status"), report.get("events_inserted", 0),
-              report.get("quotes_inserted", 0), report.get("skipped", {})))
-          if report.get("status") not in {"ingested", "no_eligible_quotes"}:
-              raise SystemExit("PinnFeed refresh did not complete; inspect pinnfeed_sync.json for the sanitized provider error.")
-          PY
-
-      - name: Push fresh PinnFeed observations to production
-        if: steps.pinnfeed_refresh.outcome == 'success' && ((github.event_name == 'schedule' && github.event.schedule == '5 21 * * *') || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh'))
-        env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-          SPORTS_MARKET_DB: sports_market_data.sqlite3
-          QUOTE_FRESHNESS_MINUTES: "15"
-          SPORTS_MACHINE_PUSH_REPORT: pinnfeed_push.json
-        run: python push_provider_data.py
-
-      - name: Refresh PinnFeed through production service egress when proxy is unavailable
-        id: pinnfeed_render_refresh
-        if: steps.pinnfeed_credentials.outputs.key_present == 'true' && steps.pinnfeed_credentials.outputs.configured != 'true' && ((github.event_name == 'schedule' && github.event.schedule == '5 21 * * *') || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh'))
-        continue-on-error: true
-        env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-          PINNFEED_RENDER_SYNC_REPORT: pinnfeed_render_sync.json
-        run: |
-          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 60 \
-            -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
-            -H "X-PinnFeed-Key: $PINNFEED_KEY" \
-            -H "Content-Type: application/json" \
-            --data '{}' \
-            "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
-            -o "$PINNFEED_RENDER_SYNC_REPORT")
-          echo "PinnFeed production refresh HTTP status: $http_status"
-          export PINNFEED_RENDER_HTTP_STATUS="$http_status"
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          report = json.loads(Path(os.environ["PINNFEED_RENDER_SYNC_REPORT"]).read_text())
-          status = int(os.environ["PINNFEED_RENDER_HTTP_STATUS"])
-          if status >= 400:
-              detail = report.get("detail", report)
-              print("PinnFeed production-egress provider error: %s" % str(detail)[:700])
-              raise SystemExit("Production-egress PinnFeed refresh did not complete.")
-          print("PinnFeed production-egress refresh: status=%s; events_inserted=%s; quotes_inserted=%s" % (
-              report.get("status"), report.get("events_inserted", 0), report.get("quotes_inserted", 0)))
-          if report.get("status") not in {"ingested", "no_eligible_quotes"}:
-              raise SystemExit("Production-egress PinnFeed refresh did not complete.")
-          PY
-
-      - name: Upload PinnFeed sync and transfer diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pinnfeed-refresh-report
-          path: |
-            pinnfeed_sync.json
-            pinnfeed_push.json
-            pinnfeed_render_sync.json
-          if-no-files-found: warn
-          retention-days: 14
 
       - name: Refresh free SportyBet Kenya multi-market quotes into shared storage
         id: sportybet_sync
@@ -820,6 +716,5 @@ jobs:
             therundown_push.json
             therundown_usage.json
             daily_slip_queue.json
-            pinnfeed_refresh.json
           if-no-files-found: warn
           retention-days: 30
