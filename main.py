@@ -119,33 +119,35 @@ def configuration_message():
         "service": "Sports Machine",
         "configuration_status": "configured_pending_live_run_verification",
         "message": (
-            "Sports Machine attempts a PinnFeed football and tennis refresh every 15 minutes when available "
-            "and generates unapproved slip proposals every 15 minutes from eligible stored quotes. "
-            "Provider refresh failures do not stop slip generation."
+            "Sports Machine ingests market data through the configured quota-protected provider workflows "
+            "and generates unapproved 2–3 leg slip proposals from fresh, eligible stored quotes. "
+            "PinnFeed has been retired and is not an active provider."
         ),
         "schedule": {
             "provider_refresh": {
-                "frequency": "PinnFeed best-effort every 15 minutes; other providers retain quota-safe schedules",
+                "frequency": "provider-specific scheduled or explicitly requested refreshes",
                 "quota_protected": True,
                 "failure_blocks_slip_generation": False,
             },
             "slip_generation": {
                 "frequency": "every_15_minutes",
-                "maximum_quote_age_minutes": 360,
+                "maximum_quote_age_minutes": 15,
                 "timezone": "UTC",
             },
         },
         "slip_generation": {
             "horizon_hours": 72,
-            "max_quote_age_minutes": 360,
+            "max_quote_age_minutes": 15,
             "minimum_bookmakers": 3,
             "markets": "sport-specific supported mapped markets",
-            "combined_odds_range": [2.50, 3.00],
+            "combined_odds_range": [2.50, 3.49],
+            "legs_per_slip": [2, 3],
             "requires_eligible_stored_quotes": True,
         },
         "provider_scope": {
-            "configured_providers": ["The Odds API (quota gated)", "OddsPapi (quota gated)", "PinnFeed (soccer and tennis best effort)"],
+            "configured_providers": ["TheRundown", "MoviOdds", "OddsPapi (when credential is configured)", "BetPawa Kenya", "SportyBet Kenya", "free tennis API (when credential is configured)"],
             "competition_mapping_required": True,
+            "retired_providers": ["PinnFeed"],
             "api_sports": "not_enabled_without_dedicated_egress_and_credentials",
         },
         "safety": {
@@ -304,23 +306,11 @@ def sync_pinnfeed_provider(
     authorization: str = Header(default=""),
     pinnfeed_key: str = Header(default="", alias="X-PinnFeed-Key"),
 ):
-    """Refresh configured PinnFeed sports from the service egress IP; never log the key."""
-    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
-    scheme, _, supplied_token = authorization.partition(" ")
-    if not expected_token:
-        raise HTTPException(status_code=503, detail="Provider ingestion is not configured.")
-    if scheme.lower() != "bearer" or not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
-        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
-    if not pinnfeed_key.strip():
-        raise HTTPException(status_code=422, detail="PinnFeed key is required.")
-    from pinnfeed_sync import sync
-    result = sync(api_key=pinnfeed_key)
-    if result.get("status") == "provider_error":
-        raise HTTPException(status_code=502, detail={
-            "provider": "pinnfeed",
-            "message": result.get("error", "Provider request failed."),
-        })
-    return result
+    """Retired endpoint: PinnFeed is no longer an approved Sports Machine provider."""
+    raise HTTPException(
+        status_code=410,
+        detail="PinnFeed integration has been retired. Use an active configured provider instead.",
+    )
 
 
 @app.post("/sports/providers/sportybet/sync")
