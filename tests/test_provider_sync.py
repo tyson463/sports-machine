@@ -296,22 +296,33 @@ def test_one_shot_and_retry_booking_workflows_require_manual_credit_approval():
     assert "run-id: ${{ inputs.candidate_run_id }}" in retry
 
 
-def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
+def test_moviodds_manual_refresh_uses_the_core_workflow_cadence_and_never_books():
     from pathlib import Path
 
-    workflow = (
-        Path(__file__).resolve().parents[1]
-        / ".github" / "workflows" / "moviodds-nba-refresh.yml"
-    ).read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    manual_workflow = (root / "moviodds-nba-refresh.yml").read_text(encoding="utf-8")
+    core_workflow = (root / "therundown-core-refresh.yml").read_text(encoding="utf-8")
+    builder_workflow = (root / "continuous-slip-builder.yml").read_text(encoding="utf-8")
 
-    assert 'cron: "*/15 * * * *"' in workflow
-    assert "group: sports-machine-moviodds-refresh" in workflow
-    assert "python moviodds_sync.py" in workflow
-    assert '{"NBA":"nba","Euroleague":"euroleague","NCAAB":"ncaa_mens","WNCAAB":"ncaa_womens"}' in workflow
-    assert "python push_provider_data.py" in workflow
-    assert 'QUOTE_FRESHNESS_MINUTES: "15"' in workflow
-    assert "telegram_slip_publisher.py" not in workflow
-    assert "ATTEMPT_BOOKING_CODE" not in workflow
+    # Exactly one scheduled all-sports MoviOdds request per 15-minute core cycle.
+    assert 'cron: "*/15 * * * *"' not in manual_workflow
+    assert 'cron: "*/15 * * * *"' in core_workflow
+    assert "workflow_dispatch:" in manual_workflow
+    assert "group: sports-machine-moviodds-refresh" in manual_workflow
+    assert "python moviodds_sync.py" in manual_workflow
+    assert '{"NBA":"nba","Euroleague":"euroleague","NCAAB":"ncaa_mens","WNCAAB":"ncaa_womens"}' in manual_workflow
+    assert "python push_provider_data.py" in manual_workflow
+    assert 'QUOTE_FRESHNESS_MINUTES: "15"' in manual_workflow
+    assert "telegram_slip_publisher.py" not in manual_workflow
+    assert "ATTEMPT_BOOKING_CODE" not in manual_workflow
+
+    # The core owner refreshes TheRundown and MoviOdds before one shared transfer;
+    # the slip builder consumes that data without making a duplicate MoviOdds call.
+    assert "MOVIODDS_API_KEY: \${{ secrets.MOVIODDS_API_KEY }}" in core_workflow
+    assert "Refresh free MoviOdds all-sports board before proposal generation" in core_workflow
+    assert "steps.sync.outputs.has_data == 'true' || steps.moviodds.outputs.has_data == 'true'" in core_workflow
+    assert "python push_provider_data.py" in core_workflow
+    assert "Refresh free MoviOdds all-sports" not in builder_workflow
 
 
 def test_manual_booking_runs_publish_one_code_and_schedule_stays_single_message():
