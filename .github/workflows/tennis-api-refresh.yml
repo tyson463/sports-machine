@@ -17,9 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      TENNIS_API_RAPIDAPI_KEY: \${{ secrets.TENNIS_API_RAPIDAPI_KEY }}
+      TENNIS_API_RAPIDAPI_KEY: ${{ secrets.TENNIS_API_RAPIDAPI_KEY }}
       TENNIS_API_USAGE_FILE: tennis_api_usage.json
       TENNIS_API_REPORT_FILE: tennis_api_report.json
+      SPORTS_MARKET_DB: sports_market_data.sqlite3
+      SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+      SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+      QUOTE_FRESHNESS_MINUTES: "15"
+      SPORTS_MACHINE_PUSH_REPORT: tennis_api_push.json
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,14 +46,45 @@ jobs:
           fi
 
       - name: Refresh tennis odds from the free API
-        run: python tennis_api_sync.py
+        id: sync
+        run: |
+          python tennis_api_sync.py
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path("tennis_api_report.json").read_text())
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
+          print("Tennis API status:", report.get("status"))
+          print("Fresh Marathonbet quotes:", report.get("quotes_received", 0))
+          print("Daily requests remaining:", report.get("requests_remaining", 0))
+          if report.get("status") == "provider_error":
+              raise SystemExit("Tennis API refresh failed; inspect the sanitized report.")
+          PY
+
+      - name: Transfer fresh tennis quotes to production
+        if: steps.sync.outputs.has_data == 'true'
+        run: |
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("tennis_api_push.json").read_text())
+          print("Tennis production transfer:", report.get("status"))
+          print("Events transferred:", report.get("events_received", 0))
+          print("Quotes transferred:", report.get("quotes_received", 0))
+          if report.get("status") != "completed" or report.get("quotes_received", 0) <= 0:
+              raise SystemExit("Fresh tennis quotes were not transferred to production.")
+          PY
 
       - name: Upload sanitized refresh report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tennis-api-refresh-report
-          path: tennis_api_report.json
+          path: |
+            tennis_api_report.json
+            tennis_api_push.json
           if-no-files-found: ignore
           retention-days: 14
 
