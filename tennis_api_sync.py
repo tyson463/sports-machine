@@ -1,6 +1,7 @@
 """Free RapidAPI tennis odds ingestion with a conservative daily request cap."""
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from sports_market_store import connect, record_event, record_market_quote
 
 PROVIDER = "tennis_api_rapidapi"
 BOOKMAKER = "marathonbet"
+PINNACLE_BOOKMAKER = "pinnacle"
 BASE_URL = "https://tennis-api-atp-wta-itf.p.rapidapi.com/tennis/v2/upcoming/matches"
 RAPIDAPI_HOST = "tennis-api-atp-wta-itf.p.rapidapi.com"
 MAX_DAILY_REQUESTS = 48  # Free tier is 50/day; reserve two calls for recovery/manual checks.
@@ -72,6 +74,8 @@ def normalize_snapshot(payload, *, now=None, max_quote_age_minutes=MAX_QUOTE_AGE
     stats = {
         "invalid_matches": 0,
         "missing_marathonbet_odds": 0,
+        "missing_pinnacle_odds": 0,
+        "invalid_pinnacle_mapping": 0,
         "stale_odds": 0,
         "unmapped_competition": 0,
     }
@@ -119,34 +123,75 @@ def normalize_snapshot(payload, *, now=None, max_quote_age_minutes=MAX_QUOTE_AGE
             stats["stale_odds"] += 1
             continue
 
-        # The API documents player1.odd/player2.odd as Marathonbet prices.
+        # The schedule's player1/player2 prices are Marathonbet.
         if (
-            str(player1.get("oddBookmaker") or "").strip().casefold() != BOOKMAKER
-            or str(player2.get("oddBookmaker") or "").strip().casefold() != BOOKMAKER
+            str(player1.get("oddBookmaker") or "").strip().casefold() == BOOKMAKER
+            and str(player2.get("oddBookmaker") or "").strip().casefold() == BOOKMAKER
         ):
+            try:
+                odd1 = float(player1.get("odd"))
+                odd2 = float(player2.get("odd"))
+            except (TypeError, ValueError):
+                stats["missing_marathonbet_odds"] += 1
+            else:
+                if math.isfinite(odd1) and math.isfinite(odd2) and odd1 > 1 and odd2 > 1:
+                    for selection, price in ((player1_name, odd1), (player2_name, odd2)):
+                        quotes.append({
+                            "event_id": event_id,
+                            "competition_id": competition_id,
+                            "sport": "tennis",
+                            "market": "match_winner",
+                            "selection": selection,
+                            "odds": price,
+                            "provider": PROVIDER,
+                            "bookmaker": BOOKMAKER,
+                            "point": None,
+                            "captured_at": as_of.isoformat(),
+                        })
+                else:
+                    stats["missing_marathonbet_odds"] += 1
+        else:
             stats["missing_marathonbet_odds"] += 1
-            continue
 
+        # The API's odds object is Pinnacle. Map k1/k2 through id1_o/id2_o;
+        # the API warns that this order can differ from player1/player2.
+        pinnacle = match.get("odds") or {}
+        if (
+            not isinstance(pinnacle, dict)
+            or str(pinnacle.get("bookmaker") or "").strip().casefold() != PINNACLE_BOOKMAKER
+        ):
+            stats["missing_pinnacle_odds"] += 1
+            continue
         try:
-            odd1 = float(player1.get("odd"))
-            odd2 = float(player2.get("odd"))
+            k1 = float(pinnacle.get("k1"))
+            k2 = float(pinnacle.get("k2"))
         except (TypeError, ValueError):
-            stats["missing_marathonbet_odds"] += 1
+            stats["missing_pinnacle_odds"] += 1
             continue
-        if odd1 <= 1 or odd2 <= 1:
-            stats["missing_marathonbet_odds"] += 1
+        id1 = str(pinnacle.get("id1_o") or "")
+        id2 = str(pinnacle.get("id2_o") or "")
+        player1_id = str(player1.get("id") or "")
+        player2_id = str(player2.get("id") or "")
+        if not player1_id or not player2_id or {id1, id2} != {player1_id, player2_id}:
+            stats["invalid_pinnacle_mapping"] += 1
             continue
-
-        for selection, odds in ((player1_name, odd1), (player2_name, odd2)):
+        if not math.isfinite(k1) or not math.isfinite(k2) or k1 <= 1 or k2 <= 1:
+            stats["missing_pinnacle_odds"] += 1
+            continue
+        if id1 == player1_id:
+            pinnacle_prices = ((player1_name, k1), (player2_name, k2))
+        else:
+            pinnacle_prices = ((player1_name, k2), (player2_name, k1))
+        for selection, price in pinnacle_prices:
             quotes.append({
                 "event_id": event_id,
                 "competition_id": competition_id,
                 "sport": "tennis",
                 "market": "match_winner",
                 "selection": selection,
-                "odds": odds,
+                "odds": price,
                 "provider": PROVIDER,
-                "bookmaker": BOOKMAKER,
+                "bookmaker": PINNACLE_BOOKMAKER,
                 "point": None,
                 "captured_at": as_of.isoformat(),
             })
@@ -266,6 +311,10 @@ def sync(*, connection=None, api_key=None, now=None, client=None, usage_path=Non
         "events_inserted": sum(int(row.get("inserted", 0)) for row in event_rows),
         "quotes_received": len(normalized["quotes"]),
         "quotes_inserted": sum(int(row.get("inserted", 0)) for row in quote_rows),
+        "quotes_by_bookmaker": {
+            bookmaker: sum(1 for quote in normalized["quotes"] if quote["bookmaker"] == bookmaker)
+            for bookmaker in (BOOKMAKER, PINNACLE_BOOKMAKER)
+        },
         "skipped": normalized["stats"],
         "max_quote_age_minutes": MAX_QUOTE_AGE_MINUTES,
         "requests_remaining": max(0, MAX_DAILY_REQUESTS - usage["requests"]),

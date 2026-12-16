@@ -64,7 +64,8 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
           print("Tennis API status:", report.get("status"))
-          print("Fresh Marathonbet quotes:", report.get("quotes_received", 0))
+          print("Fresh tennis odds quotes:", report.get("quotes_received", 0))
+          print("Bookmaker quote counts:", report.get("quotes_by_bookmaker", {}))
           print("Daily requests remaining:", report.get("requests_remaining", 0))
           if report.get("status") == "provider_error":
               raise SystemExit("Tennis API refresh failed; inspect the sanitized report.")

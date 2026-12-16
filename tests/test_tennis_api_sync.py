@@ -25,22 +25,48 @@ def _payload(as_of="2026-12-16T06:49:00Z"):
                 "id": 22, "name": "Player Beta", "odd": "2.02",
                 "oddBookmaker": "Marathonbet",
             },
+            "odds": {
+                "bookmaker": "Pinnacle",
+                "id1_o": 22, "id2_o": 11,
+                "k1": 2.02, "k2": 1.91,
+            },
             "preMatchOdds": {"player1": 1.91, "player2": 2.02, "asOf": as_of, "updatedAt": None},
         }],
     }
 
 
-def test_normalize_snapshot_ingests_fresh_marathonbet_prices():
+def test_normalize_snapshot_ingests_fresh_marathonbet_and_pinnacle_prices():
     result = normalize_snapshot(_payload(), now=NOW)
     assert len(result["events"]) == 1
     assert result["events"][0]["sport"] == "tennis"
     assert result["events"][0]["competition_id"] == "atp_tour"
-    assert len(result["quotes"]) == 2
-    assert {row["bookmaker"] for row in result["quotes"]} == {"marathonbet"}
+    assert len(result["quotes"]) == 4
+    assert {row["bookmaker"] for row in result["quotes"]} == {"marathonbet", "pinnacle"}
     assert {row["market"] for row in result["quotes"]} == {"match_winner"}
     assert {row["selection"] for row in result["quotes"]} == {"Player Alpha", "Player Beta"}
     assert {row["captured_at"] for row in result["quotes"]} == {"2026-12-16T06:49:00+00:00"}
+    pinnacle = {row["selection"]: row["odds"] for row in result["quotes"] if row["bookmaker"] == "pinnacle"}
+    assert pinnacle == {"Player Alpha": 1.91, "Player Beta": 2.02}
 
+
+
+
+def test_normalize_snapshot_rejects_pinnacle_prices_with_unmatched_player_ids():
+    payload = _payload()
+    payload["matches"][0]["odds"]["id1_o"] = 999
+    result = normalize_snapshot(payload, now=NOW)
+    assert len(result["quotes"]) == 2
+    assert {row["bookmaker"] for row in result["quotes"]} == {"marathonbet"}
+    assert result["stats"]["invalid_pinnacle_mapping"] == 1
+
+
+def test_normalize_snapshot_keeps_marathonbet_when_pinnacle_is_unavailable():
+    payload = _payload()
+    payload["matches"][0].pop("odds")
+    result = normalize_snapshot(payload, now=NOW)
+    assert len(result["quotes"]) == 2
+    assert {row["bookmaker"] for row in result["quotes"]} == {"marathonbet"}
+    assert result["stats"]["missing_pinnacle_odds"] == 1
 
 def test_normalize_snapshot_rejects_stale_or_unstamped_odds():
     stale = normalize_snapshot(_payload("2026-12-16T06:30:00Z"), now=NOW)
@@ -87,7 +113,8 @@ def test_sync_ingests_one_request_and_persists_daily_usage(tmp_path):
     assert report["requests_made"] == 1
     assert report["requests_remaining"] == 47
     assert report["events_received"] == 1
-    assert report["quotes_received"] == 2
+    assert report["quotes_received"] == 4
+    assert report["quotes_by_bookmaker"] == {"marathonbet": 2, "pinnacle": 2}
     assert len(calls) == 1
     usage = json.loads(usage_path.read_text())
     assert usage == {"date_utc": "2026-12-16", "requests": 1}
