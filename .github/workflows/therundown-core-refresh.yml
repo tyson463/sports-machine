@@ -2,7 +2,8 @@ name: Sports Machine TheRundown Core-Sport Refresh
 
 on:
   # One quota-guarded NBA/NHL moneyline snapshot every 15 minutes, alternating sports.
-  # PinnFeed supplies fresh football/tennis; this feed supplies three-book basketball/hockey.
+  # Core rotation: NBA, NHL, WTA, ATP; one quota-guarded snapshot every 15 minutes.
+  # PinnFeed supplies football/tennis observations; TheRundown adds independent bookmakers.
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
