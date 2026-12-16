@@ -123,11 +123,10 @@ def canonical_event_id(sport, competition_id, participant_a, participant_b, star
     if normalized_sport == "tennis":
         participants = tuple(sorted(participants))
     # Tennis feeds can differ by many hours in their scheduled start estimate.
-    # Team-sport feeds can differ by 30-60 minutes; a two-hour bucket avoids
-    # splitting the same fixture across adjacent one-hour boundaries. A collision
-    # would still require the same sport, competition, ordered teams and time window.
-    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 2 * 3600
-    bucket = int((int(kickoff.timestamp()) + bucket_seconds // 2) // bucket_seconds)
+    # Team-sport feeds use a UTC-hour floor bucket: 00:00 and 00:30 stay together,
+    # while fixtures exactly an hour apart remain distinct (unlike a two-hour bucket).
+    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 3600
+    bucket = int(kickoff.timestamp()) // bucket_seconds
     values = (
         normalized_sport,
         str(competition_id or "").strip().lower(),
