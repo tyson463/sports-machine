@@ -36,13 +36,13 @@ SPORT_MAP = {
     "soccer": "football",
 }
 MARKET_MAP = {
-    "game": ("moneyline", "side"),
-    "game: to win": ("moneyline", "side"),
-    "to win": ("moneyline", "side"),
-    "to win match": ("moneyline", "side"),
-    "match winner": ("moneyline", "side"),
-    "full time result": ("moneyline", "side"),
-    "match odds": ("moneyline", "side"),
+    "game": "side",
+    "game: to win": "side",
+    "to win": "side",
+    "to win match": "side",
+    "match winner": "side",
+    "full time result": "side",
+    "match odds": "side",
 }
 
 
@@ -113,7 +113,15 @@ def _market_quote(match, raw, competition_id, sport, server_time):
     mapped = MARKET_MAP.get(group_name)
     if not mapped or raw.get("suspended") is True:
         return None
-    market, kind = mapped
+    kind = mapped
+    market = {
+        "football": "1x2",
+        "tennis": "match_winner",
+        "basketball": "moneyline",
+        "ice_hockey": "moneyline",
+    }.get(sport)
+    if not market:
+        return None
     group_id = str(raw.get("group_id") or "")
     group_status = match.get("group_status") or {}
     status = group_status.get(group_id) if isinstance(group_status, dict) else None
