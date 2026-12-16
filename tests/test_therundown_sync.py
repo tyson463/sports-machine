@@ -319,8 +319,28 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
     def fake_sync(**kwargs):
         calls.append(kwargs)
         sport_id = kwargs["sport_id"]
+        if sport_id == 39:
+            return {
+                "status": "no_events",
+                "sport_id": sport_id,
+                "sports_checked": 1,
+                "requests_made": 3,
+                "data_points_billed": 0,
+                "estimated_datapoints": 0,
+                "events_seen": 0,
+                "events_received": 0,
+                "events_inserted": 0,
+                "quotes_received": 0,
+                "quotes_inserted": 0,
+                "rejected_quotes": 0,
+                "bookmakers_received": [],
+                "market_ids_used": [],
+                "daily_datapoints_before": 0,
+                "monthly_datapoints_before": 0,
+                "daily_budget": 20_000,
+            }
         events = 2 if sport_id == 13 else 1
-        quotes = 9 if sport_id in (4, 6) else (6 if sport_id == 38 else 6)
+        quotes = 9 if sport_id in (4, 6) else 6
         points = 14 if sport_id in (4, 6) else (8 if sport_id == 38 else 16)
         return {
             "status": "ingested",
@@ -347,12 +367,13 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
         {"sport_id": 4, "market_ids": ["1", "3"], "max_events": 1},
         {"sport_id": 6, "market_ids": ["1", "3"], "max_events": 1},
         {"sport_id": 38, "market_ids": ["1"], "max_events": 1},
+        {"sport_id": 39, "market_ids": ["1"], "max_events": 1},
         {"sport_id": 13, "market_ids": ["3"], "max_events": 2},
     ]
     assert report["status"] == "ingested"
-    assert report["sport_ids"] == [4, 6, 38, 13]
+    assert report["sport_ids"] == [4, 6, 38, 39, 13]
     assert report["sport"] == "basketball,ice_hockey,tennis,football"
-    assert report["competition"] == "NBA,NHL,ATP Tour,Bundesliga"
+    assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga"
     assert report["events_received"] == 5
     assert report["quotes_received"] == 36
     assert report["data_points_billed"] == 52
