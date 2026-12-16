@@ -419,7 +419,7 @@ def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
 
 
 
-def test_sync_fetches_only_two_upcoming_events_per_core_sport(tmp_path):
+def test_sync_fetches_only_one_upcoming_event_per_core_sport(tmp_path):
     connection = connect(":memory:")
     calls = []
 
@@ -461,16 +461,16 @@ def test_sync_fetches_only_two_upcoming_events_per_core_sport(tmp_path):
         client=client, usage_path=usage_path, sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
-    assert report["event_ids"] == ["event-1", "event-2"]
-    assert report["events_received"] == 2
-    assert report["quotes_received"] == 18
-    assert report["data_points_billed"] == 28
-    assert report["requests_made"] == 5
-    assert [request.url.path.rsplit("/", 1)[-1] for request in calls[-2:]] == ["event-1", "event-2"]
+    assert report["event_ids"] == ["event-1"]
+    assert report["events_received"] == 1
+    assert report["quotes_received"] == 9
+    assert report["data_points_billed"] == 14
+    assert report["requests_made"] == 4
+    assert [request.url.path.rsplit("/", 1)[-1] for request in calls[-1:]] == ["event-1"]
     usage = json.loads(usage_path.read_text())
-    assert usage["daily_datapoints"] == 28
-    assert usage["monthly_datapoints"] == 28
-    assert usage["requests"] == 5
+    assert usage["daily_datapoints"] == 14
+    assert usage["monthly_datapoints"] == 14
+    assert usage["requests"] == 4
     client.close()
     connection.close()
 
