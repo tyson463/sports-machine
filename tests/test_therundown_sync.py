@@ -8,6 +8,7 @@ from sports_market_store import connect, list_market_quotes
 from sport_market_registry import COMPETITIONS
 from therundown_sync import (
     AFFILIATES,
+    CORE_ROTATION_COUNT,
     MARKET_BY_SPORT,
     SPORT_ROTATION,
     american_to_decimal,
@@ -93,6 +94,7 @@ def test_rotation_is_deterministic_and_competitions_are_registered():
     assert selected_sport(sport_id=4)[0][2] == "nba"
     assert selected_sport(rotation_index=2)[0][2] == "wta_tour"
     core_sports = {"basketball", "tennis", "ice_hockey", "football"}
+    assert CORE_ROTATION_COUNT == 18
     assert all(row[1] in core_sports for row in SPORT_ROTATION[:18])
     assert SPORT_ROTATION[0][2] == "nba"
     assert SPORT_ROTATION[1][2] == "nhl"

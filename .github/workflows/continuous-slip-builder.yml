@@ -570,6 +570,36 @@ jobs:
           echo "Could not persist publication ledger after five merge-and-push attempts."
           exit 1
 
+      - name: Persist TheRundown quota ledger independently of Telegram
+        if: always() && steps.therundown_sync.outcome != 'skipped'
+        shell: bash
+        run: |
+          if [ ! -f therundown_usage.json ]; then
+            echo "No TheRundown usage file was produced; no provider request was accounted in this run."
+            exit 0
+          fi
+          cp therundown_usage.json local_therundown_usage.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp local_therundown_usage.json therundown_usage.json
+            git add therundown_usage.json
+            if git diff --cached --quiet; then
+              echo "TheRundown quota ledger is already current."
+              exit 0
+            fi
+            git commit -m "Persist TheRundown free-tier quota ledger"
+            if git push origin HEAD:main; then
+              echo "TheRundown quota ledger persisted independently of Telegram."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Could not persist TheRundown quota ledger after five merge-and-push attempts."
+          exit 1
+
       - name: Write run summary
         if: always()
         env:
