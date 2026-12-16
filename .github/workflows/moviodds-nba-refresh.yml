@@ -1,9 +1,7 @@
 name: Sports Machine Multi-Sport bet365 Quote Refresh
 
 on:
-  # One documented MoviOdds all-sports board request every 15 minutes stays within its 5,000/month free tier.
-  schedule:
-    - cron: "*/15 * * * *"
+  # Manual recovery only; routine refresh is owned by the TheRundown core cadence.
   # Temporary one-time verification after the all-sports adapter change.
   # Verify registry-safe all-sports normalization.
   # Verify the Germany Bundesliga I football alias.

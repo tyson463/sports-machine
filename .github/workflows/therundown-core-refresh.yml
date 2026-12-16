@@ -38,12 +38,13 @@ jobs:
     timeout-minutes: 15
     env:
       THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
+      MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
       THERUNDOWN_MARKET_IDS: "1,3"
       SPORTS_MARKET_DB: sports_market_data.sqlite3
       THERUNDOWN_SYNC_REPORT: therundown_sync.json
       SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
       SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-      SPORTS_MACHINE_PUSH_REPORT: therundown_push.json
+      SPORTS_MACHINE_PUSH_REPORT: provider_push.json
       QUOTE_FRESHNESS_MINUTES: "15"
     steps:
       - name: Checkout repository
@@ -82,7 +83,7 @@ jobs:
           print("Sport:", report.get("sport"))
           print("Competition:", report.get("competition"))
           print("Status:", report.get("status"))
-          print("Events:", report.get("events_received", 0))
+          print("Events transferred:", report.get("events_received", 0))
           print("Fresh quotes:", report.get("quotes_received", 0))
           print("Estimated datapoints:", report.get("estimated_datapoints", 0))
           print("Billed datapoints:", report.get("data_points_billed", 0))
@@ -99,17 +100,43 @@ jobs:
               raise SystemExit("TheRundown refresh failed; inspect the sanitized report.")
           PY
 
+      - name: Refresh free MoviOdds all-sports board before proposal generation
+        id: moviodds
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ -z "$MOVIODDS_API_KEY" ]; then
+            echo "has_data=false" >> "$GITHUB_OUTPUT"
+            printf '%s\\n' '{"provider":"moviodds","status":"not_configured","events_received":0,"quotes_received":0}' > moviodds_sync.json
+            echo "MoviOdds key absent; TheRundown refresh can continue independently."
+            exit 0
+          fi
+          python moviodds_sync.py
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path("moviodds_sync.json").read_text())
+          print("MoviOdds status:", report.get("status"))
+          print("MoviOdds events:", report.get("events_received", 0))
+          print("MoviOdds bet365 quotes:", report.get("quotes_received", 0))
+          has_data = int(report.get("events_received", 0)) > 0 or int(report.get("quotes_received", 0)) > 0
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("has_data=%s\\n" % ("true" if has_data else "false"))
+          if report.get("status") != "completed":
+              raise SystemExit("MoviOdds all-sports refresh did not complete.")
+          PY
+
       - name: Transfer fresh observations to production
-        if: steps.sync.outputs.has_data == 'true'
+        if: steps.sync.outputs.has_data == 'true' || steps.moviodds.outputs.has_data == 'true'
         run: |
           python push_provider_data.py
           python - <<'PY'
           import json
           from pathlib import Path
-          report = json.loads(Path("therundown_push.json").read_text())
-          print("Production transfer:", report.get("status"))
+          report = json.loads(Path("provider_push.json").read_text())
+          print("Combined provider transfer:", report.get("status"))
           print("Events:", report.get("events_received", 0))
-          print("Quotes:", report.get("quotes_received", 0))
+          print("Quotes transferred:", report.get("quotes_received", 0))
           if report.get("status") != "completed":
               raise SystemExit("Fresh TheRundown observations were not transferred.")
           PY
@@ -151,7 +178,8 @@ jobs:
           name: therundown-core-refresh
           path: |
             therundown_sync.json
-            therundown_push.json
+            provider_push.json
+            moviodds_sync.json
             therundown_usage.json
           if-no-files-found: warn
           retention-days: 14
