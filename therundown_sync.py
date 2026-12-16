@@ -834,7 +834,7 @@ def _core_sport_for_slot(slot):
 
 
 def sync_core_set(*, sync_fn=None, now=None):
-    """Refresh the four code-target sports on every 15-minute core cycle.
+    """Refresh the four code-target sports on every 30-minute core cycle.
 
     NBA, NHL, ATP, WTA and Bundesliga each request up to two upcoming fixtures
     so independent providers can overlap on event identity within the free-tier budget.
