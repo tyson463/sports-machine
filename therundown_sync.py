@@ -749,6 +749,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                     })
                     return report
                 fetched_at = now - timedelta(seconds=delay_seconds)
+            fetched_at = now - timedelta(seconds=delay_seconds)
             report["data_delay_seconds"] = delay_seconds
             normalized = normalize_snapshot(
                 payload,
@@ -760,11 +761,12 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 now=now,
                 market_ids=market_ids,
             )
-            header_points = response.headers.get("X-Datapoints")
-            try:
-                billed = int(header_points) if header_points is not None else estimate
-            except (TypeError, ValueError):
-                billed = estimate
+            if not usage_accounted:
+                header_points = response.headers.get("X-Datapoints")
+                try:
+                    billed = int(header_points) if header_points is not None else estimate
+                except (TypeError, ValueError):
+                    billed = estimate
             report.update({
                 "status": "ingested" if normalized["quotes"] else (
                     "no_fresh_quotes" if normalized["events"] else "no_events"
