@@ -641,5 +641,35 @@ def test_bookmaker_quotes_join_across_independent_providers_for_same_event(db):
 
     assert diagnostic["groups_meeting_bookmaker_count"] == 1
     assert diagnostic["groups_with_three_or_more_bookmakers"] == 1
+    assert diagnostic["groups_with_three_or_more_complete_bookmakers"] == 1
+    assert diagnostic["sample_multi_bookmaker_groups"][0]["complete_bookmaker_count"] == 3
     assert diagnostic["groups_producing_candidate"] == 1
     assert result["candidate_count"] == 1
+
+
+
+def test_three_raw_bookmakers_require_complete_outcomes_from_each(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for bookmaker in ("book_a", "book_b"):
+        seed(
+            db, now, event_id="three-books-incomplete", sport="basketball",
+            competition="nba", a="Team A", b="Team B", market="moneyline",
+            outcomes=[("Team A", 1.8, None), ("Team B", 2.1, None)],
+            bookmakers=(bookmaker,),
+        )
+    seed(
+        db, now, event_id="three-books-incomplete", sport="basketball",
+        competition="nba", a="Team A", b="Team B", market="moneyline",
+        outcomes=[("Team A", 1.9, None)], bookmakers=("book_c",),
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+    diagnostic = result["filters"]["candidate_diagnostics"]["basketball"]
+    sample = diagnostic["sample_multi_bookmaker_groups"][0]
+
+    assert diagnostic["groups_with_three_or_more_bookmakers"] == 1
+    assert diagnostic["groups_with_three_or_more_complete_bookmakers"] == 0
+    assert sample["raw_bookmaker_count"] == 3
+    assert sample["complete_bookmaker_count"] == 2
+    assert sample["complete_bookmakers"] == ["book_a", "book_b"]
+    assert result["candidate_pool"] == []
