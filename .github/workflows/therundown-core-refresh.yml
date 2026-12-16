@@ -12,6 +12,7 @@ on:
   # Advance the persisted core-sport rotation to tennis.
   # Verify PinnFeed Free plus Bundesliga on this run.
   # Verify free PinnFeed fallback after the Render safety gate deploy.
+  # Verify the four-snapshot core refresh path.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
