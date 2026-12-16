@@ -80,6 +80,24 @@ def _time(value):
 def _norm(value):
     return " ".join(str(value or "").strip().casefold().split())
 
+def _is_verified_kenya_bookmaker_pair(books):
+    """Allow two-book consensus only for the distinct, verified Kenya operator feeds."""
+    expected = {
+        "betpawa kenya": {"betpawa"},
+        "sportybet kenya": {"sportybet"},
+    }
+    if {_norm(name) for name in books} != set(expected):
+        return False
+    providers_by_bookmaker = {}
+    for bookmaker, outcomes in books.items():
+        providers_by_bookmaker[_norm(bookmaker)] = {
+            _norm(quote[2].get("provider"))
+            for quote in outcomes.values()
+            if quote[2].get("provider")
+        }
+    return providers_by_bookmaker == expected
+
+
 
 def _point_key(value):
     if value is None:
@@ -508,7 +526,11 @@ def build_multi_sport_slips(
         available_books = {_norm(name) for name in books}
         # Single-source prices remain useful for diagnostics but are not
         # sufficient evidence for customer-facing consensus selections.
-        sport_minimum = min_bookmakers
+        # Kenya's two independently operated, verified local books are the only
+        # approved exception to the global three-book minimum. Keep all other
+        # two-book pairs (including two aliases from one provider) excluded.
+        verified_kenya_pair = _is_verified_kenya_bookmaker_pair(books) if sport == "football" else False
+        sport_minimum = 2 if verified_kenya_pair else min_bookmakers
         bookmaker_count = len(available_books)
         if bookmaker_count == 1:
             diagnostic["groups_with_one_bookmaker"] += 1
@@ -555,7 +577,7 @@ def build_multi_sport_slips(
         elif complete_count >= 3:
             diagnostic["groups_with_three_or_more_complete_bookmakers"] += 1
 
-        if bookmaker_count >= 3 and len(diagnostic["sample_multi_bookmaker_groups"]) < 10:
+        if bookmaker_count >= sport_minimum and len(diagnostic["sample_multi_bookmaker_groups"]) < 10:
             diagnostic["sample_multi_bookmaker_groups"].append({
                 "event_id": event_id,
                 "competition_id": event.get("competition_id"),
@@ -796,10 +818,12 @@ def build_multi_sport_slips(
                 WINNER_MARKETS | DOUBLE_CHANCE_MARKETS | SPREAD_MARKETS | TOTAL_MARKETS | BINARY_MARKETS
             ),
             "minimum_bookmakers_per_event": min_bookmakers,
+            "verified_kenya_pair_rule": "two complete bookmaker snapshots accepted only when BetPawa Kenya and SportyBet Kenya are supplied by distinct betpawa and sportybet provider feeds",
             "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
             "football_1x2_automatic_slips_enabled": False,
             "football_1x2_policy": "audit_only; not eligible for automatic slip construction",
             "sport_specific_minimum_bookmakers": {
+                "verified_kenya_betpawa_sportybet_pair": 2,
                 "default": min_bookmakers,
                 "single_source_candidates_allowed": False,
             },
