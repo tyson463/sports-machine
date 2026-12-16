@@ -7,6 +7,7 @@ on:
     - cron: "15 0,6,12,18 * * *"
   workflow_dispatch:
   # One-time immediate validation; removed after the run completes.
+  # Triggered once after the transfer-status validation fix.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
