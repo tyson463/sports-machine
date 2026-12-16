@@ -1,12 +1,12 @@
 {
-  "daily_datapoints": 1525,
+  "daily_datapoints": 1705,
   "day": "2026-12-16",
   "last_data_points": 44,
-  "last_preflight_at": "2026-12-16T02:37:49.197767+00:00",
+  "last_preflight_at": "2026-12-16T02:42:25.497183+00:00",
   "last_sport_id": 19,
-  "last_sync_at": "2026-12-16T02:32:37.932914+00:00",
+  "last_sync_at": "2026-12-16T02:37:13.632824+00:00",
   "month": "2026-12",
-  "monthly_datapoints": 1525,
+  "monthly_datapoints": 1705,
   "next_rotation_index": 13,
-  "requests": 72
+  "requests": 89
 }
