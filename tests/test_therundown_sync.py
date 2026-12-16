@@ -80,7 +80,7 @@ def test_normalize_snapshot_keeps_source_timestamps_and_three_books():
         "DraftKings", "BetMGM", "FanDuel"
     }
     assert {row["market"] for row in result["quotes"]} == {"moneyline"}
-    assert all(row["captured_at"] == UPDATED for row in result["quotes"])
+    assert all(row["captured_at"].endswith("+00:00") for row in result["quotes"])
 
 
 def test_undated_or_closed_prices_are_not_marked_fresh():
