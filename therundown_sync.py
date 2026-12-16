@@ -1,14 +1,16 @@
-"""Quota-bounded TheRundown v2 odds ingestion.
+"""Quota-bounded TheRundown v2 multi-sport odds ingestion.
 
-One sport snapshot per run. Uses the free-plan main moneyline market and
-three free affiliates only. Every quote must carry its source updated_at;
-missing timestamps are rejected rather than relabelled as fresh.
+One sport snapshot per run. A zero-datapoint market-count preflight estimates
+usage before the billed snapshot. The free-plan budgets are deliberately capped
+below the published hard limits. Only source-updated, open main-line prices are
+accepted; undated prices are never relabelled as fresh.
 """
 from datetime import datetime, timezone
 import json
 import math
 import os
 from pathlib import Path
+import time
 
 import httpx
 
@@ -19,15 +21,15 @@ from sports_market_store import connect, record_event, record_market_quote
 PROVIDER = "therundown"
 BASE_URL = "https://therundown.io/api/v2"
 AFFILIATES = {
-    "3": "Pinnacle",
     "19": "DraftKings",
     "22": "BetMGM",
     "23": "FanDuel",
 }
 
-# Only competitions already present in sport_market_registry are enabled.
+# Only competitions registered in sport_market_registry are enabled.
 # IDs are from TheRundown's public /api/v2/sports catalogue.
 SPORT_ROTATION = (
+    (1, "american_football", "ncaaf", "NCAA Football"),
     (2, "american_football", "nfl", "NFL"),
     (3, "baseball", "mlb", "Major League Baseball"),
     (4, "basketball", "nba", "NBA"),
@@ -35,6 +37,7 @@ SPORT_ROTATION = (
     (6, "ice_hockey", "nhl", "NHL"),
     (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
     (8, "basketball", "wnba", "WNBA"),
+    (9, "american_football", "cfl", "Canadian Football League"),
     (10, "football", "usa_mls", "Major League Soccer"),
     (11, "football", "eng_premier_league", "Premier League"),
     (12, "football", "fra_ligue_1", "Ligue 1"),
@@ -42,39 +45,51 @@ SPORT_ROTATION = (
     (14, "football", "esp_la_liga", "La Liga"),
     (15, "football", "ita_serie_a", "Serie A"),
     (16, "football", "uefa_champions_league", "UEFA Champions League"),
+    (17, "football", "uefa_europa_league", "UEFA Europa League"),
+    (18, "football", "fifa_world_cup", "FIFA World Cup"),
     (19, "football", "jpn_j1", "J1 League"),
     (20, "cricket", "cricket_ipl", "Indian Premier League"),
     (21, "cricket", "cricket_international_t20", "International T20"),
-    (33, "football", "uefa_europa_league", "UEFA Europa League"),
+    (34, "football", "mex_liga_mx", "Liga MX"),
     (38, "tennis", "atp_tour", "ATP Tour"),
     (39, "tennis", "wta_tour", "WTA Tour"),
+    (44, "football", "esp_copa_del_rey", "Copa del Rey"),
 )
 
-AFFILIATES_BY_SPORT = {
-    4: "3,19,23",  # NBA availability confirmed by the read-only account probe.
+# TheRundown V2 market IDs: 1=winner/moneyline, 2=handicap/spread,
+# 3=total. Internal names must match sport_market_registry exactly.
+MARKET_BY_SPORT = {
+    "football": {"1": "1x2", "2": "asian_handicap", "3": "totals"},
+    "basketball": {"1": "moneyline", "2": "spread", "3": "game_totals"},
+    "tennis": {"1": "match_winner", "2": "game_handicap", "3": "total_games"},
+    "baseball": {"1": "moneyline", "2": "run_line", "3": "game_totals"},
+    "ice_hockey": {"1": "moneyline", "2": "puck_line", "3": "game_totals"},
+    "american_football": {"1": "moneyline", "2": "point_spread", "3": "game_totals"},
+    "cricket": {"1": "match_winner", "3": "match_totals"},
+    "mma": {"1": "fight_winner"},
 }
 
-WINNER_MARKET = {
-    "football": "1x2",
-    "basketball": "moneyline",
-    "tennis": "match_winner",
-    "baseball": "moneyline",
-    "ice_hockey": "moneyline",
-    "american_football": "moneyline",
-    "cricket": "match_winner",
-    "mma": "fight_winner",
+MAX_PARTICIPANTS = {
+    "football": {"1": 3, "2": 2, "3": 2},
+    "basketball": {"1": 2, "2": 2, "3": 2},
+    "tennis": {"1": 2, "2": 2, "3": 2},
+    "baseball": {"1": 2, "2": 2, "3": 2},
+    "ice_hockey": {"1": 2, "2": 2, "3": 2},
+    "american_football": {"1": 2, "2": 2, "3": 2},
+    "cricket": {"1": 2, "3": 2},
+    "mma": {"1": 2},
 }
+
+TEAM_SPORTS = {"football", "basketball", "baseball", "ice_hockey", "american_football"}
+FREE_DAILY_BUDGET = 18_000
+FREE_MONTHLY_BUDGET = 180_000
 
 
 def american_to_decimal(value):
-    """Convert American odds to decimal odds without rounding source data."""
     number = float(value)
     if not math.isfinite(number) or number == 0:
         raise ValueError("American price must be a finite non-zero number")
-    if number > 0:
-        result = 1.0 + number / 100.0
-    else:
-        result = 1.0 + 100.0 / abs(number)
+    result = 1.0 + number / 100.0 if number > 0 else 1.0 + 100.0 / abs(number)
     if not math.isfinite(result) or result <= 1:
         raise ValueError("Converted decimal odds are invalid")
     return result
@@ -90,18 +105,10 @@ def _aware_time(value):
 
 
 def _event_start(event):
-    candidates = [
-        event.get("event_date"),
-        event.get("start_time"),
-        event.get("start_at"),
-    ]
+    candidates = [event.get("event_date"), event.get("start_time"), event.get("start_at")]
     schedule = event.get("schedule")
     if isinstance(schedule, dict):
-        candidates.extend([
-            schedule.get("start_time"),
-            schedule.get("event_date"),
-            schedule.get("date"),
-        ])
+        candidates.extend([schedule.get("start_time"), schedule.get("event_date"), schedule.get("date")])
     for value in candidates:
         try:
             parsed = _aware_time(value)
@@ -112,21 +119,36 @@ def _event_start(event):
     return None
 
 
-def _participants(event):
+def _team_name(row):
+    name = str(row.get("name") or "").strip()
+    mascot = str(row.get("mascot") or "").strip()
+    if mascot and mascot.casefold() not in name.casefold():
+        name = (name + " " + mascot).strip()
+    return name
+
+
+def _participants(event, sport):
     teams = event.get("teams")
     if not isinstance(teams, list) or len(teams) < 2:
         return None, None
     home = next((row for row in teams if isinstance(row, dict) and row.get("is_home") is True), None)
     away = next((row for row in teams if isinstance(row, dict) and row.get("is_away") is True), None)
+    score = event.get("score") if isinstance(event.get("score"), dict) else {}
+    if home is None or away is None:
+        home_id = score.get("team_id_home")
+        away_id = score.get("team_id_away")
+        if home_id is not None and away_id is not None:
+            home = next((row for row in teams if str(row.get("team_id")) == str(home_id)), None)
+            away = next((row for row in teams if str(row.get("team_id")) == str(away_id)), None)
     if home is not None and away is not None:
         first, second = home, away
     else:
         valid = [row for row in teams if isinstance(row, dict)]
         if len(valid) < 2:
             return None, None
-        first, second = valid[0], valid[1]
-    a = str(first.get("name") or first.get("mascot") or "").strip()
-    b = str(second.get("name") or second.get("mascot") or "").strip()
+        # TheRundown's team order is away @ home for team sports.
+        first, second = (valid[1], valid[0]) if sport in TEAM_SPORTS else (valid[0], valid[1])
+    a, b = _team_name(first), _team_name(second)
     if not a or not b or a.casefold() == b.casefold():
         return None, None
     return a, b
@@ -142,20 +164,19 @@ def _event_status(event, kickoff, now):
 
 def normalize_snapshot(payload, *, sport_id, sport, competition_id,
                        competition_name, fetched_at, now=None):
-    """Return validated event and quote rows for one mapped sport snapshot."""
     now = now or datetime.now(timezone.utc)
     events, quotes = [], []
     rejected_quotes = 0
     rows = payload.get("events", []) if isinstance(payload, dict) else []
     if not isinstance(rows, list):
         raise ValueError("TheRundown events response is malformed")
+    market_map = MARKET_BY_SPORT[sport]
 
-    internal_market = WINNER_MARKET[sport]
     for item in rows:
         if not isinstance(item, dict) or not item.get("event_id"):
             continue
         kickoff = _event_start(item)
-        participant_a, participant_b = _participants(item)
+        participant_a, participant_b = _participants(item, sport)
         if kickoff is None or not participant_a or not participant_b:
             continue
         status = _event_status(item, kickoff, now)
@@ -180,7 +201,11 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
         events.append(normalized_event)
 
         for market in item.get("markets") or []:
-            if not isinstance(market, dict) or str(market.get("market_id")) != "1":
+            if not isinstance(market, dict):
+                continue
+            market_id = str(market.get("market_id"))
+            internal_market = market_map.get(market_id)
+            if internal_market is None:
                 continue
             for participant in market.get("participants") or []:
                 if not isinstance(participant, dict):
@@ -197,6 +222,9 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
                     except (TypeError, ValueError):
                         rejected_quotes += 1
                         continue
+                    if market_id != "1" and point is None:
+                        rejected_quotes += 1
+                        continue
                     prices = line.get("prices") or {}
                     if not isinstance(prices, dict):
                         continue
@@ -206,8 +234,6 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
                             continue
                         if price_row.get("closed_at") or price_row.get("is_closed") is True:
                             continue
-                        # The source timestamp is mandatory; never relabel an old
-                        # or undated price with our fetch time.
                         captured_at = _aware_time(price_row.get("updated_at"))
                         if captured_at is None:
                             rejected_quotes += 1
@@ -235,6 +261,7 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
         "quotes": quotes,
         "events_seen": len(rows),
         "rejected_quotes": rejected_quotes,
+        "bookmakers_received": sorted({row.get("bookmaker") for row in quotes if row.get("bookmaker")}),
     }
 
 
@@ -253,21 +280,81 @@ def selected_sport(run_number=None, sport_id=None):
     return SPORT_ROTATION[index], index
 
 
+def _load_usage(path, now):
+    day = now.date().isoformat()
+    month = now.strftime("%Y-%m")
+    try:
+        data = json.loads(Path(path).read_text())
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError):
+        data = {}
+    if data.get("day") != day:
+        data = {"day": day, "daily_datapoints": 0, "monthly_datapoints": data.get("monthly_datapoints", 0), "month": month}
+    if data.get("month") != month:
+        data["month"] = month
+        data["monthly_datapoints"] = 0
+    data.setdefault("daily_datapoints", 0)
+    data.setdefault("monthly_datapoints", 0)
+    data.setdefault("requests", 0)
+    return data
+
+
+def _write_usage(path, usage):
+    Path(path).write_text(json.dumps(usage, indent=2, sort_keys=True))
+
+
+def _preflight_estimate(payload, sport_id, sport, market_ids):
+    rows = payload.get(str(sport_id), []) if isinstance(payload, dict) else []
+    if not isinstance(rows, list):
+        return None, 0
+    allowed = set(market_ids)
+    estimates = []
+    open_counts = []
+    for row in rows:
+        if not isinstance(row, dict) or str(row.get("id")) not in allowed:
+            continue
+        if "open_event_count" not in row:
+            return None, 0
+        try:
+            count = max(0, int(row.get("open_event_count") or 0))
+        except (TypeError, ValueError):
+            return None, 0
+        if count:
+            open_counts.append(count)
+            max_participants = MAX_PARTICIPANTS.get(sport, {}).get(str(row.get("id")), 2)
+            estimates.append(count * max_participants * len(AFFILIATES))
+    if not open_counts:
+        return 0, 0
+    # Add event and score rows once per event, plus a safety margin.
+    base = sum(estimates) + max(open_counts) * 2
+    return int(math.ceil(base * 1.10)), max(open_counts)
+
+
 def sync(*, connection=None, api_key=None, now=None, run_number=None,
-         sport_id=None, client=None):
+         sport_id=None, client=None, usage_path=None, sleep_fn=time.sleep):
     api_key = (api_key or os.getenv("THERUNDOWN_API_KEY", "")).strip()
     now = now or datetime.now(timezone.utc)
+    usage_path = usage_path or os.getenv("THERUNDOWN_USAGE_FILE", "therundown_usage.json")
+    usage = _load_usage(usage_path, now)
     report = {
         "provider": PROVIDER,
         "status": "not_configured" if not api_key else "started",
         "sports_considered": len(SPORT_ROTATION),
         "requests_made": 0,
-        "data_points_billed": None,
+        "data_points_billed": 0,
+        "estimated_datapoints": 0,
         "events_seen": 0,
+        "events_received": 0,
         "events_inserted": 0,
         "quotes_received": 0,
         "quotes_inserted": 0,
+        "bookmakers_received": [],
         "rejected_quotes": 0,
+        "daily_datapoints_before": usage.get("daily_datapoints", 0),
+        "monthly_datapoints_before": usage.get("monthly_datapoints", 0),
+        "daily_budget": FREE_DAILY_BUDGET,
+        "monthly_budget": FREE_MONTHLY_BUDGET,
         "booking_code_attempts": 0,
         "credits_consumed": 0,
     }
@@ -277,23 +364,61 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     selected, rotation_index = selected_sport(run_number=run_number, sport_id=sport_id)
     provider_sport_id, sport, competition_id, competition_name = selected
     day = now.astimezone(timezone.utc).date().isoformat()
-    params = {
+    market_ids = [
+        item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
+        if item.strip() in MARKET_BY_SPORT[sport]
+    ]
+    if not market_ids:
+        report.update({"status": "no_supported_markets", "sport": sport, "sport_id": provider_sport_id})
+        return report
+    affiliate_ids = os.getenv("THERUNDOWN_AFFILIATE_IDS", "19,22,23")
+    base_params = {
         "offset": "0",
-        "market_ids": os.getenv("THERUNDOWN_MARKET_IDS", "1"),
-        "affiliate_ids": os.getenv("THERUNDOWN_AFFILIATE_IDS", AFFILIATES_BY_SPORT.get(provider_sport_id, "19,22,23")),
-        "main_line": "true",
-        "hide_closed": "true",
+        "market_ids": ",".join(market_ids),
+        "affiliate_ids": affiliate_ids,
     }
-    url = "%s/sports/%s/events/%s" % (BASE_URL, provider_sport_id, day)
+    usage["day"] = now.date().isoformat()
+    usage["month"] = now.strftime("%Y-%m")
+
     owns_client = client is None
     http = client or httpx.Client(timeout=20.0)
     db = connection or connect()
     try:
         try:
+            # This metadata endpoint reports open event counts and consumes zero
+            # datapoints. It lets us skip an oversized snapshot before billing.
+            market_url = "%s/sports/%s/markets/%s" % (BASE_URL, provider_sport_id, day)
+            market_params = dict(base_params, hide_closed_markets="1", include_counts="1")
+            market_response = http.get(market_url, params=market_params, headers={"X-TheRundown-Key": api_key})
+            report["requests_made"] += 1
+            market_response.raise_for_status()
+            market_payload = market_response.json()
+            estimate, event_count = _preflight_estimate(market_payload, provider_sport_id, sport, market_ids)
+            if estimate is None:
+                report.update({"status": "quota_estimate_unavailable", "sport": sport, "sport_id": provider_sport_id})
+                return report
+            if estimate == 0 or event_count == 0:
+                report.update({"status": "no_events", "sport": sport, "sport_id": provider_sport_id})
+                return report
+            report["estimated_datapoints"] = estimate
+            daily_used = int(usage.get("daily_datapoints", 0))
+            monthly_used = int(usage.get("monthly_datapoints", 0))
+            if daily_used + estimate > FREE_DAILY_BUDGET or monthly_used + estimate > FREE_MONTHLY_BUDGET:
+                report.update({
+                    "status": "quota_budget_reached",
+                    "sport": sport,
+                    "sport_id": provider_sport_id,
+                    "daily_remaining": max(0, FREE_DAILY_BUDGET - daily_used),
+                    "monthly_remaining": max(0, FREE_MONTHLY_BUDGET - monthly_used),
+                })
+                return report
+
+            sleep_fn(1.1)  # Free plan: maximum one request per second.
+            url = "%s/sports/%s/events/%s" % (BASE_URL, provider_sport_id, day)
+            params = dict(base_params, main_line="true", hide_closed="true")
             response = http.get(url, params=params, headers={"X-TheRundown-Key": api_key})
-            report["requests_made"] = 1
+            report["requests_made"] += 1
             report["http_status"] = response.status_code
-            report["data_points_billed"] = response.headers.get("X-Datapoints")
             response.raise_for_status()
             payload = response.json()
             fetched_at = datetime.now(timezone.utc)
@@ -306,6 +431,11 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 fetched_at=fetched_at,
                 now=now,
             )
+            header_points = response.headers.get("X-Datapoints")
+            try:
+                billed = int(header_points) if header_points is not None else estimate
+            except (TypeError, ValueError):
+                billed = estimate
             report.update({
                 "status": "ingested" if normalized["quotes"] else (
                     "no_fresh_quotes" if normalized["events"] else "no_events"
@@ -318,20 +448,24 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 "events_seen": normalized["events_seen"],
                 "events_received": len(normalized["events"]),
                 "quotes_received": len(normalized["quotes"]),
-                "bookmakers_received": sorted({row.get("bookmaker") for row in normalized["quotes"] if row.get("bookmaker")}),
+                "bookmakers_received": normalized["bookmakers_received"],
                 "rejected_quotes": normalized["rejected_quotes"],
+                "data_points_billed": billed,
+                "data_points_header": header_points,
+                "data_points_source": "X-Datapoints" if header_points is not None else "conservative_preflight_estimate",
             })
-            event_results = [
-                record_event(db, row, commit=False)
-                for row in normalized["events"]
-            ]
-            quote_results = [
-                record_market_quote(db, row, commit=False)
-                for row in normalized["quotes"]
-            ]
+            event_results = [record_event(db, row, commit=False) for row in normalized["events"]]
+            quote_results = [record_market_quote(db, row, commit=False) for row in normalized["quotes"]]
             db.commit()
             report["events_inserted"] = sum(row["inserted"] for row in event_results)
             report["quotes_inserted"] = sum(row["inserted"] for row in quote_results)
+            usage["daily_datapoints"] = daily_used + billed
+            usage["monthly_datapoints"] = monthly_used + billed
+            usage["requests"] = int(usage.get("requests", 0)) + report["requests_made"]
+            usage["last_sync_at"] = fetched_at.isoformat()
+            usage["last_sport_id"] = provider_sport_id
+            usage["last_data_points"] = billed
+            _write_usage(usage_path, usage)
         except httpx.HTTPStatusError as exc:
             report.update({
                 "status": "rate_limited" if exc.response.status_code == 429 else "provider_error",
