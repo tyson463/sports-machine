@@ -391,6 +391,73 @@ jobs:
                 f"{data.get('eligible_slip_count', 0)} qualifying slips; markets used: {markets}.")
           PY
 
+      - name: Capture production quote-provider diagnostics for generated fixtures
+        id: production_quote_diagnostics
+        continue-on-error: true
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from collections import Counter
+          from pathlib import Path
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
+          headers = {"Accept": "application/json"}
+          token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+          if token:
+              headers["Authorization"] = "Bearer " + token
+
+          def get_json(path):
+              request = Request(base + path, headers=headers)
+              with urlopen(request, timeout=20) as response:
+                  return json.loads(response.read().decode("utf-8"))
+
+          report = {"coverage": None, "events": {}, "status": "ok"}
+          try:
+              report["coverage"] = get_json("/sports/data/coverage")
+          except Exception as error:
+              report["coverage_error"] = type(error).__name__
+
+          event_ids = set()
+          for filename in ("football_booking_slips.json", "automatic_multi_sport_slips.json"):
+              path = Path(filename)
+              if not path.exists():
+                  continue
+              data = json.loads(path.read_text())
+              for candidate in data.get("candidate_pool", []):
+                  event_id = candidate.get("event_id")
+                  if event_id:
+                      event_ids.add(str(event_id))
+              for slip in data.get("slips", []):
+                  for leg in slip.get("legs", []):
+                      if leg.get("event_id"):
+                          event_ids.add(str(leg["event_id"]))
+
+          for event_id in sorted(event_ids)[:20]:
+              try:
+                  quotes = get_json("/sports/data/events/" + quote(event_id, safe="") + "/quotes?limit=500")
+                  rows = quotes if isinstance(quotes, list) else quotes.get("quotes", [])
+                  report["events"][event_id] = {
+                      "quote_count": len(rows),
+                      "providers": dict(Counter(row.get("provider", "unknown") for row in rows)),
+                      "bookmakers": dict(Counter(row.get("bookmaker", "unknown") for row in rows)),
+                      "latest_capture": max((row.get("captured_at", "") for row in rows), default=None),
+                      "markets": sorted({row.get("market", "") for row in rows}),
+                  }
+              except Exception as error:
+                  report["events"][event_id] = {"error": type(error).__name__}
+
+          Path("production_quote_diagnostics.json").write_text(json.dumps(report, indent=2))
+          print("Production event diagnostics:", len(report["events"]), "fixtures")
+          for event_id, data in report["events"].items():
+              print(event_id, "quotes=", data.get("quote_count"), "providers=", data.get("providers"), "bookmakers=", data.get("bookmakers"), "error=", data.get("error"))
+          PY
+
       - name: Ensure safe proposal input when production data is unavailable
         if: always()
         shell: bash
@@ -649,6 +716,7 @@ jobs:
           name: continuous-slip-builder-report
           path: |
             automatic_multi_sport_slips.json
+            production_quote_diagnostics.json
             telegram_slip_delivery.json
             football_booking_slips.json
             football_booking_delivery.json
