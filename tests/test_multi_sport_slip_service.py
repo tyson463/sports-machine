@@ -187,18 +187,15 @@ def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
 
 
 
-def test_verified_kenya_two_bookmaker_pair_can_qualify(db):
+def test_verified_kenya_two_bookmaker_pair_still_requires_third_bookmaker(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="kenya-pair", sport="football", competition="eng_premier_league",
          a="Arsenal", b="Chelsea", market="1x2",
          outcomes=[("Arsenal", 1.4, None), ("Chelsea", 3.8, None), ("Draw", 5.5, None)],
          provider="kenya_bookmakers", bookmakers=("BetPawa Kenya", "SportyBet Kenya"))
     result = build_multi_sport_slips(db, now=now, sports=["football"])
-    assert result["candidate_count"] == 1
-    candidate = result["candidate_pool"][0]
-    assert candidate["bookmaker_count"] == 2
-    assert set(candidate["bookmakers"]) == {"betpawa kenya", "sportybet kenya"}
-    assert candidate["probability_source"] == "two_bookmaker_kenya_consensus"
+    assert result["candidate_count"] == 0
+    assert result["candidate_pool"] == []
 
 
 def test_arbitrary_two_bookmaker_football_feed_still_requires_three_books(db):
