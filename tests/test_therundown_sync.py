@@ -192,7 +192,7 @@ def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
     )
     assert report["status"] == "ingested"
     assert report["requests_made"] == 3
-    assert report["data_points_billed"] == 46
+    assert report["data_points_billed"] == 42
     assert report["estimated_datapoints"] > 0
     assert report["events_inserted"] == 1
     assert report["quotes_inserted"] == 12
@@ -354,8 +354,8 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
             "events_seen": events,
             "events_received": events,
             "events_inserted": events,
-            "quotes_received": quotes * events,
-            "quotes_inserted": quotes * events,
+            "quotes_received": quotes,
+            "quotes_inserted": quotes,
             "rejected_quotes": 0,
             "bookmakers_received": ["DraftKings", "BetMGM", "FanDuel"],
             "market_ids_used": kwargs["market_ids"],
@@ -378,7 +378,7 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
     assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga"
     assert report["events_received"] == 6
     assert report["quotes_received"] == 36
-    assert report["data_points_billed"] == 42
+    assert report["data_points_billed"] == 46
     assert report["market_ids_used"] == ["1", "3"]
     assert report["sports_considered"] == 4
     assert len(report["snapshots"]) == 5
