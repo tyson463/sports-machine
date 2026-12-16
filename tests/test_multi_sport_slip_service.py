@@ -125,6 +125,13 @@ def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
     assert diagnostic["fresh_quote_groups"] == 1
     assert diagnostic["groups_with_matching_event"] == 1
     assert diagnostic["groups_meeting_bookmaker_count"] == 0
+    assert diagnostic["groups_with_one_bookmaker"] == 0
+    assert diagnostic["groups_with_two_bookmakers"] == 1
+    assert diagnostic["groups_with_three_or_more_bookmakers"] == 0
+    sample = diagnostic["sample_incomplete_groups"][0]
+    assert sample["bookmakers"] == ["book_a", "book_b"]
+    assert sample["providers"] == ["the_odds_api"]
+    assert sample["selections_by_bookmaker"]["book_a"] == ["player a", "player b"]
     assert diagnostic["groups_producing_candidate"] == 0
 
 
@@ -619,3 +626,23 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
     assert result["combination_search_truncated"] is True
     assert result["possible_slips_by_leg_count"]["2"] == 1
     assert result["possible_slips_by_leg_count"]["3"] == 0
+
+
+
+def test_bookmaker_quotes_join_across_independent_providers_for_same_event(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for provider, bookmaker in (("pinnfeed", "pinnacle"), ("moviodds", "bet365"), ("therundown", "DraftKings")):
+        seed(
+            db, now, event_id="shared-tennis-event", sport="tennis", competition="wta_tour",
+            a="Player A", b="Player B", market="match_winner",
+            outcomes=[("Player A", 1.8, None), ("Player B", 2.1, None)],
+            provider=provider, bookmakers=(bookmaker,),
+        )
+
+    result = build_multi_sport_slips(db, now=now, sports=["tennis"])
+    diagnostic = result["filters"]["candidate_diagnostics"]["tennis"]
+
+    assert diagnostic["groups_meeting_bookmaker_count"] == 1
+    assert diagnostic["groups_with_three_or_more_bookmakers"] == 1
+    assert diagnostic["groups_producing_candidate"] == 1
+    assert result["candidate_count"] == 1

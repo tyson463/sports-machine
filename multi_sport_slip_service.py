@@ -149,7 +149,7 @@ def _market_groups(connection, now, max_age_minutes, selected_sports):
     # captured_at is normalized to UTC by the ingestion contract.
     rows = connection.execute(
         f"""
-        SELECT event_id, sport, market, selection, odds, bookmaker, point, captured_at
+        SELECT event_id, sport, market, selection, odds, bookmaker, provider, point, captured_at
         FROM sport_market_quotes
         WHERE captured_at >= ?
           AND sport IN ({sport_slots})
@@ -475,6 +475,10 @@ def build_multi_sport_slips(
             "groups_with_matching_event": 0,
             "groups_without_matching_event": 0,
             "groups_meeting_bookmaker_count": 0,
+            "groups_with_one_bookmaker": 0,
+            "groups_with_two_bookmakers": 0,
+            "groups_with_three_or_more_bookmakers": 0,
+            "sample_incomplete_groups": [],
             "groups_producing_candidate": 0,
             "groups_rejected_or_incomplete": 0,
         }
@@ -507,8 +511,38 @@ def build_multi_sport_slips(
         if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
                 and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
             sport_minimum = 2
-        if len(available_books) >= sport_minimum:
+        bookmaker_count = len(available_books)
+        if bookmaker_count == 1:
+            diagnostic["groups_with_one_bookmaker"] += 1
+        elif bookmaker_count == 2:
+            diagnostic["groups_with_two_bookmakers"] += 1
+        elif bookmaker_count >= 3:
+            diagnostic["groups_with_three_or_more_bookmakers"] += 1
+        if bookmaker_count >= sport_minimum:
             diagnostic["groups_meeting_bookmaker_count"] += 1
+        elif (len(diagnostic["sample_incomplete_groups"]) < 10
+              and not any(sample["event_id"] == event_id for sample in diagnostic["sample_incomplete_groups"])):
+            diagnostic["sample_incomplete_groups"].append({
+                "event_id": event_id,
+                "competition_id": event.get("competition_id"),
+                "participant_a": event.get("participant_a"),
+                "participant_b": event.get("participant_b"),
+                "kickoff": event.get("start_time"),
+                "market": market,
+                "point": point or None,
+                "bookmaker_count": bookmaker_count,
+                "bookmakers": sorted(available_books),
+                "providers": sorted({
+                    str(quote[2].get("provider") or "")
+                    for outcomes in books.values()
+                    for quote in outcomes.values()
+                    if quote[2].get("provider")
+                }),
+                "selections_by_bookmaker": {
+                    str(bookmaker): sorted(str(selection) for selection in outcomes)
+                    for bookmaker, outcomes in books.items()
+                },
+            })
         reference_1x2 = grouped.get((event_id, sport, "1x2", ""), {}) if market in DOUBLE_CHANCE_MARKETS else None
         candidate = _candidate(
             event, market, point, books, now, sport_minimum,
