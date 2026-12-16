@@ -12,6 +12,9 @@ on:
       - "fansport_booking.py"
       - "sportybet_direct_booking.py"
       - "sportybet_sync.py"
+      - "tests/test_telegram_slip_publisher.py"
+      - "tests/test_therundown_sync.py"
+      - "therundown_sync.py"
       - "tests/test_sportybet_sync.py"
       - "betpawa_direct_booking.py"
       - "tests/test_betpawa_direct_booking.py"
@@ -260,6 +263,51 @@ jobs:
               raise SystemExit("SportyBet market observations were not transferred to production.")
           PY
 
+      - name: Refresh one TheRundown sport snapshot within free-plan limits
+        id: therundown_sync
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          THERUNDOWN_API_KEY: \${{ secrets.THERUNDOWN_API_KEY }}
+          THERUNDOWN_MARKET_IDS: "1"
+          THERUNDOWN_AFFILIATE_IDS: "19,22,23"
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          THERUNDOWN_SYNC_REPORT: therundown_sync.json
+        run: |
+          python therundown_sync.py
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          report = json.loads(Path("therundown_sync.json").read_text())
+          print("TheRundown snapshot: sport=%s; status=%s; events=%s; quotes=%s; datapoints=%s" % (
+              report.get("sport"), report.get("status"), report.get("events_received", 0),
+              report.get("quotes_received", 0), report.get("data_points_billed", "not_reported")))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
+          if report.get("status") == "provider_error":
+              raise SystemExit("TheRundown refresh failed; see therundown_sync.json.")
+          PY
+
+      - name: Push fresh TheRundown observations to production
+        if: steps.therundown_sync.outputs.has_data == 'true'
+        env:
+          SPORTS_MACHINE_API_URL: \${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: \${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          QUOTE_FRESHNESS_MINUTES: "15"
+          SPORTS_MACHINE_PUSH_REPORT: therundown_push.json
+        run: |
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("therundown_push.json").read_text())
+          print("TheRundown production transfer: status=%s; events=%s; quotes=%s" % (
+              report.get("status"), report.get("events_received", 0), report.get("quotes_received", 0)))
+          if report.get("status") != "ingested" or report.get("quotes_received", 0) < 1:
+              raise SystemExit("Fresh TheRundown observations were not stored in production.")
+          PY
+
       - name: Generate and archive proposals from already-ingested market data
         continue-on-error: true
         env:
@@ -418,7 +466,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
+          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          MYBETCODE_LIVE_BOOKING_ENABLED: ${{ vars.MYBETCODE_LIVE_BOOKING_ENABLED || 'false' }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
@@ -444,7 +494,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
+          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          MYBETCODE_LIVE_BOOKING_ENABLED: ${{ vars.MYBETCODE_LIVE_BOOKING_ENABLED || 'false' }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
