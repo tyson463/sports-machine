@@ -122,13 +122,22 @@ def canonical_event_id(sport, competition_id, participant_a, participant_b, star
     participants = (_team_key(participant_a), _team_key(participant_b))
     if normalized_sport == "tennis":
         participants = tuple(sorted(participants))
-    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 3600
+    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 2 * 3600
+    # Team feeds can disagree by several minutes. A nearest-hour bucket split
+    # identical fixtures at the half-hour boundary (e.g. 00:30 vs 00:37).
+    # Two-hour nearest buckets with half-up rounding tolerate those offsets
+    # while still separating distinct same-team fixtures.
+    bucket = (
+        round(kickoff.timestamp() / bucket_seconds)
+        if normalized_sport == "tennis"
+        else int((kickoff.timestamp() + bucket_seconds / 2) // bucket_seconds)
+    )
     values = (
         normalized_sport,
         str(competition_id or "").strip().lower(),
         participants[0],
         participants[1],
-        str(round(kickoff.timestamp() / bucket_seconds)),
+        str(bucket),
     )
     if not all(values):
         raise ValueError("sport, competition, and both participants are required")
