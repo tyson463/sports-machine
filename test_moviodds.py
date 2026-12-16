@@ -81,6 +81,8 @@ class MoviOddsTests(unittest.TestCase):
         self.assertEqual(by_sport["football"]["selection"], "home")
         self.assertEqual(by_sport["tennis"]["selection"], "Home Player")
         self.assertEqual(by_sport["ice_hockey"]["bookmaker"], "bet365")
+        self.assertEqual(by_sport["football"]["market"], "1x2")
+        self.assertEqual(by_sport["tennis"]["market"], "match_winner")
         self.assertEqual(snapshot["sport_counts"]["tennis"]["events"], 1)
         self.assertEqual(snapshot["sport_counts"]["football"]["quotes"], 1)
 
