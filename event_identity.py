@@ -29,8 +29,9 @@ def _team_key(value):
 def canonical_event_id(sport, competition_id, participant_a, participant_b, start_time):
     """Create a deterministic event ID shared by feeds for the same fixture.
 
-    Kickoff is rounded to a 30-minute UTC bucket to tolerate minor provider
-    schedule differences while keeping same-day rematches distinct.
+    Team-sport kickoff is rounded to a 30-minute UTC bucket. Tennis player
+    order is ignored and kickoff uses a six-hour bucket because match start
+    estimates vary more between feeds.
     """
     if not isinstance(start_time, str) or not start_time.strip():
         raise ValueError("start_time must be a timezone-aware ISO timestamp")
