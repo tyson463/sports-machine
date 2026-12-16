@@ -1,4 +1,4 @@
-"""PinnFeed REST ingestion for the configured soccer + tennis plan."""
+"""PinnFeed REST ingestion for the configured basketball + ice hockey Free plan."""
 from datetime import datetime, timezone
 import json
 import os
@@ -27,11 +27,17 @@ def _time(value):
 
 
 def _competition(event):
-    sport = str(event.get("sport") or "").lower()
+    provider_sport = str(event.get("sport") or "").lower()
+    sport = {
+        "soccer": "football",
+        "hockey": "ice_hockey",
+    }.get(provider_sport, provider_sport)
     league = event.get("league") or {}
     name, group = str(league.get("name") or ""), str(league.get("group") or "")
-    if sport == "soccer":
+    if sport == "football":
         return "football", map_competition("football", name, group)
+    if sport in {"basketball", "ice_hockey"}:
+        return sport, map_competition(sport, name, group)
     if sport == "tennis":
         label = (name + " " + group).casefold()
         if any(x in label for x in ("grand slam", "australian open", "french open", "roland garros", "wimbledon", "us open")):
@@ -88,6 +94,8 @@ def normalize_snapshot(payload, *, now=None):
             market_map = {
                 "football": {"moneyline": "1x2", "total": "totals", "spread": "asian_handicap"},
                 "tennis": {"moneyline": "match_winner", "total": "total_games", "spread": "game_handicap"},
+                "basketball": {"moneyline": "moneyline", "total": "game_totals", "spread": "spread"},
+                "ice_hockey": {"moneyline": "moneyline", "total": "game_totals", "spread": "puck_line"},
             }
             internal_market = market_map[sport].get(kind)
             if not internal_market:
@@ -113,7 +121,7 @@ def normalize_snapshot(payload, *, now=None):
                 if not selection or odds <= 1:
                     continue
                 point = None
-                if internal_market in {"totals", "total_games", "asian_handicap", "game_handicap"}:
+                if internal_market in {"totals", "total_games", "game_totals", "asian_handicap", "game_handicap", "spread", "puck_line"}:
                     raw_point = outcome.get("points")
                     if raw_point is None:
                         raw_point = line
@@ -161,7 +169,10 @@ def sync(*, connection=None, api_key=None, now=None):
     owns_connection = connection is None
     connection = connection or connect()
     try:
-        params = urlencode({"sport": "soccer,tennis", "market": "moneyline,spread,total", "main": "true", "live": "false", "limit": 500})
+        # Free PinnFeed permits two selected sports. Football/tennis are
+        # already covered by PinnFeed/other providers; reserve these slots
+        # for the two weakest sports in the current production feed.
+        params = urlencode({"sport": "basketball,hockey", "market": "moneyline,spread,total", "main": "true", "live": "false", "limit": 500})
         request = Request(f"{BASE_URL}/odds?{params}", headers={"Accept": "application/json", "x-api-key": api_key})
         try:
             with urlopen(request, timeout=20) as response:
