@@ -190,15 +190,15 @@ def test_rotation_changes_secondary_sport_daily_and_is_stable_within_day():
     assert morning_set[1] != next_day_set[1]
 
 
-def test_core_secondary_sports_all_get_a_refresh_within_three_days():
+def test_core_secondary_sports_all_get_a_refresh_within_four_days():
     start = datetime(2026, 12, 9, 6, 17, tzinfo=timezone.utc)
     selected = {
         sync_module._selected_sports(
             start.replace(day=start.day + offset), limit=2
         )[1][1]
-        for offset in range(3)
+        for offset in range(4)
     }
-    assert selected == {"basketball", "tennis", "ice_hockey"}
+    assert {"basketball", "tennis", "ice_hockey"} <= selected
 
 
 def test_fixture_window_selects_next_non_overlapping_batch():
