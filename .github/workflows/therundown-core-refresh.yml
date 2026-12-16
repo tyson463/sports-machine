@@ -18,6 +18,7 @@ on:
   # Recheck all target sports after the all-sports bet365 transfer.
   # Run combined four-sport price and slip check after bet365 refresh.
   # Trigger the immediate alternating NBA/NHL snapshot validation.
+  # Trigger the next alternating NHL snapshot check.
   # Verify canonical IDs after adapter normalization deploy.
   # Recheck shared canonical IDs with the widened fixture matcher.
   push:
