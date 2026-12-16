@@ -816,16 +816,16 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     return report
 
 CORE_SNAPSHOT_CONFIG = (
-    (4, ("1", "3"), 1),   # NBA: one fixture, refreshed every 15 minutes
-    (6, ("1", "3"), 1),   # NHL: one fixture, refreshed every 15 minutes
+    (4, ("1",), 2),      # NBA: two moneyline fixtures for broader cross-book price comparison
+    (6, ("1",), 2),      # NHL: two moneyline fixtures for broader cross-book price comparison
     (38, ("1",), 1),     # ATP Tour: one match-winner fixture when in season
     (39, ("1",), 1),     # WTA Tour: one match-winner fixture when the season is active
     (13, ("3",), 1),     # Bundesliga: one totals fixture; avoid automatic 1X2
 )
-# Worst case, including both ATP and WTA active: 63 estimated datapoints per
-# 15-minute cycle (96/day), or 181,440 over 30 days. This stays below the
-# 200,000 monthly and 12,315 daily configured budgets; per-snapshot preflight
-# remains the final safeguard.
+# Worst case, including both ATP and WTA active: 67 estimated datapoints per
+# 15-minute cycle (96/day), or 192,960 over 30 days. This remains below the
+# 200,000 monthly and 12,315 daily configured budgets; each snapshot's live
+# quota preflight is still the final safeguard.
 CORE_FIXED_SPORT_IDS = tuple(row[0] for row in CORE_SNAPSHOT_CONFIG)
 CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS)
 
@@ -838,7 +838,7 @@ def _core_sport_for_slot(slot):
 def sync_core_set(*, sync_fn=None, now=None):
     """Refresh the four code-target sports on every 15-minute core cycle.
 
-    NBA, NHL, ATP, WTA and Bundesliga each request one upcoming fixture.
+    NBA and NHL request two upcoming moneyline fixtures; ATP, WTA and Bundesliga request one each.
     A 15-minute cadence keeps TheRundown's five-minute delayed quotes inside
     the 15-minute slip freshness limit while remaining inside free-tier quotas.
     PinnFeed remains an additional football/tennis source. Each event-level
