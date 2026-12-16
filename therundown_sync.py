@@ -89,8 +89,8 @@ MAX_PARTICIPANTS = {
 }
 
 TEAM_SPORTS = {"football", "basketball", "baseball", "ice_hockey", "american_football"}
-FREE_DAILY_BUDGET = 18_000
-FREE_MONTHLY_BUDGET = 180_000
+FREE_DAILY_BUDGET = 20_000
+FREE_MONTHLY_BUDGET = 200_000
 
 
 def american_to_decimal(value):
@@ -687,54 +687,85 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.close()
     return report
 
-CORE_FIXED_SPORT_IDS = (4, 6, 39)  # NBA, NHL, WTA
-CORE_FOOTBALL_SPORT_IDS = tuple(row[0] for row in SPORT_ROTATION if row[1] == "football")
-CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS) + 1
+CORE_FIXED_SPORT_IDS = (4, 6)  # NBA, NHL: PinnFeed already covers football/tennis.
+CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS)
 
 
 def _core_sport_for_slot(slot):
-    """Cycle NBA/NHL/WTA plus one football competition per 15-minute slot."""
-    position = slot % CORE_ROTATION_SLOT_COUNT
-    if position < len(CORE_FIXED_SPORT_IDS):
-        return CORE_FIXED_SPORT_IDS[position]
-    football_index = (slot // CORE_ROTATION_SLOT_COUNT) % len(CORE_FOOTBALL_SPORT_IDS)
-    return CORE_FOOTBALL_SPORT_IDS[football_index]
+    """Return the next core team sport for compatibility with rotation callers."""
+    return CORE_FIXED_SPORT_IDS[int(slot) % len(CORE_FIXED_SPORT_IDS)]
 
 
 def sync_core_set(*, sync_fn=None, now=None):
-    """Refresh basketball, hockey, tennis and a rotating football league."""
+    """Refresh both NBA and NHL moneylines on every 15-minute core cycle.
+
+    PinnFeed is the primary football/tennis source. TheRundown supplies three
+    independent books for NBA/NHL, so both snapshots must be refreshed in the
+    same cycle to keep both sports inside the 15-minute quote-freshness window.
+    Each sync call enforces its own daily and monthly free-plan datapoint guard.
+    """
     sync_fn = sync_fn or sync
-    now = now or datetime.now(timezone.utc)
-    slot = (now.hour * 60 + now.minute) // 15
-    sport_id = _core_sport_for_slot(slot)
-    selected = next(row for row in SPORT_ROTATION if row[0] == sport_id)
-    # Market 3 is totals; tennis uses market 1 (match winner). This avoids
-    # spending the single-snapshot budget on football 1X2, which is retired
-    # from automatic slips, while keeping totals available across team sports.
-    market_ids = ["1"] if selected[1] == "tennis" else ["3"]
-    report = sync_fn(sport_id=sport_id, market_ids=market_ids)
-    snapshot = dict(report)
+    snapshots = []
+    for sport_id in CORE_FIXED_SPORT_IDS:
+        snapshots.append(dict(sync_fn(sport_id=sport_id, market_ids=["1"])))
+
     sum_keys = (
         "sports_checked", "requests_made", "data_points_billed",
         "estimated_datapoints", "events_seen", "events_received",
         "events_inserted", "quotes_received", "quotes_inserted",
         "rejected_quotes",
     )
-    aggregate = {key: int(snapshot.get(key, 0) or 0) for key in sum_keys}
+    aggregate = {
+        key: sum(int(snapshot.get(key, 0) or 0) for snapshot in snapshots)
+        for key in sum_keys
+    }
+    statuses = [str(snapshot.get("status", "provider_error")) for snapshot in snapshots]
+    if "ingested" in statuses:
+        status = "ingested"
+    elif any(value in {"provider_error", "rate_limited"} for value in statuses):
+        status = "provider_error"
+    elif all(value == "not_configured" for value in statuses):
+        status = "not_configured"
+    elif all(value == "quota_budget_reached" for value in statuses):
+        status = "quota_budget_reached"
+    elif any(value == "quota_budget_reached" for value in statuses):
+        status = "partial_quota_budget"
+    elif any(value == "no_fresh_quotes" for value in statuses):
+        status = "no_fresh_quotes"
+    elif all(value == "no_events" for value in statuses):
+        status = "no_events"
+    else:
+        status = "provider_error"
+
     aggregate.update({
         "provider": PROVIDER,
-        "status": snapshot.get("status", "provider_error"),
-        "sport": selected[1],
-        "competition": selected[3],
-        "sport_id": sport_id,
-        "rotation_slot": slot,
-        "sports_considered": CORE_ROTATION_SLOT_COUNT,
-        "snapshots": [snapshot],
-        "bookmakers_received": list(snapshot.get("bookmakers_received", [])),
-        "market_ids_used": list(snapshot.get("market_ids_used", [])),
-        "daily_datapoints_before": snapshot.get("daily_datapoints_before", 0),
-        "monthly_datapoints_before": snapshot.get("monthly_datapoints_before", 0),
-        "daily_budget": snapshot.get("daily_budget", 0),
+        "status": status,
+        "sport": "basketball,ice_hockey",
+        "competition": "NBA,NHL",
+        "sport_ids": list(CORE_FIXED_SPORT_IDS),
+        "rotation_slot": (now or datetime.now(timezone.utc)).strftime("%Y%m%d%H%M"),
+        "sports_considered": len(CORE_FIXED_SPORT_IDS),
+        "snapshots": snapshots,
+        "bookmakers_received": sorted({
+            name for snapshot in snapshots
+            for name in snapshot.get("bookmakers_received", [])
+        }),
+        "market_ids_used": sorted({
+            str(market_id) for snapshot in snapshots
+            for market_id in snapshot.get("market_ids_used", [])
+        }),
+        "daily_datapoints_before": min(
+            (int(snapshot.get("daily_datapoints_before", 0) or 0) for snapshot in snapshots),
+            default=0,
+        ),
+        "monthly_datapoints_before": min(
+            (int(snapshot.get("monthly_datapoints_before", 0) or 0) for snapshot in snapshots),
+            default=0,
+        ),
+        "daily_budget": min(
+            (int(snapshot.get("daily_budget", 0) or 0) for snapshot in snapshots),
+            default=0,
+        ),
         "monthly_budget": FREE_MONTHLY_BUDGET,
         "booking_code_attempts": 0,
         "credits_consumed": 0,
