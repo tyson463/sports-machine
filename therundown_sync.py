@@ -819,6 +819,7 @@ CORE_SNAPSHOT_CONFIG = (
     (4, ("1", "3"), 1),   # NBA: moneyline + game totals
     (6, ("1", "3"), 1),   # NHL: moneyline + game totals
     (38, ("1",), 1),     # ATP Tour: match winner
+    (39, ("1",), 1),     # WTA Tour: match winner when the season is active
     (13, ("3",), 2),     # Bundesliga: totals; avoid automatic 1X2
 )
 CORE_FIXED_SPORT_IDS = tuple(row[0] for row in CORE_SNAPSHOT_CONFIG)
@@ -883,10 +884,10 @@ def sync_core_set(*, sync_fn=None, now=None):
         "provider": PROVIDER,
         "status": status,
         "sport": "basketball,ice_hockey,tennis,football",
-        "competition": "NBA,NHL,ATP Tour,Bundesliga",
+        "competition": "NBA,NHL,ATP Tour,WTA Tour,Bundesliga",
         "sport_ids": list(CORE_FIXED_SPORT_IDS),
         "rotation_slot": (now or datetime.now(timezone.utc)).strftime("%Y%m%d%H%M"),
-        "sports_considered": len(CORE_FIXED_SPORT_IDS),
+        "sports_considered": 4,
         "snapshots": snapshots,
         "bookmakers_received": sorted({
             name for snapshot in snapshots
