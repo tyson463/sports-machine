@@ -91,8 +91,8 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
 
 def _format_slip(slip, generated_at, booking=None):
     legs = slip.get("legs")
-    if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
-        raise ValueError("Only slips containing exactly three legs may be published.")
+    if not isinstance(legs, list) or len(legs) not in (2, 3) or slip.get("leg_count") != len(legs):
+        raise ValueError("Only slips containing two or three legs may be published.")
     lines = [
         f"SPORTS MACHINE | {len(legs)}-LEG SLIP",
         f"Slip #{slip.get('slip_number', '?')}  •  Combined odds: {slip.get('combined_odds', 'n/a')}",
