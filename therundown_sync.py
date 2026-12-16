@@ -335,6 +335,9 @@ SPORT_DATE_VARIANTS = {
     6: (6, 27, 28),      # NHL regular season, preseason, playoffs
     39: (39,),            # WTA Tour
     38: (38,),            # ATP Tour
+    13: (13,), 11: (11,), 12: (12,), 14: (14,), 15: (15,),
+    16: (16,), 17: (17,), 10: (10,), 18: (18,), 19: (19,),
+    34: (34,), 44: (44,),  # configured football competitions
 }
 
 
@@ -681,15 +684,26 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.close()
     return report
 
-CORE_SPORT_IDS = (4, 6, 39, 38)  # NBA, NHL, WTA, ATP
+CORE_FIXED_SPORT_IDS = (4, 6, 39)  # NBA, NHL, WTA
+CORE_FOOTBALL_SPORT_IDS = tuple(row[0] for row in SPORT_ROTATION if row[1] == "football")
+CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS) + 1
+
+
+def _core_sport_for_slot(slot):
+    """Cycle NBA/NHL/WTA plus one football competition per 15-minute slot."""
+    position = slot % CORE_ROTATION_SLOT_COUNT
+    if position < len(CORE_FIXED_SPORT_IDS):
+        return CORE_FIXED_SPORT_IDS[position]
+    football_index = (slot // CORE_ROTATION_SLOT_COUNT) % len(CORE_FOOTBALL_SPORT_IDS)
+    return CORE_FOOTBALL_SPORT_IDS[football_index]
 
 
 def sync_core_set(*, sync_fn=None, now=None):
-    """Refresh one core-sport moneyline snapshot every 15 minutes, round-robin."""
+    """Refresh basketball, hockey, tennis and a rotating football league."""
     sync_fn = sync_fn or sync
     now = now or datetime.now(timezone.utc)
     slot = (now.hour * 60 + now.minute) // 15
-    sport_id = CORE_SPORT_IDS[slot % len(CORE_SPORT_IDS)]
+    sport_id = _core_sport_for_slot(slot)
     selected = next(row for row in SPORT_ROTATION if row[0] == sport_id)
     report = sync_fn(sport_id=sport_id)
     snapshot = dict(report)
@@ -707,7 +721,7 @@ def sync_core_set(*, sync_fn=None, now=None):
         "competition": selected[3],
         "sport_id": sport_id,
         "rotation_slot": slot,
-        "sports_considered": len(CORE_SPORT_IDS),
+        "sports_considered": CORE_ROTATION_SLOT_COUNT,
         "snapshots": [snapshot],
         "bookmakers_received": list(snapshot.get("bookmakers_received", [])),
         "market_ids_used": list(snapshot.get("market_ids_used", [])),
