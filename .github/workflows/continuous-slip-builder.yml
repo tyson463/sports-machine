@@ -457,17 +457,9 @@ jobs:
           echo "enabled=false" >> "$GITHUB_OUTPUT"
           echo "BetPawa automated booking is disabled: published operator terms prohibit automated scripts and bots."
 
-      - name: Diagnose one-time booking authorization event
-        if: github.event_name == 'workflow_run'
-        run: |
-          echo "source_name=${{ github.event.workflow_run.name }}"
-          echo "source_event=${{ github.event.workflow_run.event }}"
-          echo "source_sha=${{ github.event.workflow_run.head_sha }}"
-          echo "source_conclusion=${{ github.event.workflow_run.conclusion }}"
-          echo "authorized_sha_match=${{ github.event.workflow_run.head_sha == 'ea988983b3441186a1b99b72d780512f0146e7da' }}"
-      - name: Publish verified multi-sport booking codes on manual request
+      - name: Publish verified multi-sport booking codes after successful core refresh or manual authorization
         id: multisport_booking_publish
-        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh' && github.event.workflow_run.head_sha == 'ea988983b3441186a1b99b72d780512f0146e7da'))
+        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -483,7 +475,7 @@ jobs:
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh' && github.event.workflow_run.head_sha == 'ea988983b3441186a1b99b72d780512f0146e7da') }}
+          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -496,9 +488,9 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
 
-      - name: Publish fresh, non-duplicate two- or three-leg slips
+      - name: Publish cached verified codes on non-booking scheduled runs
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true) && (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push' || github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh' || github.event.workflow_run.head_sha != 'ea988983b3441186a1b99b72d780512f0146e7da')
+        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && github.event_name != 'workflow_run' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
