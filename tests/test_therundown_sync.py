@@ -301,7 +301,7 @@ def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_pat
         sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
-    assert report["market_ids_used"] == ["1"]
+    assert report["market_ids_used"] == ["1", "3"]
     assert report["quotes_received"] == 6
     client.close()
     connection.close()
@@ -340,8 +340,8 @@ def test_sync_core_set_refreshes_nba_and_nhl_moneylines_every_cycle():
 
     report = sync_core_set(sync_fn=fake_sync, now=NOW)
     assert calls == [
-        {"sport_id": 4, "market_ids": ["1"]},
-        {"sport_id": 6, "market_ids": ["1"]},
+        {"sport_id": 4, "market_ids": ["1", "3"], "max_events": 2},
+        {"sport_id": 6, "market_ids": ["1", "3"], "max_events": 2},
     ]
     assert report["status"] == "ingested"
     assert report["sport_ids"] == [4, 6]
@@ -387,6 +387,64 @@ def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
     assert report["quotes_received"] == 0
     assert report["credits_consumed"] == 0
 
+
+
+
+
+def test_sync_fetches_only_two_upcoming_events_per_core_sport(tmp_path):
+    connection = connect(":memory:")
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json=_sports_dates(4))
+        if "/markets/" in request.url.path:
+            return httpx.Response(200, json=_market_counts())
+        if request.url.path.endswith("/sports/4/schedule"):
+            return httpx.Response(200, json={"schedules": [
+                {"event_id": "event-1", "date_event": "2026-12-16T16:00:00Z", "event_status": "STATUS_SCHEDULED"},
+                {"event_id": "event-2", "date_event": "2026-12-16T17:00:00Z", "event_status": "STATUS_SCHEDULED"},
+                {"event_id": "event-3", "date_event": "2026-12-16T18:00:00Z", "event_status": "STATUS_SCHEDULED"},
+            ]})
+        if request.url.path.endswith("/events/event-1"):
+            payload = _payload()
+            return httpx.Response(200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "14"}, json=payload)
+        if request.url.path.endswith("/events/event-2"):
+            payload = _payload()
+            row = payload["events"][0]
+            row["event_id"] = "event-2"
+            row["event_date"] = "2026-12-16T17:00:00Z"
+            row["teams"][0]["name"] = "Away Harbor"
+            row["teams"][0]["mascot"] = "Sharks"
+            row["teams"][1]["name"] = "Home Harbor"
+            row["teams"][1]["mascot"] = "Waves"
+            for market in row["markets"]:
+                for participant in market["participants"]:
+                    participant["name"] = participant["name"].replace("Home City Lions", "Home Harbor Waves").replace("Away City Wolves", "Away Harbor Sharks")
+            return httpx.Response(200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "14"}, json=payload)
+        raise AssertionError(f"Unexpected URL: {request.url}")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    usage_path = tmp_path / "usage.json"
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, market_ids=["1", "3"], max_events=2,
+        client=client, usage_path=usage_path, sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "ingested"
+    assert report["event_ids"] == ["event-1", "event-2"]
+    assert report["events_received"] == 2
+    assert report["quotes_received"] == 18
+    assert report["data_points_billed"] == 28
+    assert report["requests_made"] == 5
+    assert [request.url.path.rsplit("/", 1)[-1] for request in calls[-2:]] == ["event-1", "event-2"]
+    usage = json.loads(usage_path.read_text())
+    assert usage["daily_datapoints"] == 28
+    assert usage["monthly_datapoints"] == 28
+    assert usage["requests"] == 5
+    client.close()
+    connection.close()
 
 
 def test_snapshot_capture_time_uses_free_plan_observation_not_last_price_change():
