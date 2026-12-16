@@ -469,6 +469,9 @@ def build_multi_sport_slips(
             "groups_with_one_bookmaker": 0,
             "groups_with_two_bookmakers": 0,
             "groups_with_three_or_more_bookmakers": 0,
+            "groups_with_two_complete_bookmakers": 0,
+            "groups_with_three_or_more_complete_bookmakers": 0,
+            "sample_multi_bookmaker_groups": [],
             "sample_incomplete_groups": [],
             "groups_producing_candidate": 0,
             "groups_rejected_or_incomplete": 0,
@@ -507,6 +510,69 @@ def build_multi_sport_slips(
             diagnostic["groups_with_three_or_more_bookmakers"] += 1
         if bookmaker_count >= sport_minimum:
             diagnostic["groups_meeting_bookmaker_count"] += 1
+
+        if market in DOUBLE_CHANCE_MARKETS:
+            required_outcomes = {"1X", "12", "X2"}
+        elif market in WINNER_MARKETS:
+            has_draw = market == "1x2" or any(
+                _outcome(market, quote[2].get("selection"), event) == "draw"
+                for outcomes in books.values()
+                for quote in outcomes.values()
+            )
+            required_outcomes = {"a", "b"} | ({"draw"} if has_draw else set())
+        elif market in SPREAD_MARKETS:
+            required_outcomes = {"a", "b"}
+        elif market in TOTAL_MARKETS:
+            required_outcomes = {"over", "under"}
+        else:
+            required_outcomes = {"yes", "no"}
+
+        complete_books = {}
+        for bookmaker, outcomes in books.items():
+            normalized = {
+                _outcome(market, quote[2].get("selection"), event): quote
+                for quote in outcomes.values()
+                if _outcome(market, quote[2].get("selection"), event)
+            }
+            if not required_outcomes.issubset(normalized):
+                continue
+            selected_quotes = [normalized[name] for name in required_outcomes]
+            stamps = [quote[0] for quote in selected_quotes]
+            if stamps and (max(stamps) - min(stamps)).total_seconds() <= MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES * 60:
+                complete_books[bookmaker] = normalized
+
+        complete_count = len(complete_books)
+        if complete_count == 2:
+            diagnostic["groups_with_two_complete_bookmakers"] += 1
+        elif complete_count >= 3:
+            diagnostic["groups_with_three_or_more_complete_bookmakers"] += 1
+
+        if bookmaker_count >= 3 and len(diagnostic["sample_multi_bookmaker_groups"]) < 10:
+            diagnostic["sample_multi_bookmaker_groups"].append({
+                "event_id": event_id,
+                "competition_id": event.get("competition_id"),
+                "participant_a": event.get("participant_a"),
+                "participant_b": event.get("participant_b"),
+                "kickoff": event.get("start_time"),
+                "market": market,
+                "point": point or None,
+                "raw_bookmaker_count": bookmaker_count,
+                "required_outcomes": sorted(required_outcomes),
+                "complete_bookmaker_count": complete_count,
+                "complete_bookmakers": sorted(complete_books),
+                "providers_by_bookmaker": {
+                    str(bookmaker): sorted({
+                        str(quote[2].get("provider") or "")
+                        for quote in outcomes.values()
+                        if quote[2].get("provider")
+                    })
+                    for bookmaker, outcomes in books.items()
+                },
+                "selections_by_bookmaker": {
+                    str(bookmaker): sorted(str(selection) for selection in outcomes)
+                    for bookmaker, outcomes in books.items()
+                },
+            })
         elif (len(diagnostic["sample_incomplete_groups"]) < 10
               and not any(sample["event_id"] == event_id for sample in diagnostic["sample_incomplete_groups"])):
             diagnostic["sample_incomplete_groups"].append({
