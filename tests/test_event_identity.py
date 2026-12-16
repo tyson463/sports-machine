@@ -20,9 +20,31 @@ def test_team_identity_normalizes_club_prefixes_and_aliases():
     )
     second = canonical_event_id(
         "football", "ger_bundesliga", "Bayern Munich", "Werder Bremen",
-        "2026-12-16T20:30:00+00:00",
+        "2026-12-16T19:37:00+00:00",
     )
     assert first == second
+
+
+def test_team_fixture_identity_does_not_split_nearby_kickoffs_at_half_hour_boundary():
+    first = canonical_event_id(
+        "ice_hockey", "nhl", "Philadelphia Flyers", "New York Rangers",
+        "2026-12-17T00:30:00+00:00",
+    )
+    second = canonical_event_id(
+        "ice_hockey", "nhl", "PHI Flyers", "NY Rangers",
+        "2026-12-17T00:37:00+00:00",
+    )
+    assert first == second
+
+
+def test_team_fixture_identity_keeps_distinct_same_team_matches_separate():
+    first = canonical_event_id(
+        "basketball", "nba", "Team A", "Team B", "2026-12-16T19:30:00+00:00"
+    )
+    second = canonical_event_id(
+        "basketball", "nba", "Team A", "Team B", "2026-12-16T21:30:00+00:00"
+    )
+    assert first != second
 
 
 def test_team_sport_identity_preserves_home_away_order():
@@ -72,7 +94,7 @@ def test_nba_bookmaker_abbreviations_share_canonical_fixture_ids():
         )
         second = canonical_event_id(
             "basketball", "nba", bookmaker, "Opponent",
-            "2026-12-17T00:30:00+00:00",
+            "2026-12-17T00:07:00+00:00",
         )
         assert first == second, (canonical, bookmaker)
 
