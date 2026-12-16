@@ -1,10 +1,7 @@
 name: Sports Machine TheRundown Core-Sport Refresh
 
 on:
-  # Quota-guarded five-sport core snapshots every 15 minutes; each sync preflights free-plan usage.
-  # One-time post-deploy validation: PinnFeed Free quote capture timestamps and core refresh.
-  # One-time NHL totals validation after sport-specific market selection.
-  # PinnFeed supplies football/tennis observations; TheRundown adds independent bookmakers.
+  # Quota-guarded core snapshots every 15 minutes; each sync preflights free-plan usage.
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
@@ -65,108 +62,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-
-      - name: Check PinnFeed free-tier key and egress
-        id: pinnfeed_credentials
-        env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          API_SPORTS_HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
-        shell: bash
-        run: |
-          if [ -n "$PINNFEED_KEY" ]; then
-            echo "key_present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "key_present=false" >> "$GITHUB_OUTPUT"
-          fi
-          if [ -n "$PINNFEED_KEY" ] && [ -n "$API_SPORTS_HTTPS_PROXY" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "PinnFeed dedicated egress is absent; production-egress fallback will be used if the key exists."
-          fi
-
-      - name: Refresh PinnFeed Free basketball and ice hockey snapshot
-        id: pinnfeed_sync
-        if: steps.pinnfeed_credentials.outputs.configured == 'true'
-        continue-on-error: true
-        env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          HTTPS_PROXY: ${{ secrets.API_SPORTS_HTTPS_PROXY }}
-          SPORTS_MARKET_DB: sports_market_data.sqlite3
-          PINNFEED_SYNC_REPORT: pinnfeed_sync.json
-        run: |
-          python pinnfeed_sync.py
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          report = json.loads(Path("pinnfeed_sync.json").read_text())
-          print("PinnFeed status:", report.get("status"))
-          print("Data delay seconds:", report.get("data_delay_seconds"))
-          print("Events inserted:", report.get("events_inserted", 0))
-          print("Fresh quotes inserted:", report.get("quotes_inserted", 0))
-          # Only accept the documented free REST tier; do not use a paid real-time plan.
-          free_delayed = report.get("data_delay_seconds") == 30
-          has_data = free_delayed and report.get("status") == "ingested" and report.get("quotes_inserted", 0) > 0
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("has_data=%s\n" % ("true" if has_data else "false"))
-          if report.get("status") not in {"ingested", "no_eligible_quotes"}:
-              raise SystemExit("PinnFeed refresh failed; inspect the sanitized report.")
-          if not free_delayed:
-              print("PinnFeed response was not confirmed as 30-second delayed Free data; not transferring it.")
-          PY
-
-      - name: Transfer fresh PinnFeed Free quotes to production
-        if: steps.pinnfeed_sync.outputs.has_data == 'true'
-        env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-          SPORTS_MARKET_DB: sports_market_data.sqlite3
-          QUOTE_FRESHNESS_MINUTES: "15"
-          SPORTS_MACHINE_PUSH_REPORT: pinnfeed_push.json
-        run: |
-          python push_provider_data.py
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          report = json.loads(Path("pinnfeed_push.json").read_text())
-          print("PinnFeed production transfer:", report.get("status"))
-          print("Fresh quotes transferred:", report.get("quotes_received", 0))
-          if report.get("status") != "completed":
-              raise SystemExit("PinnFeed provider transfer failed.")
-          PY
-
-      - name: Refresh PinnFeed through production egress when proxy is unavailable
-        id: pinnfeed_render_refresh
-        if: steps.pinnfeed_credentials.outputs.key_present == 'true' && steps.pinnfeed_credentials.outputs.configured != 'true'
-        continue-on-error: true
-        env:
-          PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-          PINNFEED_RENDER_SYNC_REPORT: pinnfeed_render_sync.json
-        run: |
-          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 60 \
-            -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
-            -H "X-PinnFeed-Key: $PINNFEED_KEY" \
-            -H "Content-Type: application/json" \
-            --data '{}' \
-            "${SPORTS_MACHINE_API_URL%/}/sports/providers/pinnfeed/sync" \
-            -o "$PINNFEED_RENDER_SYNC_REPORT")
-          echo "PinnFeed production-egress HTTP status: $http_status"
-          export PINNFEED_RENDER_HTTP_STATUS="$http_status"
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          report = json.loads(Path(os.environ["PINNFEED_RENDER_SYNC_REPORT"]).read_text())
-          status = int(os.environ["PINNFEED_RENDER_HTTP_STATUS"])
-          print("PinnFeed production-egress status:", report.get("status"))
-          print("PinnFeed data delay seconds:", report.get("data_delay_seconds"))
-          if status >= 400:
-              raise SystemExit("PinnFeed production-egress request failed.")
-          if report.get("status") not in {"ingested", "no_eligible_quotes", "free_plan_delay_not_confirmed"}:
-              raise SystemExit("Unexpected PinnFeed production-egress response.")
-          PY
 
       - name: Check provider and production-ingest credentials
         id: credentials
@@ -262,8 +157,5 @@ jobs:
             therundown_sync.json
             therundown_push.json
             therundown_usage.json
-            pinnfeed_sync.json
-            pinnfeed_push.json
-            pinnfeed_render_sync.json
           if-no-files-found: warn
           retention-days: 14
