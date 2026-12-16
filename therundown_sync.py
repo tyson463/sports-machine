@@ -190,7 +190,9 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
         status = _event_status(item, kickoff, now)
         if status is None:
             continue
-        event_id = "therundown:%s:%s" % (sport_id, str(item["event_id"]))
+        event_id = canonical_event_id(
+            sport, competition_id, participant_a, participant_b, kickoff.isoformat(),
+        )
         try:
             normalized_event = validate_event_payload({
                 "event_id": event_id,
