@@ -2,46 +2,6 @@ name: Sports Machine Continuous Slip Builder
 
 on:
   # Run immediately when the publishing integration changes; scheduled runs keep it autonomous.
-  push:
-    branches: [main]
-    paths:
-      - "telegram_slip_publisher.py"
-      - "daily_slip_queue.py"
-      - ".github/workflows/continuous-slip-builder.yml"
-      - "tests/test_daily_slip_queue.py"
-      - "fansport_booking.py"
-      - "sportybet_direct_booking.py"
-      - "sportybet_sync.py"
-      - "tests/test_telegram_slip_publisher.py"
-      - "tests/test_therundown_sync.py"
-      - "therundown_sync.py"
-      - "sport_market_registry.py"
-      - "tests/test_sportybet_sync.py"
-      - "betpawa_direct_booking.py"
-      - "tests/test_betpawa_direct_booking.py"
-      - "argbet_conversion.py"
-      - "tests/test_argbet_conversion_api.py"
-      - "tests/test_argbet_conversion.py"
-      - "tests/test_sportybet_direct_booking.py"
-      - "mybetcode_booking.py"
-      - "multi_sport_slip_service.py"
-      - "main.py"
-      - "pinnfeed_sync.py"
-      - "kenya_bookmaker_sync.py"
-      - "ingest_kenya_batch_local.py"
-      - "generate_multi_market_slips.py"
-  # Re-check stored fresh market data independently of the results-settlement job.
-  # GitHub may delay scheduled starts under load; each run reports its own publication result.
-  # PinnFeed refresh is best-effort through production; failure never blocks cached slip generation.
-  schedule:
-    # Daily production at 00:05 East Africa Time; the other runs only drain the queue.
-    - cron: "5 21 * * *"
-    - cron: "*/15 * * * *"
-  # Run immediately after the hourly verified Kenya bookmaker refresh completes.
-  workflow_run:
-    workflows: ["Kenya Bookmaker Market Sync"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       rebuild_daily_queue:
