@@ -313,7 +313,7 @@ def test_sync_skips_without_key_and_does_not_request():
     assert report["requests_made"] == 0
 
 
-def test_sync_core_set_rotates_nba_nhl_wta_atp_every_15_minutes():
+def test_sync_core_set_rotates_nba_nhl_wta_and_football_leagues_every_15_minutes():
     calls = []
 
     def fake_sync(**kwargs):
@@ -338,15 +338,20 @@ def test_sync_core_set_rotates_nba_nhl_wta_atp_every_15_minutes():
             "daily_budget": 18000,
         }
 
+    start = NOW.replace(hour=0, minute=0)
     reports = [
-        sync_core_set(sync_fn=fake_sync, now=NOW + timedelta(minutes=15 * offset))
-        for offset in range(4)
+        sync_core_set(sync_fn=fake_sync, now=start + timedelta(minutes=15 * offset))
+        for offset in range(8)
     ]
-    assert calls == [{"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {"sport_id": 38}]
-    assert [(r["sport"], r["competition"]) for r in reports] == [
+    assert calls == [
+        {"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {"sport_id": 13},
+        {"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {"sport_id": 11},
+    ]
+    assert [(r["sport"], r["competition"]) for r in reports[:4]] == [
         ("basketball", "NBA"), ("ice_hockey", "NHL"),
-        ("tennis", "WTA Tour"), ("tennis", "ATP Tour"),
+        ("tennis", "WTA Tour"), ("football", "Bundesliga"),
     ]
+    assert reports[7]["competition"] == "Premier League"
     assert all(r["quotes_received"] == 30 for r in reports)
     assert all(r["market_ids_used"] == ["1"] for r in reports)
     assert all(r["sports_considered"] == 4 for r in reports)
