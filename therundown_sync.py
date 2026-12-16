@@ -61,6 +61,8 @@ SPORT_ROTATION = (
     (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
 )
 
+CORE_ROTATION_COUNT = 18
+
 # TheRundown V2 market IDs: 1=winner/moneyline, 2=handicap/spread,
 # 3=total. Internal names must match sport_market_registry exactly.
 MARKET_BY_SPORT = {
@@ -392,7 +394,10 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
         _, start_index = selected_sport(run_number=run_number)
         scan_all = False
     else:
-        start_index = int(usage.get("next_rotation_index", 0)) % len(SPORT_ROTATION)
+        # Older persisted pointers may point into secondary sports. Start
+        # within the core block each run, while still scanning secondary
+        # sports only if no core sport has open markets.
+        start_index = int(usage.get("next_rotation_index", 0)) % CORE_ROTATION_COUNT
         scan_all = True
 
     day = now.astimezone(timezone.utc).date().isoformat()
