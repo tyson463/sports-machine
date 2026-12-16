@@ -130,7 +130,7 @@ def canonical_event_id(sport, competition_id, participant_a, participant_b, star
     bucket = (
         round(kickoff.timestamp() / bucket_seconds)
         if normalized_sport == "tennis"
-        else int((kickoff.timestamp() + bucket_seconds / 2) // bucket_seconds)
+        else int((int(kickoff.timestamp()) + bucket_seconds // 2) // bucket_seconds)
     )
     values = (
         normalized_sport,
