@@ -11,6 +11,7 @@ on:
   # Verify one-hour team and full-day tennis event matching.
   # Verify registered ATP Challenger and WTA 125 mappings.
   # Retry the all-sports transfer after the registry deployment.
+  # Run one immediate all-sports freshness refresh.
   push:
     paths:
       - ".github/workflows/moviodds-nba-refresh.yml"
