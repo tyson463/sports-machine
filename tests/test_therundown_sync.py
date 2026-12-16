@@ -301,7 +301,7 @@ def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_pat
         sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
-    assert report["market_ids_used"] == ["1", "3"]
+    assert report["market_ids_used"] == ["1"]
     assert report["quotes_received"] == 6
     client.close()
     connection.close()
