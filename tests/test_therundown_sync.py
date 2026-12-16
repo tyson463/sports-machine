@@ -332,7 +332,7 @@ def test_sync_core_set_rotates_nba_nhl_wta_and_football_leagues_every_15_minutes
             "quotes_inserted": 30,
             "rejected_quotes": 0,
             "bookmakers_received": ["DraftKings", "BetMGM", "FanDuel"],
-            "market_ids_used": ["1"],
+            "market_ids_used": kwargs["market_ids"],
             "daily_datapoints_before": 0,
             "monthly_datapoints_before": 0,
             "daily_budget": 18000,
@@ -344,8 +344,14 @@ def test_sync_core_set_rotates_nba_nhl_wta_and_football_leagues_every_15_minutes
         for offset in range(8)
     ]
     assert calls == [
-        {"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {"sport_id": 13},
-        {"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {"sport_id": 11},
+        {"sport_id": 4, "market_ids": ["3"]},
+        {"sport_id": 6, "market_ids": ["3"]},
+        {"sport_id": 39, "market_ids": ["1"]},
+        {"sport_id": 13, "market_ids": ["3"]},
+        {"sport_id": 4, "market_ids": ["3"]},
+        {"sport_id": 6, "market_ids": ["3"]},
+        {"sport_id": 39, "market_ids": ["1"]},
+        {"sport_id": 11, "market_ids": ["3"]},
     ]
     assert [(r["sport"], r["competition"]) for r in reports[:4]] == [
         ("basketball", "NBA"), ("ice_hockey", "NHL"),
@@ -353,7 +359,7 @@ def test_sync_core_set_rotates_nba_nhl_wta_and_football_leagues_every_15_minutes
     ]
     assert reports[7]["competition"] == "Premier League"
     assert all(r["quotes_received"] == 30 for r in reports)
-    assert all(r["market_ids_used"] == ["1"] for r in reports)
+    assert [r["market_ids_used"] for r in reports[:4]] == [["3"], ["3"], ["1"], ["3"]]
     assert all(r["sports_considered"] == 4 for r in reports)
     assert all(r["booking_code_attempts"] == 0 and r["credits_consumed"] == 0 for r in reports)
 
