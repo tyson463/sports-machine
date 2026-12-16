@@ -318,7 +318,7 @@ def test_moviodds_manual_refresh_uses_the_core_workflow_cadence_and_never_books(
 
     # The core owner refreshes TheRundown and MoviOdds before one shared transfer;
     # the slip builder consumes that data without making a duplicate MoviOdds call.
-    assert "MOVIODDS_API_KEY: \${{ secrets.MOVIODDS_API_KEY }}" in core_workflow
+    assert "MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}" in core_workflow
     assert "Refresh free MoviOdds all-sports board before proposal generation" in core_workflow
     assert "steps.sync.outputs.has_data == 'true' || steps.moviodds.outputs.has_data == 'true'" in core_workflow
     assert "python push_provider_data.py" in core_workflow
