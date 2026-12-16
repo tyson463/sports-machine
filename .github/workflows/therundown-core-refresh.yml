@@ -1,0 +1,134 @@
+name: Sports Machine TheRundown Core-Sport Refresh
+
+on:
+  # One quota-guarded snapshot every six hours. The main slip pipeline also
+  # performs its normal daily snapshot; this workflow only refreshes provider data.
+  schedule:
+    - cron: "15 0,6,12,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sports-machine-pipeline-ledger
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
+      THERUNDOWN_MARKET_IDS: "1,2,3"
+      SPORTS_MARKET_DB: sports_market_data.sqlite3
+      THERUNDOWN_SYNC_REPORT: therundown_sync.json
+      SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+      SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+      SPORTS_MACHINE_PUSH_REPORT: therundown_push.json
+      QUOTE_FRESHNESS_MINUTES: "15"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check provider and production-ingest credentials
+        id: credentials
+        shell: bash
+        run: |
+          if [ -n "$THERUNDOWN_API_KEY" ] && [ -n "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "TheRundown API key or production-ingest token is missing; no provider request will be made."
+          fi
+
+      - name: Refresh one quota-bounded TheRundown core snapshot
+        id: sync
+        if: steps.credentials.outputs.configured == 'true'
+        run: |
+          python therundown_sync.py
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path("therundown_sync.json").read_text())
+          print("Sport:", report.get("sport"))
+          print("Competition:", report.get("competition"))
+          print("Status:", report.get("status"))
+          print("Events:", report.get("events_received", 0))
+          print("Fresh quotes:", report.get("quotes_received", 0))
+          print("Estimated datapoints:", report.get("estimated_datapoints", 0))
+          print("Billed datapoints:", report.get("data_points_billed", 0))
+          print("Daily budget:", report.get("daily_budget", 0))
+          print("Monthly datapoints before:", report.get("monthly_datapoints_before", 0))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("has_data=%s\\n" % ("true" if report.get("quotes_received", 0) else "false"))
+          if report.get("status") == "provider_error":
+              raise SystemExit("TheRundown refresh failed; inspect the sanitized report.")
+          PY
+
+      - name: Transfer fresh observations to production
+        if: steps.sync.outputs.has_data == 'true'
+        run: |
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("therundown_push.json").read_text())
+          print("Production transfer:", report.get("status"))
+          print("Events:", report.get("events_received", 0))
+          print("Quotes:", report.get("quotes_received", 0))
+          if report.get("status") != "ingested" or report.get("quotes_received", 0) < 1:
+              raise SystemExit("Fresh TheRundown observations were not transferred.")
+          PY
+
+      - name: Persist free-tier usage ledger independently of booking and Telegram
+        if: always() && steps.sync.outcome != 'skipped'
+        shell: bash
+        run: |
+          if [ ! -f therundown_usage.json ]; then
+            echo "No usage file was produced; no provider request was made."
+            exit 0
+          fi
+          cp therundown_usage.json local_therundown_usage.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp local_therundown_usage.json therundown_usage.json
+            git add therundown_usage.json
+            if git diff --cached --quiet; then
+              echo "TheRundown usage ledger is already current."
+              exit 0
+            fi
+            git commit -m "Persist TheRundown free-tier usage"
+            if git push origin HEAD:main; then
+              echo "TheRundown usage ledger persisted."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Could not persist TheRundown usage ledger after five attempts."
+          exit 1
+
+      - name: Upload sanitized refresh diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: therundown-core-refresh
+          path: |
+            therundown_sync.json
+            therundown_push.json
+            therundown_usage.json
+          if-no-files-found: warn
+          retention-days: 14
