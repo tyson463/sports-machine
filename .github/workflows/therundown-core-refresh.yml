@@ -1,7 +1,7 @@
 name: Sports Machine TheRundown Core-Sport Refresh
 
 on:
-  # Quota-guarded up-to-three-event core snapshots every 30 minutes; each sync preflights free-plan usage.
+  # Quota-guarded up-to-two-event core snapshots every 30 minutes; each sync preflights free-plan usage.
   # One-time post-deploy validation: PinnFeed Free quote capture timestamps and core refresh.
   # One-time NHL totals validation after sport-specific market selection.
   # PinnFeed supplies football/tennis observations; TheRundown adds independent bookmakers.
