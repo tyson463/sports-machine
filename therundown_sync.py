@@ -40,6 +40,7 @@ SPORT_ROTATION = (
     (6, "ice_hockey", "nhl", "NHL"),
     (39, "tennis", "wta_tour", "WTA Tour"),
     (13, "football", "ger_bundesliga", "Bundesliga"),
+    (38, "tennis", "atp_tour", "ATP Tour"),
     (11, "football", "eng_premier_league", "Premier League"),
     (12, "football", "fra_ligue_1", "Ligue 1"),
     (14, "football", "esp_la_liga", "La Liga"),
@@ -51,7 +52,6 @@ SPORT_ROTATION = (
     (19, "football", "jpn_j1", "J1 League"),
     (34, "football", "mex_liga_mx", "Liga MX"),
     (44, "football", "esp_copa_del_rey", "Copa del Rey"),
-    (38, "tennis", "atp_tour", "ATP Tour"),
     (8, "basketball", "wnba", "WNBA"),
     (5, "basketball", "ncaa_mens", "NCAA Men's Basketball"),
     (2, "american_football", "nfl", "NFL"),
@@ -63,7 +63,7 @@ SPORT_ROTATION = (
     (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
 )
 
-CORE_ROTATION_COUNT = 4
+CORE_ROTATION_COUNT = 5
 
 # TheRundown V2 market IDs: 1=winner/moneyline, 2=handicap/spread,
 # 3=total. Internal names must match sport_market_registry exactly.
