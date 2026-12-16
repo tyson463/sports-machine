@@ -126,6 +126,11 @@ def test_skip_stale_or_closed_pinnfeed_markets():
     assert not any(q["event_id"] == "pinnfeed:1001" and q["market"] == "1x2" for q in result["quotes"])
 
 
+def _pinnfeed_sports_payload(in_plan=("basketball", "hockey")):
+    all_sports = ("soccer", "tennis", "basketball", "hockey")
+    return {"sports": [{"slug": slug, "inPlan": slug in in_plan} for slug in all_sports]}
+
+
 def test_sync_rejects_paid_or_unconfirmed_realtime_plan(monkeypatch, tmp_path):
     import json
     import pinnfeed_sync
@@ -133,18 +138,24 @@ def test_sync_rejects_paid_or_unconfirmed_realtime_plan(monkeypatch, tmp_path):
     now, payload = sample_payload()
 
     class Response:
-        headers = {"X-Data-Delay-Seconds": "0"}
+        def __init__(self, body, headers=None):
+            self.body = body
+            self.headers = headers or {}
         def __enter__(self):
             return self
         def __exit__(self, *args):
             return False
         def read(self):
-            return json.dumps(payload).encode()
+            return json.dumps(self.body).encode()
 
-    requested = {}
+    responses = [
+        Response(_pinnfeed_sports_payload()),
+        Response(payload, {"X-Data-Delay-Seconds": "0"}),
+    ]
+    requested = []
     def fake_urlopen(request, timeout):
-        requested["url"] = request.full_url
-        return Response()
+        requested.append(request.full_url)
+        return responses.pop(0)
 
     monkeypatch.setattr(pinnfeed_sync, "urlopen", fake_urlopen)
     connection = connect(str(tmp_path / "paid-plan.sqlite3"))
@@ -154,11 +165,83 @@ def test_sync_rejects_paid_or_unconfirmed_realtime_plan(monkeypatch, tmp_path):
         assert report["data_delay_seconds"] == 0
         assert report["events_inserted"] == 0
         assert report["quotes_inserted"] == 0
+        assert report["requests_made"] == 2
         from urllib.parse import parse_qs, urlsplit
-        query = parse_qs(urlsplit(requested["url"]).query)
+        assert requested[0].endswith("/sports")
+        query = parse_qs(urlsplit(requested[1]).query)
         assert query["sport"] == ["basketball,hockey"]
         assert query["market"] == ["moneyline,spread,total"]
         assert query["live"] == ["false"]
+    finally:
+        connection.close()
+
+
+def test_sync_skips_odds_request_when_basketball_and_hockey_are_not_in_free_plan(monkeypatch, tmp_path):
+    import json
+    import pinnfeed_sync
+
+    now, _ = sample_payload()
+
+    class Response:
+        headers = {}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps(_pinnfeed_sports_payload(("soccer", "tennis"))).encode()
+
+    requested = []
+    def fake_urlopen(request, timeout):
+        requested.append(request.full_url)
+        return Response()
+
+    monkeypatch.setattr(pinnfeed_sync, "urlopen", fake_urlopen)
+    connection = connect(str(tmp_path / "wrong-sports-plan.sqlite3"))
+    try:
+        report = pinnfeed_sync.sync(connection=connection, api_key="test-key", now=now)
+        assert report["status"] == "target_sports_not_in_plan"
+        assert report["required_sports"] == ["basketball", "hockey"]
+        assert report["sports_in_plan"] == ["soccer", "tennis"]
+        assert report["requests_made"] == 1
+        assert len(requested) == 1 and requested[0].endswith("/sports")
+    finally:
+        connection.close()
+
+
+def test_sync_accepts_only_delayed_free_basketball_hockey_snapshot(monkeypatch, tmp_path):
+    import json
+    import pinnfeed_sync
+
+    now, _ = sample_payload()
+
+    class Response:
+        def __init__(self, body, headers=None):
+            self.body = body
+            self.headers = headers or {}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps(self.body).encode()
+
+    responses = [
+        Response(_pinnfeed_sports_payload()),
+        Response({"asOf": now.isoformat(), "events": []}, {"X-Data-Delay-Seconds": "30"}),
+    ]
+    def fake_urlopen(request, timeout):
+        return responses.pop(0)
+
+    monkeypatch.setattr(pinnfeed_sync, "urlopen", fake_urlopen)
+    connection = connect(str(tmp_path / "free-plan.sqlite3"))
+    try:
+        report = pinnfeed_sync.sync(connection=connection, api_key="test-key", now=now)
+        assert report["status"] == "no_eligible_quotes"
+        assert report["data_delay_seconds"] == 30
+        assert report["sports_in_plan"] == ["basketball", "hockey"]
+        assert report["requests_made"] == 2
+        assert report["quotes_inserted"] == 0
     finally:
         connection.close()
 
