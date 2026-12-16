@@ -17,10 +17,10 @@ def test_conversion_provider_is_not_a_booking_engine():
 
 def test_provider_requires_both_explicit_enablement_and_credentials():
     provider = registry.get_provider("mybetcode")
-    assert not provider.configured({"ATTEMPT_BOOKING_CODE": "true"})
-    assert not provider.configured({"MYBETCODE_API_KEY": "secret"})
+    assert not provider.configured({"ATTEMPT_BOOKING_CODE": "true", "MYBETCODE_API_KEY": "secret"})
+    assert not provider.configured({"MYBETCODE_LIVE_BOOKING_ENABLED": "true"})
     assert provider.configured({
-        "ATTEMPT_BOOKING_CODE": "true", "MYBETCODE_API_KEY": "secret",
+        "MYBETCODE_LIVE_BOOKING_ENABLED": "true", "MYBETCODE_API_KEY": "secret",
     })
 
 
@@ -31,8 +31,11 @@ def test_existing_plural_key_configuration_is_recognized():
         "ATTEMPT_BOOKING_CODE": "true",
         "FANSPORT_MBC_API_KEYS": "key-one,key-two",
     })
-    assert mybetcode.configured({
+    assert not mybetcode.configured({
         "ATTEMPT_BOOKING_CODE": "true", "MYBETCODE_API_KEYS": "key-one,key-two",
+    })
+    assert mybetcode.configured({
+        "MYBETCODE_LIVE_BOOKING_ENABLED": "true", "MYBETCODE_API_KEYS": "key-one,key-two",
     })
 
 

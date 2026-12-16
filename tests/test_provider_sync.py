@@ -306,6 +306,7 @@ def test_moviodds_nba_refresh_is_quota_bounded_and_never_books():
     assert 'cron: "*/15 * * * *"' in workflow
     assert "group: sports-machine-moviodds-refresh" in workflow
     assert "python moviodds_sync.py" in workflow
+    assert '{"NBA":"nba","Euroleague":"euroleague","NCAAB":"ncaa_mens","WNCAAB":"ncaa_womens"}' in workflow
     assert "python push_provider_data.py" in workflow
     assert 'QUOTE_FRESHNESS_MINUTES: "15"' in workflow
     assert "telegram_slip_publisher.py" not in workflow
