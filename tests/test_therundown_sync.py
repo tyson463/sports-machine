@@ -71,6 +71,13 @@ def _payload():
     }
 
 
+
+
+def _sports_dates(*sport_ids):
+    stamp = int(datetime(2026, 12, 16, 16, 0, tzinfo=timezone.utc).timestamp())
+    return {str(sport_id): {"dates": [stamp]} for sport_id in sport_ids}
+
+
 def _market_counts():
     return {"4": [
         {"id": 1, "name": "Money Line", "event_count": 2, "open_event_count": 2},
@@ -166,6 +173,9 @@ def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
     def handler(request):
         calls.append(request)
         assert request.headers["X-TheRundown-Key"] == "secret"
+        if request.url.path.endswith("/sports/dates"):
+            assert request.url.params["sport_ids"] == "4,23,24,32"
+            return httpx.Response(200, json=_sports_dates(4))
         if "/markets/" in request.url.path:
             assert request.url.params["market_ids"] == "1,2,3"
             assert request.url.params["include_counts"] == "1"
@@ -181,12 +191,12 @@ def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
         sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
-    assert report["requests_made"] == 2
+    assert report["requests_made"] == 3
     assert report["data_points_billed"] == 42
     assert report["estimated_datapoints"] > 0
     assert report["events_inserted"] == 1
     assert report["quotes_inserted"] == 12
-    assert len(calls) == 2
+    assert len(calls) == 3
     rows = list_market_quotes(connection, RUNDOWN_EVENT_ID, include_payload=False)
     assert len(rows) == 12
     usage = json.loads((tmp_path / "usage.json").read_text())
@@ -199,6 +209,8 @@ def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
 def test_quota_guard_skips_snapshot_before_daily_budget(tmp_path):
     connection = connect(":memory:")
     def handler(request):
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json=_sports_dates(4))
         assert "/markets/" in request.url.path
         return httpx.Response(200, json=_market_counts())
 
@@ -216,7 +228,7 @@ def test_quota_guard_skips_snapshot_before_daily_budget(tmp_path):
         sleep_fn=lambda _: None,
     )
     assert report["status"] == "quota_budget_reached"
-    assert report["requests_made"] == 1
+    assert report["requests_made"] == 2
     client.close()
     connection.close()
 
@@ -227,6 +239,9 @@ def test_no_event_preflight_skips_to_next_active_sport(tmp_path):
 
     def handler(request):
         calls.append(request)
+        if request.url.path.endswith("/sports/dates"):
+            sport_ids = request.url.params["sport_ids"].split(",")
+            return httpx.Response(200, json=_sports_dates(*[int(value) for value in sport_ids]))
         if "/markets/" in request.url.path:
             provider_sport_id = request.url.path.split("/sports/")[1].split("/")[0]
             if provider_sport_id == "4":
@@ -254,17 +269,19 @@ def test_no_event_preflight_skips_to_next_active_sport(tmp_path):
     assert report["sport_id"] == 6
     assert report["sport"] == "ice_hockey"
     assert report["sports_checked"] == 2
-    assert report["requests_made"] == 3
-    assert len(calls) == 3
+    assert report["requests_made"] == 5
+    assert len(calls) == 5
     usage = json.loads(usage_path.read_text())
     assert usage["next_rotation_index"] == 2
-    assert usage["requests"] == 3
+    assert usage["requests"] == 5
     client.close()
     connection.close()
 
 def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_path):
     connection = connect(":memory:")
     def handler(request):
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json=_sports_dates(4))
         if "/markets/" in request.url.path:
             return httpx.Response(200, json=_market_counts())
         assert request.url.params["market_ids"] == "1"
@@ -347,6 +364,8 @@ def test_snapshot_capture_time_uses_free_plan_observation_not_last_price_change(
 def test_sync_rejects_unconfirmed_paid_or_realtime_plan(tmp_path):
     connection = connect(":memory:")
     def handler(request):
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json=_sports_dates(4))
         if "/markets/" in request.url.path:
             return httpx.Response(200, json=_market_counts())
         return httpx.Response(
@@ -366,5 +385,49 @@ def test_sync_rejects_unconfirmed_paid_or_realtime_plan(tmp_path):
     assert report["events_inserted"] == 0
     assert report["quotes_inserted"] == 0
     assert list_market_quotes(connection, RUNDOWN_EVENT_ID, include_payload=False) == []
+    client.close()
+    connection.close()
+
+
+
+def test_nba_sync_uses_next_scheduled_season_variant_date():
+    connection = connect(":memory:")
+    chosen_date = datetime(2026, 12, 17, 1, 0, tzinfo=timezone.utc)
+    later_date = datetime(2026, 12, 18, 1, 0, tzinfo=timezone.utc)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json={
+                "4": {"dates": [int(later_date.timestamp())]},
+                "23": {"dates": [int(chosen_date.timestamp())]},
+                "24": {"dates": []},
+                "32": {"dates": []},
+            })
+        if "/markets/" in request.url.path:
+            assert "/sports/23/markets/2026-12-17" in request.url.path
+            return httpx.Response(200, json={"23": [
+                {"id": 1, "event_count": 2, "open_event_count": 2},
+                {"id": 2, "event_count": 2, "open_event_count": 2},
+                {"id": 3, "event_count": 2, "open_event_count": 2},
+            ]})
+        assert "/sports/23/events/2026-12-17" in request.url.path
+        return httpx.Response(
+            200,
+            headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "42"},
+            json=_payload(),
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, client=client, usage_path=":memory:", sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "ingested"
+    assert report["sport_id"] == 23
+    assert report["base_sport_id"] == 4
+    assert report["target_date"] == "2026-12-17"
+    assert len(calls) == 3
     client.close()
     connection.close()

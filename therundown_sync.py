@@ -327,6 +327,53 @@ def _write_usage(path, usage):
     Path(path).write_text(json.dumps(usage, indent=2, sort_keys=True))
 
 
+
+
+# Season variants can carry the live NBA/NHL schedule outside the base league ID.
+SPORT_DATE_VARIANTS = {
+    4: (4, 23, 24, 32),  # NBA regular season, preseason, playoffs, Summer League
+    6: (6, 27, 28),      # NHL regular season, preseason, playoffs
+}
+
+
+def _upcoming_sport_date(http, sport_id, *, api_key, now, usage, usage_path, report, sleep_fn):
+    variants = SPORT_DATE_VARIANTS.get(sport_id)
+    if not variants:
+        return sport_id, now.astimezone(timezone.utc).date().isoformat()
+    sleep_fn(1.1)
+    response = http.get(
+        f"{BASE_URL}/sports/dates",
+        params={
+            "sport_ids": ",".join(str(value) for value in variants),
+            "format": "epoch",
+            "exclude_canceled": "true",
+        },
+        headers={"X-TheRundown-Key": api_key},
+    )
+    report["requests_made"] += 1
+    usage["requests"] = int(usage.get("requests", 0)) + 1
+    usage["last_sport_dates_at"] = datetime.now(timezone.utc).isoformat()
+    _write_usage(usage_path, usage)
+    response.raise_for_status()
+    payload = response.json()
+    candidates = []
+    for variant in variants:
+        body = payload.get(str(variant), {}) if isinstance(payload, dict) else {}
+        dates = body.get("dates", []) if isinstance(body, dict) else []
+        for raw_stamp in dates if isinstance(dates, list) else []:
+            try:
+                stamp = float(raw_stamp)
+                kickoff = datetime.fromtimestamp(stamp, timezone.utc)
+            except (TypeError, ValueError, OverflowError, OSError):
+                continue
+            if kickoff > now:
+                candidates.append((kickoff, variant))
+    if not candidates:
+        return sport_id, now.astimezone(timezone.utc).date().isoformat()
+    kickoff, selected_variant = min(candidates, key=lambda item: item[0])
+    return selected_variant, kickoff.date().isoformat()
+
+
 def _preflight_estimate(payload, sport_id, sport, market_ids):
     rows = payload.get(str(sport_id), []) if isinstance(payload, dict) else []
     if not isinstance(rows, list):
@@ -407,7 +454,6 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
         start_index = int(usage.get("next_rotation_index", 0)) % CORE_ROTATION_COUNT
         scan_all = True
 
-    day = now.astimezone(timezone.utc).date().isoformat()
     requested_market_ids = [
         item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
         if item.strip()
@@ -434,7 +480,11 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                     last_index = (index + 1) % len(SPORT_ROTATION)
                     continue
 
-                market_url = "%s/sports/%s/markets/%s" % (BASE_URL, provider_sport_id, day)
+                target_sport_id, target_day = _upcoming_sport_date(
+                    http, provider_sport_id, api_key=api_key, now=now,
+                    usage=usage, usage_path=usage_path, report=report, sleep_fn=sleep_fn,
+                )
+                market_url = "%s/sports/%s/markets/%s" % (BASE_URL, target_sport_id, target_day)
                 market_params = {
                     "offset": "0",
                     "market_ids": ",".join(supported_markets),
@@ -470,13 +520,14 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 event_count = 0
                 for subset in market_subsets:
                     estimate, open_events = _preflight_estimate(
-                        market_payload, provider_sport_id, sport, subset,
+                        market_payload, target_sport_id, sport, subset,
                     )
                     if estimate is None:
                         report.update({
                             "status": "quota_estimate_unavailable",
                             "sport": sport,
-                            "sport_id": provider_sport_id,
+                            "sport_id": target_sport_id,
+                            "target_date": target_day,
                         })
                         return report
                     if estimate == 0 or open_events == 0:
@@ -494,13 +545,14 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                     # If this sport has open markets but even winner-only
                     # exceeds the paced budget, do not make a billed request.
                     all_estimate, all_events = _preflight_estimate(
-                        market_payload, provider_sport_id, sport, supported_markets,
+                        market_payload, target_sport_id, sport, supported_markets,
                     )
                     if all_events:
                         report.update({
                             "status": "quota_budget_reached",
                             "sport": sport,
-                            "sport_id": provider_sport_id,
+                            "sport_id": target_sport_id,
+                            "target_date": target_day,
                             "daily_remaining": max(0, daily_budget - int(usage.get("daily_datapoints", 0))),
                             "monthly_remaining": max(0, FREE_MONTHLY_BUDGET - int(usage.get("monthly_datapoints", 0))),
                             "estimated_datapoints": all_estimate or 0,
@@ -511,6 +563,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
 
                 chosen = (
                     selected, index, chosen_subset, chosen_estimate, event_count,
+                    target_sport_id, target_day,
                 )
                 break
 
@@ -520,10 +573,12 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 report["status"] = "no_events"
                 return report
 
-            selected, rotation_index, market_ids, estimate, event_count = chosen
+            selected, rotation_index, market_ids, estimate, event_count, target_sport_id, target_day = chosen
             provider_sport_id, sport, competition_id, competition_name = selected
             report.update({
-                "sport_id": provider_sport_id,
+                "sport_id": target_sport_id,
+                "base_sport_id": provider_sport_id,
+                "target_date": target_day,
                 "sport": sport,
                 "competition_id": competition_id,
                 "competition": competition_name,
@@ -534,7 +589,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             })
 
             sleep_fn(1.1)  # Free plan: maximum one request per second.
-            url = "%s/sports/%s/events/%s" % (BASE_URL, provider_sport_id, day)
+            url = "%s/sports/%s/events/%s" % (BASE_URL, target_sport_id, target_day)
             params = {
                 "offset": "0",
                 "market_ids": ",".join(market_ids),
@@ -564,7 +619,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             fetched_at = now - timedelta(seconds=delay_seconds)
             normalized = normalize_snapshot(
                 payload,
-                sport_id=provider_sport_id,
+                sport_id=target_sport_id,
                 sport=sport,
                 competition_id=competition_id,
                 competition_name=competition_name,
