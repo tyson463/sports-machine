@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
-  # Run one-time core refresh now with expanded NBA and NHL fixtures for authorized booking attempt.
+  # Run one-time core refresh now with PinnFeed basketball hockey preflight for authorized booking attempt.
 # One-time four-sport refresh after live deployment.
   # Triggered once after the transfer-status validation fix.
   # Continue the initial four-sport live verification.
