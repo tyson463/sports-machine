@@ -290,13 +290,17 @@ def _selected_sports(now, limit=2, secondary_sport=None):
             raise ValueError(f"Unsupported secondary sport override: {requested}")
         return [football, match, *[item for item in others if item != match][:window - 2]]
 
-    # The core requested sports receive four weighted slots each before the
-    # long-tail sports rotate. This keeps tennis/ice hockey from waiting
-    # nearly two weeks for their next OddsPapi refresh on the free request cap.
+    # Interleave the three core sports with long-tail sports. This gives
+    # tennis and ice hockey a four-day maximum refresh interval without
+    # starving the rest of the supported sports on the free request cap.
     priority_names = ("basketball", "tennis", "ice_hockey")
     priority = [item for name in priority_names for item in others if item[1] == name]
     long_tail = [item for item in others if item[1] not in priority_names]
-    rotation = priority * 4 + long_tail
+    rotation = []
+    for index in range(max(len(priority), len(long_tail))):
+        rotation.append(priority[index % len(priority)])
+        if index < len(long_tail):
+            rotation.append(long_tail[index])
     slot = now.date().toordinal()
     start = (slot * (window - 1)) % len(rotation)
     rotated = rotation[start:] + rotation[:start]
