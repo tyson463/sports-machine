@@ -19779,9 +19779,10 @@
       "fingerprint": "4d15681a9482e97ac7b864a42ee964e44b5b162c4c68c2661f87f509685ec96c",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T22:58:41.321904+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T23:29:14.267780+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 106,
@@ -19795,7 +19796,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-16T22:58:41.321904+00:00",
+          "checked_at": "2026-12-16T23:29:14.267780+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
