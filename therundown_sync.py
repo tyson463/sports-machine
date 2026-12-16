@@ -29,18 +29,17 @@ AFFILIATES = {
 
 # Only competitions registered in sport_market_registry are enabled.
 # IDs are from TheRundown's public /api/v2/sports catalogue.
+# Core delivery sports are rotated first so a single-snapshot free-tier run
+# reaches basketball, tennis, ice hockey and football before secondary sports.
+# Keep all registered competitions; quota preflight still decides whether a
+# billed snapshot is affordable.
 SPORT_ROTATION = (
     (4, "basketball", "nba", "NBA"),
     (6, "ice_hockey", "nhl", "NHL"),
     (39, "tennis", "wta_tour", "WTA Tour"),
-    (2, "american_football", "nfl", "NFL"),
-    (8, "basketball", "wnba", "WNBA"),
     (38, "tennis", "atp_tour", "ATP Tour"),
-    (3, "baseball", "mlb", "Major League Baseball"),
-    (1, "american_football", "ncaaf", "NCAA Football"),
+    (8, "basketball", "wnba", "WNBA"),
     (5, "basketball", "ncaa_mens", "NCAA Men's Basketball"),
-    (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
-    (9, "american_football", "cfl", "Canadian Football League"),
     (10, "football", "usa_mls", "Major League Soccer"),
     (11, "football", "eng_premier_league", "Premier League"),
     (12, "football", "fra_ligue_1", "Ligue 1"),
@@ -51,10 +50,15 @@ SPORT_ROTATION = (
     (17, "football", "uefa_europa_league", "UEFA Europa League"),
     (18, "football", "fifa_world_cup", "FIFA World Cup"),
     (19, "football", "jpn_j1", "J1 League"),
-    (20, "cricket", "cricket_ipl", "Indian Premier League"),
-    (21, "cricket", "cricket_international_t20", "International T20"),
     (34, "football", "mex_liga_mx", "Liga MX"),
     (44, "football", "esp_copa_del_rey", "Copa del Rey"),
+    (2, "american_football", "nfl", "NFL"),
+    (1, "american_football", "ncaaf", "NCAA Football"),
+    (9, "american_football", "cfl", "Canadian Football League"),
+    (3, "baseball", "mlb", "Major League Baseball"),
+    (20, "cricket", "cricket_ipl", "Indian Premier League"),
+    (21, "cricket", "cricket_international_t20", "International T20"),
+    (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
 )
 
 # TheRundown V2 market IDs: 1=winner/moneyline, 2=handicap/spread,
