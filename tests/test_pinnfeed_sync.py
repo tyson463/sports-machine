@@ -96,3 +96,30 @@ def test_skip_stale_or_closed_pinnfeed_markets():
     market["cutoffAt"] = (now - timedelta(minutes=1)).isoformat()
     result = normalize_snapshot(payload, now=now)
     assert not any(q["event_id"] == "pinnfeed:1001" and q["market"] == "1x2" for q in result["quotes"])
+
+
+def test_sync_rejects_paid_or_unconfirmed_realtime_plan(monkeypatch, tmp_path):
+    import json
+    import pinnfeed_sync
+
+    now, payload = sample_payload()
+
+    class Response:
+        headers = {"X-Data-Delay-Seconds": "0"}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps(payload).encode()
+
+    monkeypatch.setattr(pinnfeed_sync, "urlopen", lambda request, timeout: Response())
+    connection = connect(str(tmp_path / "paid-plan.sqlite3"))
+    try:
+        report = pinnfeed_sync.sync(connection=connection, api_key="test-key", now=now)
+        assert report["status"] == "free_plan_delay_not_confirmed"
+        assert report["data_delay_seconds"] == 0
+        assert report["events_inserted"] == 0
+        assert report["quotes_inserted"] == 0
+    finally:
+        connection.close()
