@@ -14,6 +14,7 @@ on:
   # Verify free PinnFeed fallback after the Render safety gate deploy.
   # Verify the four-snapshot core refresh path.
   # Validate five-minute Free-plan quote timestamps.
+  # Run four-sport verification after downstream slip-trigger update.
   # Recheck all target sports after the all-sports bet365 transfer.
   # Run combined four-sport price and slip check after bet365 refresh.
   # Verify canonical IDs after adapter normalization deploy.
