@@ -333,6 +333,8 @@ def _write_usage(path, usage):
 SPORT_DATE_VARIANTS = {
     4: (4, 23, 24, 32),  # NBA regular season, preseason, playoffs, Summer League
     6: (6, 27, 28),      # NHL regular season, preseason, playoffs
+    39: (39,),            # WTA Tour
+    38: (38,),            # ATP Tour
 }
 
 
@@ -679,12 +681,15 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.close()
     return report
 
+CORE_SPORT_IDS = (4, 6, 39, 38)  # NBA, NHL, WTA, ATP
+
+
 def sync_core_set(*, sync_fn=None, now=None):
-    """Refresh one NBA/NHL moneyline snapshot, alternating every 15-minute slot."""
+    """Refresh one core-sport moneyline snapshot every 15 minutes, round-robin."""
     sync_fn = sync_fn or sync
     now = now or datetime.now(timezone.utc)
     slot = (now.hour * 60 + now.minute) // 15
-    sport_id = 4 if slot % 2 == 0 else 6
+    sport_id = CORE_SPORT_IDS[slot % len(CORE_SPORT_IDS)]
     selected = next(row for row in SPORT_ROTATION if row[0] == sport_id)
     report = sync_fn(sport_id=sport_id)
     snapshot = dict(report)
@@ -702,7 +707,7 @@ def sync_core_set(*, sync_fn=None, now=None):
         "competition": selected[3],
         "sport_id": sport_id,
         "rotation_slot": slot,
-        "sports_considered": 2,
+        "sports_considered": len(CORE_SPORT_IDS),
         "snapshots": [snapshot],
         "bookmakers_received": list(snapshot.get("bookmakers_received", [])),
         "market_ids_used": list(snapshot.get("market_ids_used", [])),

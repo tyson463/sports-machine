@@ -313,7 +313,7 @@ def test_sync_skips_without_key_and_does_not_request():
     assert report["requests_made"] == 0
 
 
-def test_sync_core_set_alternates_nba_and_nhl_every_15_minutes():
+def test_sync_core_set_rotates_nba_nhl_wta_atp_every_15_minutes():
     calls = []
 
     def fake_sync(**kwargs):
@@ -338,18 +338,19 @@ def test_sync_core_set_alternates_nba_and_nhl_every_15_minutes():
             "daily_budget": 18000,
         }
 
-    nba = sync_core_set(sync_fn=fake_sync, now=NOW)
-    nhl = sync_core_set(sync_fn=fake_sync, now=NOW + timedelta(minutes=15))
-    assert calls == [{"sport_id": 4}, {"sport_id": 6}]
-    assert nba["competition"] == "NBA"
-    assert nba["sport"] == "basketball"
-    assert nba["quotes_received"] == 30
-    assert nba["market_ids_used"] == ["1"]
-    assert nhl["competition"] == "NHL"
-    assert nhl["sport"] == "ice_hockey"
-    assert nhl["sport_id"] == 6
-    assert nba["booking_code_attempts"] == nhl["booking_code_attempts"] == 0
-    assert nba["credits_consumed"] == nhl["credits_consumed"] == 0
+    reports = [
+        sync_core_set(sync_fn=fake_sync, now=NOW + timedelta(minutes=15 * offset))
+        for offset in range(4)
+    ]
+    assert calls == [{"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {"sport_id": 38}]
+    assert [(r["sport"], r["competition"]) for r in reports] == [
+        ("basketball", "NBA"), ("ice_hockey", "NHL"),
+        ("tennis", "WTA Tour"), ("tennis", "ATP Tour"),
+    ]
+    assert all(r["quotes_received"] == 30 for r in reports)
+    assert all(r["market_ids_used"] == ["1"] for r in reports)
+    assert all(r["sports_considered"] == 4 for r in reports)
+    assert all(r["booking_code_attempts"] == 0 and r["credits_consumed"] == 0 for r in reports)
 
 
 def test_snapshot_capture_time_uses_free_plan_observation_not_last_price_change():
