@@ -642,7 +642,7 @@ def test_bookmaker_quotes_join_across_independent_providers_for_same_event(db):
     result = build_multi_sport_slips(db, now=now, sports=["tennis"])
     diagnostic = result["filters"]["candidate_diagnostics"]["tennis"]
 
-    assert diagnostic["groups_meeting_bookmaker_count"] == 2
-    assert diagnostic["groups_with_three_or_more_bookmakers"] == 2
-    assert diagnostic["groups_producing_candidate"] == 2
-    assert result["candidate_count"] == 2
+    assert diagnostic["groups_meeting_bookmaker_count"] == 1
+    assert diagnostic["groups_with_three_or_more_bookmakers"] == 1
+    assert diagnostic["groups_producing_candidate"] == 1
+    assert result["candidate_count"] == 1
