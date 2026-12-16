@@ -61,7 +61,7 @@ SPORT_ROTATION = (
     (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
 )
 
-CORE_ROTATION_COUNT = 18
+CORE_ROTATION_COUNT = 4
 
 # TheRundown V2 market IDs: 1=winner/moneyline, 2=handicap/spread,
 # 3=total. Internal names must match sport_market_registry exactly.
