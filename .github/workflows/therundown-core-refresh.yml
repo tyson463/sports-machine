@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.event_name != 'push' || github.event.head_commit.message == 'Run one-time core refresh now'
+    if: github.event_name != 'push' || startsWith(github.event.head_commit.message, 'Run one-time core refresh now')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
