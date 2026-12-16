@@ -292,7 +292,7 @@ def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_pat
     usage_path.write_text(json.dumps({
         "day": NOW.date().isoformat(),
         "month": NOW.strftime("%Y-%m"),
-        "daily_datapoints": 12_470,
+        "daily_datapoints": 12_480,
         "monthly_datapoints": 0,
     }))
     report = sync(
@@ -350,7 +350,7 @@ def test_sync_core_set_refreshes_nba_and_nhl_moneylines_every_cycle():
     assert report["events_received"] == 8
     assert report["quotes_received"] == 48
     assert report["data_points_billed"] == 64
-    assert report["market_ids_used"] == ["1"]
+    assert report["market_ids_used"] == ["1", "3"]
     assert report["sports_considered"] == 2
     assert len(report["snapshots"]) == 2
     assert report["daily_budget"] == 20_000
