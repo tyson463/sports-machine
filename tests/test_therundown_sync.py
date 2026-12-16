@@ -292,7 +292,7 @@ def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_pat
     usage_path.write_text(json.dumps({
         "day": NOW.date().isoformat(),
         "month": NOW.strftime("%Y-%m"),
-        "daily_datapoints": 11_220,
+        "daily_datapoints": 12_470,
         "monthly_datapoints": 0,
     }))
     report = sync(
@@ -313,7 +313,7 @@ def test_sync_skips_without_key_and_does_not_request():
     assert report["requests_made"] == 0
 
 
-def test_sync_core_set_rotates_nba_nhl_wta_and_football_leagues_every_15_minutes():
+def test_sync_core_set_refreshes_nba_and_nhl_moneylines_every_cycle():
     calls = []
 
     def fake_sync(**kwargs):
@@ -323,45 +323,70 @@ def test_sync_core_set_rotates_nba_nhl_wta_and_football_leagues_every_15_minutes
             "sport_id": kwargs["sport_id"],
             "sports_checked": 1,
             "requests_made": 3,
-            "data_points_billed": 30,
-            "estimated_datapoints": 30,
-            "events_seen": 5,
-            "events_received": 5,
-            "events_inserted": 5,
-            "quotes_received": 30,
-            "quotes_inserted": 30,
+            "data_points_billed": 32,
+            "estimated_datapoints": 36,
+            "events_seen": 4,
+            "events_received": 4,
+            "events_inserted": 4,
+            "quotes_received": 24,
+            "quotes_inserted": 24,
             "rejected_quotes": 0,
             "bookmakers_received": ["DraftKings", "BetMGM", "FanDuel"],
             "market_ids_used": kwargs["market_ids"],
             "daily_datapoints_before": 0,
             "monthly_datapoints_before": 0,
-            "daily_budget": 18000,
+            "daily_budget": 20_000,
         }
 
-    start = NOW.replace(hour=0, minute=0)
-    reports = [
-        sync_core_set(sync_fn=fake_sync, now=start + timedelta(minutes=15 * offset))
-        for offset in range(8)
-    ]
+    report = sync_core_set(sync_fn=fake_sync, now=NOW)
     assert calls == [
-        {"sport_id": 4, "market_ids": ["3"]},
-        {"sport_id": 6, "market_ids": ["3"]},
-        {"sport_id": 39, "market_ids": ["1"]},
-        {"sport_id": 13, "market_ids": ["3"]},
-        {"sport_id": 4, "market_ids": ["3"]},
-        {"sport_id": 6, "market_ids": ["3"]},
-        {"sport_id": 39, "market_ids": ["1"]},
-        {"sport_id": 11, "market_ids": ["3"]},
+        {"sport_id": 4, "market_ids": ["1"]},
+        {"sport_id": 6, "market_ids": ["1"]},
     ]
-    assert [(r["sport"], r["competition"]) for r in reports[:4]] == [
-        ("basketball", "NBA"), ("ice_hockey", "NHL"),
-        ("tennis", "WTA Tour"), ("football", "Bundesliga"),
-    ]
-    assert reports[7]["competition"] == "Premier League"
-    assert all(r["quotes_received"] == 30 for r in reports)
-    assert [r["market_ids_used"] for r in reports[:4]] == [["3"], ["3"], ["1"], ["3"]]
-    assert all(r["sports_considered"] == 4 for r in reports)
-    assert all(r["booking_code_attempts"] == 0 and r["credits_consumed"] == 0 for r in reports)
+    assert report["status"] == "ingested"
+    assert report["sport_ids"] == [4, 6]
+    assert report["sport"] == "basketball,ice_hockey"
+    assert report["competition"] == "NBA,NHL"
+    assert report["events_received"] == 8
+    assert report["quotes_received"] == 48
+    assert report["data_points_billed"] == 64
+    assert report["market_ids_used"] == ["1"]
+    assert report["sports_considered"] == 2
+    assert len(report["snapshots"]) == 2
+    assert report["daily_budget"] == 20_000
+    assert report["monthly_budget"] == 200_000
+    assert report["booking_code_attempts"] == 0
+    assert report["credits_consumed"] == 0
+
+
+def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
+    calls = []
+
+    def fake_sync(**kwargs):
+        calls.append(kwargs)
+        return {
+            "status": "quota_budget_reached",
+            "sport_id": kwargs["sport_id"],
+            "sports_checked": 1,
+            "requests_made": 2,
+            "data_points_billed": 0,
+            "estimated_datapoints": 36,
+            "events_received": 0,
+            "quotes_received": 0,
+            "bookmakers_received": [],
+            "market_ids_used": [],
+            "daily_datapoints_before": 19_990,
+            "monthly_datapoints_before": 199_990,
+            "daily_budget": 20_000,
+        }
+
+    report = sync_core_set(sync_fn=fake_sync, now=NOW)
+    assert len(calls) == 2
+    assert report["status"] == "quota_budget_reached"
+    assert report["data_points_billed"] == 0
+    assert report["quotes_received"] == 0
+    assert report["credits_consumed"] == 0
+
 
 
 def test_snapshot_capture_time_uses_free_plan_observation_not_last_price_change():
