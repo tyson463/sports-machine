@@ -11,6 +11,7 @@ import os
 import httpx
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
+from sport_market_registry import get_competition
 from sports_market_store import connect, record_event, record_market_quote
 
 BASE_URL = "https://moviodds.com"
@@ -28,6 +29,10 @@ DEFAULT_COMPETITION_MAPPINGS = {
     "UEFA Europa League": "uefa_europa_league",
     "Major League Soccer": "usa_mls", "MLS": "usa_mls", "J1 League": "jpn_j1",
     "Liga MX": "mex_liga_mx", "Copa del Rey": "esp_copa_del_rey",
+    "Championship": "eng_championship", "Eredivisie": "ned_eredivisie",
+    "Primeira Liga": "por_primeira_liga", "Scottish Premiership": "sco_premiership",
+    "Argentine Primera Division": "arg_primera", "Saudi Pro League": "sau_pro_league",
+    "Super Lig": "tur_super_lig",
 }
 SPORT_MAP = {
     "basketball": "basketball",
@@ -184,7 +189,8 @@ def normalize_board(payload, competition_mappings):
             continue
         league = str(match.get("league") or "").strip()
         competition_id = competition_mappings.get(league)
-        if not competition_id:
+        competition = get_competition(competition_id) if competition_id else None
+        if not competition or competition.get("sport") != sport:
             ignored_leagues.add(league or "(missing)")
             continue
         observed = _aware(match.get("polled_at"))
