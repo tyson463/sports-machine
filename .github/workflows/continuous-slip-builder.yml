@@ -267,7 +267,7 @@ jobs:
         id: therundown_sync
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
-          THERUNDOWN_API_KEY: \${{ secrets.THERUNDOWN_API_KEY }}
+          THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
           THERUNDOWN_MARKET_IDS: "1"
           THERUNDOWN_AFFILIATE_IDS: "19,22,23"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
@@ -291,8 +291,8 @@ jobs:
       - name: Push fresh TheRundown observations to production
         if: steps.therundown_sync.outputs.has_data == 'true'
         env:
-          SPORTS_MACHINE_API_URL: \${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: \${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           QUOTE_FRESHNESS_MINUTES: "15"
           SPORTS_MACHINE_PUSH_REPORT: therundown_push.json
