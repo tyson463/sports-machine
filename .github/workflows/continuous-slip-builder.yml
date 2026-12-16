@@ -1,7 +1,10 @@
 name: Sports Machine Continuous Slip Builder
 
 on:
-  # Run immediately when the publishing integration changes; scheduled runs keep it autonomous.
+  # Daily EAT midnight refresh: PinnFeed, SportyBet, TheRundown, then slip generation.
+  schedule:
+    - cron: "5 21 * * *"
+  # Manual runs remain available for controlled recovery and testing.
   workflow_dispatch:
     inputs:
       rebuild_daily_queue:
