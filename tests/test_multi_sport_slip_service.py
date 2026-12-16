@@ -93,7 +93,7 @@ def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
     assert result["candidate_pool"] == []
 
 
-def test_two_distinct_qualified_fixtures_do_not_produce_a_short_slip(db):
+def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -105,9 +105,8 @@ def test_two_distinct_qualified_fixtures_do_not_produce_a_short_slip(db):
     result = build_multi_sport_slips(db, now=now)
 
     assert result["candidate_count"] == 2
-    assert result["eligible_slip_count"] == 0
-    assert result["slips"] == []
-    assert result["filters"]["legs_per_slip"] == [3, 3]
+    assert result["filters"]["legs_per_slip"] == [2, 3]
+    assert result["possible_slips_by_leg_count"]["2"] == 1
 
 
 def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
@@ -578,7 +577,7 @@ def test_non_football_market_below_sixty_percent_is_audit_only(db):
     assert result["filters"]["minimum_market_consensus_probability"] == 0.60
 
 
-def test_generates_only_exact_three_leg_structures(db):
+def test_generates_two_or_three_leg_structures(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-three-1", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -598,7 +597,7 @@ def test_generates_only_exact_three_leg_structures(db):
     assert all(slip["leg_count"] == 3 for slip in result["slips"])
 
 
-def test_combination_search_cap_is_global_across_three_leg_combinations(db, monkeypatch):
+def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(db, monkeypatch):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="cap-nba", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -618,4 +617,5 @@ def test_combination_search_cap_is_global_across_three_leg_combinations(db, monk
 
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
-    assert result["possible_slips_by_leg_count"]["3"] == 1
+    assert result["possible_slips_by_leg_count"]["2"] == 6
+    assert result["possible_slips_by_leg_count"]["3"] == 4
