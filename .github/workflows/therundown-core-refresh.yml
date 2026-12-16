@@ -18,6 +18,7 @@ on:
   # Validate five-minute Free-plan quote timestamps.
   # Immediate four-sport refresh after downstream slip-trigger update.
   # Recheck all target sports after the all-sports bet365 transfer.
+  # Verify canonical team aliases in the live slip builder after deployment.
   # One-time verification of the 15-minute freshness cadence after deployment.
   # Run combined four-sport price and slip check after bet365 refresh.
   # Trigger the immediate alternating NBA/NHL snapshot validation.
