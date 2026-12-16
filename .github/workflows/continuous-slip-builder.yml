@@ -138,6 +138,44 @@ jobs:
               raise SystemExit("SportyBet market observations were not transferred to production.")
           PY
 
+      - name: Refresh free MoviOdds all-sports bet365 quotes into shared storage
+        id: moviodds_sync
+        continue-on-error: true
+        env:
+          MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
+          SPORTS_MARKET_DB: sports_market_data.sqlite3
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          SPORTS_MACHINE_PUSH_REPORT: moviodds_push_report.json
+          QUOTE_FRESHNESS_MINUTES: "15"
+        shell: bash
+        run: |
+          if [ -z "$MOVIODDS_API_KEY" ]; then
+            echo "MoviOdds API key is absent; all-sports quote refresh skipped."
+            printf '%s\n' '{"provider":"moviodds","status":"not_configured","events_received":0,"quotes_received":0}' > moviodds_sync.json
+            exit 0
+          fi
+          python moviodds_sync.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("moviodds_sync.json").read_text())
+          print("MoviOdds all-sports board: status=%s; events=%s; bet365 quotes=%s" % (
+              report.get("status"), report.get("events_received", 0), report.get("quotes_received", 0)))
+          if report.get("status") != "completed":
+              raise SystemExit("MoviOdds all-sports refresh did not complete.")
+          PY
+          python push_provider_data.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("moviodds_push_report.json").read_text())
+          print("MoviOdds production transfer: status=%s; events=%s; quotes=%s" % (
+              report.get("status"), report.get("events_received", 0), report.get("quotes_received", 0)))
+          if report.get("status") != "completed":
+              raise SystemExit("MoviOdds observations were not transferred to production.")
+          PY
+
       - name: Refresh one TheRundown sport snapshot within free-plan limits
         id: therundown_sync
         if: github.event_name == 'workflow_dispatch'
@@ -701,6 +739,8 @@ jobs:
           path: |
             automatic_multi_sport_slips.json
             production_quote_diagnostics.json
+            moviodds_sync.json
+            moviodds_push_report.json
             telegram_slip_delivery.json
             football_booking_slips.json
             football_booking_delivery.json
