@@ -523,7 +523,7 @@ jobs:
           echo "source_event=${{ github.event.workflow_run.event }}"
           echo "source_sha=${{ github.event.workflow_run.head_sha }}"
           echo "source_conclusion=${{ github.event.workflow_run.conclusion }}"
-          echo "authorized_sha_match=${{ github.event.workflow_run.head_sha == 'e041ee60127f2cbdc065f020a9a6a811f09c0f29' }}"
+          echo "authorized_sha_match=${{ github.event.workflow_run.head_sha == '196d547c6ea5b66dd841d0feba22f2f53b0ad60e' }}"
       - name: Publish verified multi-sport booking codes on manual request
         id: multisport_booking_publish
         if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh' && github.event.workflow_run.head_sha == 'e041ee60127f2cbdc065f020a9a6a811f09c0f29'))
@@ -557,7 +557,7 @@ jobs:
 
       - name: Publish fresh, non-duplicate two- or three-leg slips
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true) && (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push' || github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh' || github.event.workflow_run.head_sha != 'e041ee60127f2cbdc065f020a9a6a811f09c0f29')
+        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true) && (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push' || github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh' || github.event.workflow_run.head_sha != '196d547c6ea5b66dd841d0feba22f2f53b0ad60e')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
