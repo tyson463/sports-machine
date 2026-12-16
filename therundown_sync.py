@@ -19,6 +19,7 @@ from sports_market_store import connect, record_event, record_market_quote
 PROVIDER = "therundown"
 BASE_URL = "https://therundown.io/api/v2"
 AFFILIATES = {
+    "3": "Pinnacle",
     "19": "DraftKings",
     "22": "BetMGM",
     "23": "FanDuel",
@@ -48,6 +49,10 @@ SPORT_ROTATION = (
     (38, "tennis", "atp_tour", "ATP Tour"),
     (39, "tennis", "wta_tour", "WTA Tour"),
 )
+
+AFFILIATES_BY_SPORT = {
+    4: "3,19,23",  # NBA availability confirmed by the read-only account probe.
+}
 
 WINNER_MARKET = {
     "football": "1x2",
@@ -275,7 +280,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     params = {
         "offset": "0",
         "market_ids": os.getenv("THERUNDOWN_MARKET_IDS", "1"),
-        "affiliate_ids": os.getenv("THERUNDOWN_AFFILIATE_IDS", "19,22,23"),
+        "affiliate_ids": os.getenv("THERUNDOWN_AFFILIATE_IDS", AFFILIATES_BY_SPORT.get(provider_sport_id, "19,22,23")),
         "main_line": "true",
         "hide_closed": "true",
     }
@@ -313,6 +318,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 "events_seen": normalized["events_seen"],
                 "events_received": len(normalized["events"]),
                 "quotes_received": len(normalized["quotes"]),
+                "bookmakers_received": sorted({row.get("bookmaker") for row in normalized["quotes"] if row.get("bookmaker")}),
                 "rejected_quotes": normalized["rejected_quotes"],
             })
             event_results = [
