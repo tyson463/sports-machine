@@ -309,6 +309,48 @@ jobs:
           PY
 # Run the code-required football stream before the research fallback. This ensures a
 # failed/no-code research post cannot enter the shared duplicate ledger first.
+      - name: Capture full authenticated multi-sport candidate diagnostics
+        continue-on-error: true
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+        run: |
+          if [ -z "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
+            echo "Authenticated full-feed token unavailable; public preview diagnostics retained."
+            exit 0
+          fi
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
+            --retry 2 --retry-all-errors --retry-delay 3 \
+            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=3.49&preview=false&run=${GITHUB_RUN_ID}" \
+            -o automatic_multi_sport_internal.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("automatic_multi_sport_internal.json").read_text())
+          print(json.dumps({
+              "status": data.get("status"),
+              "candidate_count": data.get("candidate_count"),
+              "raw_market_candidate_count": data.get("raw_market_candidate_count"),
+              "slip_eligible_candidate_count": data.get("slip_eligible_candidate_count"),
+              "eligible_slip_count": data.get("total_eligible_slip_count", data.get("eligible_slip_count")),
+              "candidate_exclusions": [
+                  {
+                      "sport": item.get("sport"),
+                      "competition": item.get("competition"),
+                      "market": item.get("market"),
+                      "selection": item.get("selection"),
+                      "odds": item.get("odds"),
+                      "consensus_probability": item.get("market_consensus_probability"),
+                      "price_edge": item.get("market_price_edge"),
+                      "bookmakers": item.get("bookmakers"),
+                      "reasons": item.get("slip_exclusion_reasons", []),
+                  }
+                  for item in data.get("candidate_pool", [])
+              ],
+          }, indent=2))
+          PY
       - name: Resolve latest successful Kenya market-sync artifact
         id: kenya_artifact
         env:
