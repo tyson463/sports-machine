@@ -95,6 +95,19 @@ class MoviOddsTests(unittest.TestCase):
         self.assertEqual(snapshot["sport_counts"]["tennis"]["events"], 1)
         self.assertEqual(snapshot["sport_counts"]["football"]["quotes"], 1)
 
+    def test_moviodds_team_abbreviations_join_canonical_nba_and_nhl_participants(self):
+        nba = sample_match("basketball", "NBA", "nba-alias-001", "Game", "1453", "To Win", "Bos Celtics")
+        nba["home"], nba["away"] = "Boston Celtics", "Washington Wizards"
+        nhl = sample_match("ice_hockey", "NHL", "nhl-alias-001", "Game", "972", "To Win", "Phi Flyers")
+        nhl["home"], nhl["away"] = "Philadelphia Flyers", "New York Rangers"
+        snapshot = normalize_board({
+            "server_time": "2026-12-16T12:00:00Z",
+            "matches": [nba, nhl],
+        }, DEFAULT_COMPETITION_MAPPINGS)
+        selections = {row["sport"]: row["selection"] for row in snapshot["quotes"]}
+        self.assertEqual(selections["basketball"], "Boston Celtics")
+        self.assertEqual(selections["ice_hockey"], "Philadelphia Flyers")
+
     def test_only_fresh_supported_main_markets_are_ingested(self):
         payload = sample_board()
         payload["matches"][0]["quotes"].append({

@@ -12,7 +12,7 @@ import httpx
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
 from sport_market_registry import get_competition
-from event_identity import canonical_event_id
+from event_identity import canonical_event_id, _team_key
 from sports_market_store import connect, record_event, record_market_quote
 
 BASE_URL = "https://moviodds.com"
@@ -113,11 +113,19 @@ def _aware(value):
 
 def _selection(raw, match, sport):
     value = str(raw.get("side") or raw.get("label") or "").strip()
-    if sport != "football":
-        return value
-    key = value.casefold()
     home = str(match.get("home") or "").strip()
     away = str(match.get("away") or "").strip()
+    if sport != "football":
+        # MoviOdds uses short team labels (e.g. "Bos Celtics", "Phi Flyers")
+        # while other feeds store canonical full names. Resolve known aliases
+        # to the exact event participant so the same bookmaker joins correctly.
+        key = _team_key(value)
+        if key == _team_key(home):
+            return home
+        if key == _team_key(away):
+            return away
+        return value
+    key = value.casefold()
     if key in {"1", "home", "home team"} or key == home.casefold():
         return "home"
     if key in {"x", "draw", "tie"}:
