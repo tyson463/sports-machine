@@ -44,7 +44,7 @@ def _team_key(value):
 def canonical_event_id(sport, competition_id, participant_a, participant_b, start_time):
     """Create a deterministic event ID shared by feeds for the same fixture.
 
-    Team-sport kickoff is rounded to a two-hour UTC bucket. Tennis player
+    Team-sport kickoff is rounded to a one-hour UTC bucket. Tennis player
     order is ignored and kickoff uses a 24-hour bucket because provider start
     estimates can differ substantially for scheduled matches.
     """
@@ -60,7 +60,7 @@ def canonical_event_id(sport, competition_id, participant_a, participant_b, star
     participants = (_team_key(participant_a), _team_key(participant_b))
     if normalized_sport == "tennis":
         participants = tuple(sorted(participants))
-    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 2 * 3600
+    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 3600
     values = (
         normalized_sport,
         str(competition_id or "").strip().lower(),
