@@ -21,7 +21,7 @@ def test_competition_readiness_reflects_configured_provider_mappings_without_cla
     assert COMPETITIONS
     configured = [item for item in COMPETITIONS.values() if item["status"] == "configured"]
     planned = [item for item in COMPETITIONS.values() if item["status"] == "planned"]
-    assert len(configured) == 35
+    assert len(configured) == 40
     assert configured and planned
     assert all(item["data_status"] == "provider_mapped" for item in configured)
     assert all(item["data_status"] == "not_connected" for item in planned)
@@ -29,6 +29,11 @@ def test_competition_readiness_reflects_configured_provider_mappings_without_cla
     assert get_competition("nba")["markets_enabled"] == ["moneyline"]
     assert get_competition("atp_tour")["status"] == "configured"
     assert get_competition("wta_tour")["status"] == "configured"
+    assert get_competition("ncaaf")["status"] == "configured"
+    assert get_competition("cfl")["status"] == "configured"
+    assert get_competition("fifa_world_cup")["status"] == "configured"
+    assert get_competition("mex_liga_mx")["status"] == "configured"
+    assert get_competition("esp_copa_del_rey")["status"] == "configured"
     assert get_competition("grand_slams")["markets_enabled"] == ["match_winner"]
 
 
