@@ -17,6 +17,11 @@ on:
         required: false
         type: boolean
         default: false
+  workflow_run:
+    workflows:
+      - Sports Machine TheRundown Core-Sport Refresh
+    types:
+      - completed
 
 permissions:
   contents: write
@@ -229,7 +234,7 @@ jobs:
 
       - name: Refresh one TheRundown sport snapshot within free-plan limits
         id: therundown_sync
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
           THERUNDOWN_MARKET_IDS: "1,2,3"
@@ -435,7 +440,7 @@ jobs:
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
+          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'schedule' && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -461,7 +466,7 @@ jobs:
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
+          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'schedule' && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
