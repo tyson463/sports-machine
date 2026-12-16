@@ -6,6 +6,7 @@ below the published hard limits. Only source-updated, open main-line prices are
 accepted; undated prices are never relabelled as fresh.
 """
 from datetime import datetime, timezone
+import calendar
 import json
 import math
 import os
@@ -337,16 +338,25 @@ def _preflight_estimate(payload, sport_id, sport, market_ids):
     return int(math.ceil(base * 1.10)), max(open_counts)
 
 
+def _paced_daily_budget(now, usage):
+    days_remaining = calendar.monthrange(now.year, now.month)[1] - now.day + 1
+    monthly_remaining = max(0, FREE_MONTHLY_BUDGET - int(usage.get("monthly_datapoints", 0)))
+    paced = monthly_remaining // max(1, days_remaining)
+    return min(FREE_DAILY_BUDGET, max(0, paced))
+
+
 def sync(*, connection=None, api_key=None, now=None, run_number=None,
          sport_id=None, client=None, usage_path=None, sleep_fn=time.sleep):
     api_key = (api_key or os.getenv("THERUNDOWN_API_KEY", "")).strip()
     now = now or datetime.now(timezone.utc)
     usage_path = usage_path or os.getenv("THERUNDOWN_USAGE_FILE", "therundown_usage.json")
     usage = _load_usage(usage_path, now)
+    daily_budget = _paced_daily_budget(now, usage)
     report = {
         "provider": PROVIDER,
         "status": "not_configured" if not api_key else "started",
         "sports_considered": len(SPORT_ROTATION),
+        "sports_checked": 0,
         "requests_made": 0,
         "data_points_billed": 0,
         "estimated_datapoints": 0,
@@ -356,10 +366,11 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
         "quotes_received": 0,
         "quotes_inserted": 0,
         "bookmakers_received": [],
+        "market_ids_used": [],
         "rejected_quotes": 0,
         "daily_datapoints_before": usage.get("daily_datapoints", 0),
         "monthly_datapoints_before": usage.get("monthly_datapoints", 0),
-        "daily_budget": FREE_DAILY_BUDGET,
+        "daily_budget": daily_budget,
         "monthly_budget": FREE_MONTHLY_BUDGET,
         "booking_code_attempts": 0,
         "credits_consumed": 0,
@@ -367,69 +378,152 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     if not api_key:
         return report
 
-    next_index = usage.get("next_rotation_index", 0) if run_number is None and sport_id is None else None
-    selected, rotation_index = selected_sport(run_number=run_number, sport_id=sport_id, rotation_index=next_index)
-    provider_sport_id, sport, competition_id, competition_name = selected
-    if sport_id is None:
-        usage["next_rotation_index"] = (rotation_index + 1) % len(SPORT_ROTATION)
-        usage["last_selected_sport_id"] = provider_sport_id
-        _write_usage(usage_path, usage)
-    day = now.astimezone(timezone.utc).date().isoformat()
-    market_ids = [
-        item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
-        if item.strip() in MARKET_BY_SPORT[sport]
-    ]
-    if not market_ids:
-        report.update({"status": "no_supported_markets", "sport": sport, "sport_id": provider_sport_id})
-        return report
-    affiliate_ids = os.getenv("THERUNDOWN_AFFILIATE_IDS", "19,22,23")
-    base_params = {
-        "offset": "0",
-        "market_ids": ",".join(market_ids),
-        "affiliate_ids": affiliate_ids,
-    }
-    usage["day"] = now.date().isoformat()
-    usage["month"] = now.strftime("%Y-%m")
+    if sport_id is not None:
+        _, start_index = selected_sport(sport_id=sport_id)
+        scan_all = False
+    elif run_number is not None:
+        _, start_index = selected_sport(run_number=run_number)
+        scan_all = False
+    else:
+        start_index = int(usage.get("next_rotation_index", 0)) % len(SPORT_ROTATION)
+        scan_all = True
 
+    day = now.astimezone(timezone.utc).date().isoformat()
+    requested_market_ids = [
+        item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
+        if item.strip()
+    ]
+    affiliate_ids = os.getenv("THERUNDOWN_AFFILIATE_IDS", "19,22,23")
     owns_client = client is None
     http = client or httpx.Client(timeout=20.0)
     db = connection or connect()
     try:
         try:
-            # This metadata endpoint reports open event counts and consumes zero
-            # datapoints. It lets us skip an oversized snapshot before billing.
-            market_url = "%s/sports/%s/markets/%s" % (BASE_URL, provider_sport_id, day)
-            market_params = dict(base_params, hide_closed_markets="1", include_counts="1")
-            market_response = http.get(market_url, params=market_params, headers={"X-TheRundown-Key": api_key})
-            report["requests_made"] += 1
-            market_response.raise_for_status()
-            usage["requests"] = int(usage.get("requests", 0)) + 1
-            usage["last_preflight_at"] = datetime.now(timezone.utc).isoformat()
-            _write_usage(usage_path, usage)
-            market_payload = market_response.json()
-            estimate, event_count = _preflight_estimate(market_payload, provider_sport_id, sport, market_ids)
-            if estimate is None:
-                report.update({"status": "quota_estimate_unavailable", "sport": sport, "sport_id": provider_sport_id})
+            chosen = None
+            last_index = start_index
+            attempts = len(SPORT_ROTATION) if scan_all else 1
+
+            for attempt in range(attempts):
+                index = (start_index + attempt) % len(SPORT_ROTATION)
+                selected = SPORT_ROTATION[index]
+                provider_sport_id, sport, competition_id, competition_name = selected
+                supported_markets = [
+                    market_id for market_id in requested_market_ids
+                    if market_id in MARKET_BY_SPORT[sport]
+                ]
+                if not supported_markets:
+                    last_index = (index + 1) % len(SPORT_ROTATION)
+                    continue
+
+                market_url = "%s/sports/%s/markets/%s" % (BASE_URL, provider_sport_id, day)
+                market_params = {
+                    "offset": "0",
+                    "market_ids": ",".join(supported_markets),
+                    "affiliate_ids": affiliate_ids,
+                    "hide_closed_markets": "1",
+                    "include_counts": "1",
+                }
+                market_response = http.get(
+                    market_url, params=market_params,
+                    headers={"X-TheRundown-Key": api_key},
+                )
+                report["requests_made"] += 1
+                report["sports_checked"] += 1
+                usage["requests"] = int(usage.get("requests", 0)) + 1
+                usage["last_preflight_at"] = datetime.now(timezone.utc).isoformat()
+                last_index = (index + 1) % len(SPORT_ROTATION)
+                usage["next_rotation_index"] = last_index
+                _write_usage(usage_path, usage)
+                market_response.raise_for_status()
+                market_payload = market_response.json()
+
+                # Prefer all three main markets. If the free-plan budget is
+                # tight, fall back to winner+totals, then winner only.
+                market_subsets = [supported_markets]
+                for fallback in (["1", "3"], ["1"]):
+                    subset = [value for value in fallback if value in supported_markets]
+                    if subset and subset not in market_subsets:
+                        market_subsets.append(subset)
+
+                chosen_subset = None
+                chosen_estimate = None
+                event_count = 0
+                for subset in market_subsets:
+                    estimate, open_events = _preflight_estimate(
+                        market_payload, provider_sport_id, sport, subset,
+                    )
+                    if estimate is None:
+                        report.update({
+                            "status": "quota_estimate_unavailable",
+                            "sport": sport,
+                            "sport_id": provider_sport_id,
+                        })
+                        return report
+                    if estimate == 0 or open_events == 0:
+                        continue
+                    daily_used = int(usage.get("daily_datapoints", 0))
+                    monthly_used = int(usage.get("monthly_datapoints", 0))
+                    daily_budget = _paced_daily_budget(now, usage)
+                    if daily_used + estimate <= daily_budget and monthly_used + estimate <= FREE_MONTHLY_BUDGET:
+                        chosen_subset = subset
+                        chosen_estimate = estimate
+                        event_count = open_events
+                        break
+
+                if chosen_subset is None:
+                    # If this sport has open markets but even winner-only
+                    # exceeds the paced budget, do not make a billed request.
+                    all_estimate, all_events = _preflight_estimate(
+                        market_payload, provider_sport_id, sport, supported_markets,
+                    )
+                    if all_events:
+                        report.update({
+                            "status": "quota_budget_reached",
+                            "sport": sport,
+                            "sport_id": provider_sport_id,
+                            "daily_remaining": max(0, daily_budget - int(usage.get("daily_datapoints", 0))),
+                            "monthly_remaining": max(0, FREE_MONTHLY_BUDGET - int(usage.get("monthly_datapoints", 0))),
+                            "estimated_datapoints": all_estimate or 0,
+                        })
+                        return report
+                    # No open events in this sport: scan the next registered sport.
+                    if attempt + 1 < attempts:
+                        sleep_fn(1.1)
+                    continue
+
+                chosen = (
+                    selected, index, chosen_subset, chosen_estimate, event_count,
+                )
+                break
+
+            if chosen is None:
+                usage["next_rotation_index"] = (start_index + 1) % len(SPORT_ROTATION)
+                _write_usage(usage_path, usage)
+                report["status"] = "no_events"
                 return report
-            if estimate == 0 or event_count == 0:
-                report.update({"status": "no_events", "sport": sport, "sport_id": provider_sport_id})
-                return report
-            report["estimated_datapoints"] = estimate
-            daily_used = int(usage.get("daily_datapoints", 0))
-            monthly_used = int(usage.get("monthly_datapoints", 0))
-            if daily_used + estimate > FREE_DAILY_BUDGET or monthly_used + estimate > FREE_MONTHLY_BUDGET:
-                report.update({
-                    "status": "quota_budget_reached",
-                    "sport": sport,
-                    "sport_id": provider_sport_id,
-                    "daily_remaining": max(0, FREE_DAILY_BUDGET - daily_used),
-                    "monthly_remaining": max(0, FREE_MONTHLY_BUDGET - monthly_used),
-                })
-                return report
+
+            selected, rotation_index, market_ids, estimate, event_count = chosen
+            provider_sport_id, sport, competition_id, competition_name = selected
+            report.update({
+                "sport_id": provider_sport_id,
+                "sport": sport,
+                "competition_id": competition_id,
+                "competition": competition_name,
+                "rotation_index": rotation_index,
+                "market_ids_used": market_ids,
+                "estimated_datapoints": estimate,
+                "open_events_estimated": event_count,
+            })
 
             sleep_fn(1.1)  # Free plan: maximum one request per second.
             url = "%s/sports/%s/events/%s" % (BASE_URL, provider_sport_id, day)
-            params = dict(base_params, main_line="true", hide_closed="true")
+            params = {
+                "offset": "0",
+                "market_ids": ",".join(market_ids),
+                "affiliate_ids": affiliate_ids,
+                "main_line": "true",
+                "hide_closed": "true",
+            }
             response = http.get(url, params=params, headers={"X-TheRundown-Key": api_key})
             report["requests_made"] += 1
             report["http_status"] = response.status_code
@@ -454,11 +548,6 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 "status": "ingested" if normalized["quotes"] else (
                     "no_fresh_quotes" if normalized["events"] else "no_events"
                 ),
-                "sport_id": provider_sport_id,
-                "sport": sport,
-                "competition_id": competition_id,
-                "competition": competition_name,
-                "rotation_index": rotation_index,
                 "events_seen": normalized["events_seen"],
                 "events_received": len(normalized["events"]),
                 "quotes_received": len(normalized["quotes"]),
@@ -473,12 +562,15 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.commit()
             report["events_inserted"] = sum(row["inserted"] for row in event_results)
             report["quotes_inserted"] = sum(row["inserted"] for row in quote_results)
+            daily_used = int(usage.get("daily_datapoints", 0))
+            monthly_used = int(usage.get("monthly_datapoints", 0))
             usage["daily_datapoints"] = daily_used + billed
             usage["monthly_datapoints"] = monthly_used + billed
             usage["requests"] = int(usage.get("requests", 0)) + 1
             usage["last_sync_at"] = fetched_at.isoformat()
             usage["last_sport_id"] = provider_sport_id
             usage["last_data_points"] = billed
+            usage["next_rotation_index"] = (rotation_index + 1) % len(SPORT_ROTATION)
             _write_usage(usage_path, usage)
         except httpx.HTTPStatusError as exc:
             report.update({
@@ -498,7 +590,6 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
         if connection is None:
             db.close()
     return report
-
 
 def main():
     report = sync()
