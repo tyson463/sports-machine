@@ -138,7 +138,9 @@ def normalize_snapshot(payload, *, now=None):
                     "event_id": event_id, "competition_id": competition_id, "sport": sport,
                     "market": internal_market, "selection": selection, "odds": odds,
                     "provider": PROVIDER, "bookmaker": "pinnacle", "point": point,
-                    "captured_at": updated.isoformat(),
+                    # PinnFeed Free is a delayed snapshot: the quote was observed
+                    # at this snapshot time even when its price last changed earlier.
+                    "captured_at": as_of.isoformat(),
                 })
     return {"events": events, "quotes": quotes, "as_of": as_of.isoformat(), "stats": stats}
 
