@@ -245,6 +245,34 @@ def test_no_event_preflight_skips_to_next_active_sport(tmp_path):
     client.close()
     connection.close()
 
+def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_path):
+    connection = connect(":memory:")
+    def handler(request):
+        if "/markets/" in request.url.path:
+            return httpx.Response(200, json=_market_counts())
+        assert request.url.params["market_ids"] == "1"
+        return httpx.Response(200, headers={"X-Datapoints": "18"}, json=_payload())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    usage_path = tmp_path / "usage.json"
+    usage_path.write_text(json.dumps({
+        "day": NOW.date().isoformat(),
+        "month": NOW.strftime("%Y-%m"),
+        "daily_datapoints": 11_220,
+        "monthly_datapoints": 0,
+    }))
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, client=client, usage_path=usage_path,
+        sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "ingested"
+    assert report["market_ids_used"] == ["1"]
+    assert report["quotes_received"] == 6
+    client.close()
+    connection.close()
+
+
 def test_sync_skips_without_key_and_does_not_request():
     report = sync(api_key="", now=NOW, sport_id=4)
     assert report["status"] == "not_configured"
