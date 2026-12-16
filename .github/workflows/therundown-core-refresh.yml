@@ -1,10 +1,10 @@
 name: Sports Machine TheRundown Core-Sport Refresh
 
 on:
-  # One quota-guarded snapshot every six hours. The main slip pipeline also
-  # performs its normal daily snapshot; this workflow only refreshes provider data.
+  # One quota-guarded NBA/NHL moneyline snapshot every 15 minutes, alternating sports.
+  # PinnFeed supplies fresh football/tennis; this feed supplies three-book basketball/hockey.
   schedule:
-    - cron: "15 0,6,12,18 * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
   # One-time immediate validation; removed after the run completes.
   # Triggered once after the transfer-status validation fix.
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 15
     env:
       THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
-      THERUNDOWN_MARKET_IDS: "1,2,3"
+      THERUNDOWN_MARKET_IDS: "1"
       SPORTS_MARKET_DB: sports_market_data.sqlite3
       THERUNDOWN_SYNC_REPORT: therundown_sync.json
       SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
