@@ -28,7 +28,10 @@ def _time(value):
 
 def _competition(event):
     provider_sport = str(event.get("sport") or "").lower()
-    sport = "ice_hockey" if provider_sport == "hockey" else provider_sport
+    sport = {
+        "soccer": "football",
+        "hockey": "ice_hockey",
+    }.get(provider_sport, provider_sport)
     league = event.get("league") or {}
     name, group = str(league.get("name") or ""), str(league.get("group") or "")
     if sport == "football":
