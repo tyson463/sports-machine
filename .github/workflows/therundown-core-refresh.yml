@@ -86,7 +86,7 @@ jobs:
           free_delayed = report.get("data_delay_seconds") == 30
           has_data = free_delayed and report.get("status") == "ingested" and report.get("quotes_inserted", 0) > 0
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("has_data=%s\\n" % ("true" if has_data else "false"))
+              output.write("has_data=%s\n" % ("true" if has_data else "false"))
           if report.get("status") not in {"ingested", "no_eligible_quotes"}:
               raise SystemExit("PinnFeed refresh failed; inspect the sanitized report.")
           if not free_delayed:
