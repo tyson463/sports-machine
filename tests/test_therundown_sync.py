@@ -379,7 +379,7 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
     assert report["data_points_billed"] == 52
     assert report["market_ids_used"] == ["1", "3"]
     assert report["sports_considered"] == 4
-    assert len(report["snapshots"]) == 4
+    assert len(report["snapshots"]) == 5
     assert report["daily_budget"] == 20_000
     assert report["monthly_budget"] == 200_000
     assert report["booking_code_attempts"] == 0
@@ -409,7 +409,7 @@ def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
         }
 
     report = sync_core_set(sync_fn=fake_sync, now=NOW)
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert report["status"] == "quota_budget_reached"
     assert report["data_points_billed"] == 0
     assert report["quotes_received"] == 0
