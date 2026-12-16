@@ -92,6 +92,12 @@ def test_rotation_is_deterministic_and_competitions_are_registered():
     assert next_index == index + 1
     assert selected_sport(sport_id=4)[0][2] == "nba"
     assert selected_sport(rotation_index=2)[0][2] == "wta_tour"
+    core_sports = {"basketball", "tennis", "ice_hockey", "football"}
+    assert all(row[1] in core_sports for row in SPORT_ROTATION[:18])
+    assert SPORT_ROTATION[0][2] == "nba"
+    assert SPORT_ROTATION[1][2] == "nhl"
+    assert SPORT_ROTATION[2][2] == "wta_tour"
+    assert SPORT_ROTATION[3][2] == "atp_tour"
     assert selected_sport(sport_id=17)[0][2] == "uefa_europa_league"
     assert "3" not in AFFILIATES
     assert all(row[2] in COMPETITIONS for row in SPORT_ROTATION)
