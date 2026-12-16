@@ -9,7 +9,11 @@ def _team_key(value):
     text = unicodedata.normalize("NFKD", str(value or "").casefold())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
-    while tokens and tokens[-1] in {"fc", "cf", "sc", "afc", "club", "football"}:
+    prefixes = {"fc", "afc", "cf", "sc", "sv", "hc", "bk", "bc", "club"}
+    suffixes = {"fc", "cf", "sc", "afc", "club", "football"}
+    while tokens and tokens[0] in prefixes:
+        tokens.pop(0)
+    while tokens and tokens[-1] in suffixes:
         tokens.pop()
     key = " ".join(tokens)
     aliases = {
@@ -22,6 +26,17 @@ def _team_key(value):
         "internazionale": "inter",
         "inter milan": "inter",
         "juventus turin": "juventus",
+        "bayern munchen": "bayern munich",
+        "los angeles lakers": "la lakers",
+        "los angeles clippers": "la clippers",
+        "new york knicks": "ny knicks",
+        "new york rangers": "ny rangers",
+        "new jersey devils": "nj devils",
+        "tampa bay lightning": "tb lightning",
+        "golden state warriors": "gs warriors",
+        "oklahoma city thunder": "okc thunder",
+        "phoenix suns": "phx suns",
+        "san antonio spurs": "sa spurs",
     }
     return aliases.get(key, key)
 
@@ -29,9 +44,9 @@ def _team_key(value):
 def canonical_event_id(sport, competition_id, participant_a, participant_b, start_time):
     """Create a deterministic event ID shared by feeds for the same fixture.
 
-    Team-sport kickoff is rounded to a 30-minute UTC bucket. Tennis player
-    order is ignored and kickoff uses a six-hour bucket because match start
-    estimates vary more between feeds.
+    Team-sport kickoff is rounded to a one-hour UTC bucket. Tennis player
+    order is ignored and kickoff uses a 24-hour bucket because provider start
+    estimates can differ substantially for scheduled matches.
     """
     if not isinstance(start_time, str) or not start_time.strip():
         raise ValueError("start_time must be a timezone-aware ISO timestamp")
@@ -45,7 +60,7 @@ def canonical_event_id(sport, competition_id, participant_a, participant_b, star
     participants = (_team_key(participant_a), _team_key(participant_b))
     if normalized_sport == "tennis":
         participants = tuple(sorted(participants))
-    bucket_seconds = 6 * 3600 if normalized_sport == "tennis" else 1800
+    bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 3600
     values = (
         normalized_sport,
         str(competition_id or "").strip().lower(),

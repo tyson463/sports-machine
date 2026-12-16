@@ -149,7 +149,7 @@ class MoviOddsTests(unittest.TestCase):
         snapshot = normalize_board(payload, DEFAULT_COMPETITION_MAPPINGS)
         self.assertEqual(len(snapshot["events"]), 2)
         self.assertEqual({row["competition_id"] for row in snapshot["events"]},
-                         {"atp_challenger", "wta_125"})
+                         {"atp_tour", "wta_tour"})
         self.assertEqual(len(snapshot["quotes"]), 2)
 
     def test_mapped_but_unregistered_competition_is_ignored(self):

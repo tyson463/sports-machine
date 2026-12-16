@@ -21,7 +21,7 @@ DEFAULT_COMPETITION_MAPPINGS = {
     "NBA": "nba", "Euroleague": "euroleague", "NCAAB": "ncaa_mens", "WNCAAB": "ncaa_womens",
     "NHL": "nhl", "KHL": "khl", "AHL": "ahl", "SHL": "shl", "Liiga": "liiga",
     "ATP": "atp_tour", "ATP Tour": "atp_tour", "WTA": "wta_tour", "WTA Tour": "wta_tour",
-    "ATP Challenger Tour": "atp_challenger", "WTA 125": "wta_125",
+    "ATP Challenger Tour": "atp_tour", "WTA 125": "wta_tour",
     "Premier League": "eng_premier_league", "England Premier League": "eng_premier_league",
     "Bundesliga": "ger_bundesliga", "Germany Bundesliga": "ger_bundesliga",
     "Ligue 1": "fra_ligue_1", "France Ligue 1": "fra_ligue_1",
@@ -206,9 +206,9 @@ def normalize_board(payload, competition_mappings):
         if not competition_id and sport == "tennis":
             league_key = league.casefold()
             if league_key.startswith("challenger "):
-                competition_id = "atp_challenger"
+                competition_id = "atp_tour"
             elif league_key.startswith("wta 125"):
-                competition_id = "wta_125"
+                competition_id = "wta_tour"
         competition = get_competition(competition_id) if competition_id else None
         if not competition or competition.get("sport") != sport:
             ignored_leagues.add(league or "(missing)")
