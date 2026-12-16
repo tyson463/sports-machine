@@ -5,13 +5,10 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
-  # Run one-time core refresh now with PinnFeed basketball hockey preflight for authorized booking attempt.
 # One-time four-sport refresh after live deployment.
   # Triggered once after the transfer-status validation fix.
   # Continue the initial four-sport live verification.
   # Advance the persisted core-sport rotation to tennis.
-  # Verify PinnFeed Free plus Bundesliga on this run.
-  # Verify free PinnFeed fallback after the Render safety gate deploy.
   # Verify the four-snapshot core refresh path.
   # Validate five-minute Free-plan quote timestamps.
   # Immediate four-sport refresh after downstream slip-trigger update.
