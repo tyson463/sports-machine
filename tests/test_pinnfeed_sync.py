@@ -141,7 +141,12 @@ def test_sync_rejects_paid_or_unconfirmed_realtime_plan(monkeypatch, tmp_path):
         def read(self):
             return json.dumps(payload).encode()
 
-    monkeypatch.setattr(pinnfeed_sync, "urlopen", lambda request, timeout: Response())
+    requested = {}
+    def fake_urlopen(request, timeout):
+        requested["url"] = request.full_url
+        return Response()
+
+    monkeypatch.setattr(pinnfeed_sync, "urlopen", fake_urlopen)
     connection = connect(str(tmp_path / "paid-plan.sqlite3"))
     try:
         report = pinnfeed_sync.sync(connection=connection, api_key="test-key", now=now)
@@ -149,6 +154,11 @@ def test_sync_rejects_paid_or_unconfirmed_realtime_plan(monkeypatch, tmp_path):
         assert report["data_delay_seconds"] == 0
         assert report["events_inserted"] == 0
         assert report["quotes_inserted"] == 0
+        from urllib.parse import parse_qs, urlsplit
+        query = parse_qs(urlsplit(requested["url"]).query)
+        assert query["sport"] == ["basketball,hockey"]
+        assert query["market"] == ["moneyline,spread,total"]
+        assert query["live"] == ["false"]
     finally:
         connection.close()
 
