@@ -33,6 +33,26 @@ def db():
     connection.close()
 
 
+def test_outcome_matches_moviodds_abbreviations_to_canonical_nba_and_nhl_names():
+    nba = {
+        "sport": "basketball",
+        "participant_a": "BOS Celtics",
+        "participant_b": "WAS Wizards",
+    }
+    assert slip_service._outcome("moneyline", "Boston Celtics", nba) == "a"
+    assert slip_service._outcome("moneyline", "Bos Celtics", nba) == "a"
+    assert slip_service._outcome("moneyline", "Washington Wizards", nba) == "b"
+    assert slip_service._outcome("moneyline", "Was Wizards", nba) == "b"
+
+    nhl = {
+        "sport": "ice_hockey",
+        "participant_a": "Phi Flyers",
+        "participant_b": "NY Rangers",
+    }
+    assert slip_service._outcome("moneyline", "Philadelphia Flyers", nhl) == "a"
+    assert slip_service._outcome("moneyline", "New York Rangers", nhl) == "b"
+
+
 def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-1", sport="basketball", competition="nba",

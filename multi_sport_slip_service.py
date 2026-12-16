@@ -12,6 +12,8 @@ import json
 import math
 import statistics
 
+from event_identity import _team_key
+
 from sport_market_registry import SPORTS, COMPETITIONS
 
 MAX_QUOTE_AGE_MINUTES = 15
@@ -97,8 +99,14 @@ def _payload(row):
 
 
 def _outcome(market, selection, event):
-    value = _norm(selection)
-    a, b = _norm(event.get("participant_a")), _norm(event.get("participant_b"))
+    # Cross-provider team labels must use the same alias table as canonical
+    # fixture identity (e.g. "BOS Celtics" and "Boston Celtics").
+    if str(event.get("sport") or "").lower() in {"basketball", "ice_hockey", "football"}:
+        value = _team_key(selection)
+        a, b = _team_key(event.get("participant_a")), _team_key(event.get("participant_b"))
+    else:
+        value = _norm(selection)
+        a, b = _norm(event.get("participant_a")), _norm(event.get("participant_b"))
     if market == "double_chance":
         if value in {"1x", "1 x", "home or draw"}:
             return "1X"
