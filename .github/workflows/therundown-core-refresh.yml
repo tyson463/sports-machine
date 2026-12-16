@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
-  # One-time immediate validation; removed after the run completes.
+  # One-time paired NBA/NHL refresh after live deployment.
   # Triggered once after the transfer-status validation fix.
   # Continue the initial four-sport live verification.
   # Advance the persisted core-sport rotation to tennis.
