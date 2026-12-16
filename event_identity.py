@@ -122,16 +122,11 @@ def canonical_event_id(sport, competition_id, participant_a, participant_b, star
     participants = (_team_key(participant_a), _team_key(participant_b))
     if normalized_sport == "tennis":
         participants = tuple(sorted(participants))
+    # Tennis feeds can differ by many hours in their scheduled start estimate.
+    # Team-sport UTC-hour floor buckets keep 00:00 and 00:30 together while
+    # preserving fixtures exactly one hour apart as distinct IDs.
     bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 3600
-    # Team feeds can disagree by several minutes. A nearest-hour bucket split
-    # identical fixtures at the half-hour boundary (e.g. 00:30 vs 00:37).
-    # Nearest-hour buckets with deterministic half-up rounding tolerate those offsets
-    # without merging distinct same-team fixtures an hour apart.
-    bucket = (
-        round(kickoff.timestamp() / bucket_seconds)
-        if normalized_sport == "tennis"
-        else int((int(kickoff.timestamp()) + bucket_seconds // 2) // bucket_seconds)
-    )
+    bucket = int(kickoff.timestamp()) // bucket_seconds
     values = (
         normalized_sport,
         str(competition_id or "").strip().lower(),
