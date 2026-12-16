@@ -679,59 +679,40 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.close()
     return report
 
-def sync_core_set(*, sync_fn=None):
-    """Refresh the four target sports, then one football-first fallback snapshot."""
+def sync_core_set(*, sync_fn=None, now=None):
+    """Refresh one NBA/NHL moneyline snapshot, alternating every 15-minute slot."""
     sync_fn = sync_fn or sync
-    reports = []
-    for sport_id in (4, 6, 39):  # NBA, NHL, WTA
-        report = sync_fn(sport_id=sport_id)
-        reports.append(report)
-        if report.get("status") in {"provider_error", "quota_budget_reached", "not_configured", "free_plan_delay_not_confirmed"}:
-            break
-    if reports and reports[-1].get("status") not in {"provider_error", "quota_budget_reached", "not_configured"}:
-        reports.append(sync_fn())  # persisted pointer begins at Bundesliga after NBA/NHL/WTA
-
+    now = now or datetime.now(timezone.utc)
+    slot = (now.hour * 60 + now.minute) // 15
+    sport_id = 4 if slot % 2 == 0 else 6
+    selected = next(row for row in SPORT_ROTATION if row[0] == sport_id)
+    report = sync_fn(sport_id=sport_id)
+    snapshot = dict(report)
     sum_keys = (
         "sports_checked", "requests_made", "data_points_billed",
         "estimated_datapoints", "events_seen", "events_received",
         "events_inserted", "quotes_received", "quotes_inserted",
         "rejected_quotes",
     )
-    aggregate = {key: sum(int(row.get(key, 0) or 0) for row in reports) for key in sum_keys}
+    aggregate = {key: int(snapshot.get(key, 0) or 0) for key in sum_keys}
     aggregate.update({
         "provider": PROVIDER,
-        "sport": "core_sports",
-        "competition": "NBA, NHL, WTA and football",
-        "sports_considered": len(SPORT_ROTATION),
-        "snapshots": reports,
-        "bookmakers_received": sorted({
-            bookmaker for row in reports for bookmaker in row.get("bookmakers_received", [])
-        }),
-        "market_ids_used": sorted({
-            market for row in reports for market in row.get("market_ids_used", [])
-        }),
-        "daily_datapoints_before": reports[0].get("daily_datapoints_before", 0) if reports else 0,
-        "monthly_datapoints_before": reports[0].get("monthly_datapoints_before", 0) if reports else 0,
-        "daily_budget": reports[-1].get("daily_budget", 0) if reports else 0,
+        "status": snapshot.get("status", "provider_error"),
+        "sport": selected[1],
+        "competition": selected[3],
+        "sport_id": sport_id,
+        "rotation_slot": slot,
+        "sports_considered": 2,
+        "snapshots": [snapshot],
+        "bookmakers_received": list(snapshot.get("bookmakers_received", [])),
+        "market_ids_used": list(snapshot.get("market_ids_used", [])),
+        "daily_datapoints_before": snapshot.get("daily_datapoints_before", 0),
+        "monthly_datapoints_before": snapshot.get("monthly_datapoints_before", 0),
+        "daily_budget": snapshot.get("daily_budget", 0),
         "monthly_budget": FREE_MONTHLY_BUDGET,
         "booking_code_attempts": 0,
         "credits_consumed": 0,
     })
-    statuses = [row.get("status") for row in reports]
-    if any(status == "ingested" for status in statuses):
-        aggregate["status"] = "ingested"
-    elif all(status == "not_configured" for status in statuses):
-        aggregate["status"] = "not_configured"
-    elif all(status == "provider_error" for status in statuses):
-        aggregate["status"] = "provider_error"
-    elif any(status == "quota_budget_reached" for status in statuses):
-        aggregate["status"] = "quota_budget_reached"
-    elif any(status == "free_plan_delay_not_confirmed" for status in statuses):
-        aggregate["status"] = "free_plan_delay_not_confirmed"
-    elif any(status in {"no_fresh_quotes", "no_eligible_quotes"} for status in statuses):
-        aggregate["status"] = "no_fresh_quotes"
-    else:
-        aggregate["status"] = "no_events"
     return aggregate
 
 
