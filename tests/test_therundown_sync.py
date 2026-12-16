@@ -292,7 +292,7 @@ def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_pat
     usage_path.write_text(json.dumps({
         "day": NOW.date().isoformat(),
         "month": NOW.strftime("%Y-%m"),
-        "daily_datapoints": 11_220,
+        "daily_datapoints": 12_470,
         "monthly_datapoints": 0,
     }))
     report = sync(
