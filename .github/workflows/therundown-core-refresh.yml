@@ -10,6 +10,7 @@ on:
   # Triggered once after the transfer-status validation fix.
   # Continue the initial four-sport live verification.
   # Advance the persisted core-sport rotation to tennis.
+  # Verify PinnFeed Free plus Bundesliga on this run.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
