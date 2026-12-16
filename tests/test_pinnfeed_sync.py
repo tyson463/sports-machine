@@ -156,10 +156,10 @@ def test_pinnfeed_maps_challenger_and_wta_125_to_shared_competitions():
     from pinnfeed_sync import _competition
 
     assert _competition({"sport": "tennis", "league": {"name": "Challenger Blumenau", "group": "ATP"}}) == (
-        "tennis", "atp_tour"
+        "tennis", "atp_challenger"
     )
     assert _competition({"sport": "tennis", "league": {"name": "WTA 125 Limoges", "group": "Women"}}) == (
-        "tennis", "wta_tour"
+        "tennis", "wta_125"
     )
 
 
