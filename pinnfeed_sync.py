@@ -1,4 +1,4 @@
-"""PinnFeed REST ingestion for the configured basketball + ice hockey Free plan."""
+"""PinnFeed REST ingestion for the configured soccer + tennis Free plan."""
 from datetime import datetime, timezone
 import json
 import os
@@ -172,7 +172,7 @@ def sync(*, connection=None, api_key=None, now=None):
         # Free PinnFeed permits two selected sports. Football/tennis are
         # already covered by PinnFeed/other providers; reserve these slots
         # for the two weakest sports in the current production feed.
-        params = urlencode({"sport": "basketball,hockey", "market": "moneyline,spread,total", "main": "true", "live": "false", "limit": 500})
+        params = urlencode({"sport": "soccer,tennis", "market": "moneyline,spread,total", "main": "true", "live": "false", "limit": 500})
         request = Request(f"{BASE_URL}/odds?{params}", headers={"Accept": "application/json", "x-api-key": api_key})
         try:
             with urlopen(request, timeout=20) as response:
