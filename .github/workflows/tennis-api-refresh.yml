@@ -4,6 +4,13 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+  # Run one bounded refresh after a production workflow or adapter change lands on main.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/tennis-api-refresh.yml"
+      - "tennis_api_sync.py"
+      - "push_provider_data.py"
 
 permissions:
   contents: write
@@ -14,6 +21,7 @@ concurrency:
 
 jobs:
   refresh:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
