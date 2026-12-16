@@ -466,7 +466,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
-          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_LIVE_BOOKING_ENABLED: ${{ vars.MYBETCODE_LIVE_BOOKING_ENABLED || 'false' }}
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
@@ -493,7 +492,6 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
-          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
           MYBETCODE_LIVE_BOOKING_ENABLED: ${{ vars.MYBETCODE_LIVE_BOOKING_ENABLED || 'false' }}
