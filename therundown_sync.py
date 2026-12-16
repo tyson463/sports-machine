@@ -17,6 +17,7 @@ import httpx
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
 from sports_market_store import connect, record_event, record_market_quote
+from event_identity import canonical_event_id
 
 
 PROVIDER = "therundown"
@@ -190,7 +191,9 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
         status = _event_status(item, kickoff, now)
         if status is None:
             continue
-        event_id = "therundown:%s:%s" % (sport_id, str(item["event_id"]))
+        event_id = canonical_event_id(
+            sport, competition_id, participant_a, participant_b, kickoff.isoformat(),
+        )
         try:
             normalized_event = validate_event_payload({
                 "event_id": event_id,

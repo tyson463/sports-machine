@@ -12,6 +12,7 @@ import httpx
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
 from sport_market_registry import get_competition
+from event_identity import canonical_event_id
 from sports_market_store import connect, record_event, record_market_quote
 
 BASE_URL = "https://moviodds.com"
@@ -126,7 +127,7 @@ def _selection(raw, match, sport):
     return ""
 
 
-def _market_quote(match, raw, competition_id, sport, server_time):
+def _market_quote(match, raw, competition_id, sport, server_time, event_id):
     group_name = str(raw.get("group_name") or "").strip().casefold()
     mapped = MARKET_MAP.get(group_name)
     if not mapped or raw.get("suspended") is True:
@@ -165,7 +166,7 @@ def _market_quote(match, raw, competition_id, sport, server_time):
     if not selection:
         return None
     quote = {
-        "event_id": str(match.get("id") or ""),
+        "event_id": event_id,
         "competition_id": competition_id,
         "sport": sport,
         "market": market,
@@ -214,12 +215,13 @@ def normalize_board(payload, competition_mappings):
             continue
         observed = _aware(match.get("polled_at"))
         kickoff = _aware(match.get("kickoff_utc"))
-        event_id = str(match.get("id") or "").strip()
+        provider_event_id = str(match.get("id") or "").strip()
         home, away = str(match.get("home") or "").strip(), str(match.get("away") or "").strip()
-        if not event_id or not home or not away or kickoff is None:
+        if not provider_event_id or not home or not away or kickoff is None:
             continue
         if observed is None or (server - observed).total_seconds() > 15 * 60:
             continue
+        event_id = canonical_event_id(sport, competition_id, home, away, kickoff.isoformat())
         event = validate_event_payload({
             "event_id": event_id,
             "competition_id": competition_id,
@@ -240,7 +242,7 @@ def normalize_board(payload, competition_mappings):
         for raw in raw_quotes:
             if not isinstance(raw, dict):
                 continue
-            quote = _market_quote(match, raw, competition_id, sport, server_time)
+            quote = _market_quote(match, raw, competition_id, sport, server_time, event_id)
             if quote:
                 quotes.append(quote)
                 quote_counts[sport] += 1

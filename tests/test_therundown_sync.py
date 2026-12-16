@@ -6,6 +6,7 @@ import pytest
 
 from sports_market_store import connect, list_market_quotes
 from sport_market_registry import COMPETITIONS
+from event_identity import canonical_event_id
 from therundown_sync import (
     AFFILIATES,
     CORE_ROTATION_COUNT,
@@ -21,6 +22,10 @@ from therundown_sync import (
 
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
 UPDATED = "2026-12-16T11:58:00Z"
+RUNDOWN_EVENT_ID = canonical_event_id(
+    "basketball", "nba", "Home City Lions", "Away City Wolves",
+    "2026-12-16T16:00:00+00:00",
+)
 
 
 def _payload():
@@ -182,7 +187,7 @@ def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
     assert report["events_inserted"] == 1
     assert report["quotes_inserted"] == 12
     assert len(calls) == 2
-    rows = list_market_quotes(connection, "therundown:4:event-1", include_payload=False)
+    rows = list_market_quotes(connection, RUNDOWN_EVENT_ID, include_payload=False)
     assert len(rows) == 12
     usage = json.loads((tmp_path / "usage.json").read_text())
     assert usage["daily_datapoints"] == 42
@@ -360,6 +365,6 @@ def test_sync_rejects_unconfirmed_paid_or_realtime_plan(tmp_path):
     assert report["data_delay_seconds"] == 0
     assert report["events_inserted"] == 0
     assert report["quotes_inserted"] == 0
-    assert list_market_quotes(connection, "therundown:4:event-1", include_payload=False) == []
+    assert list_market_quotes(connection, RUNDOWN_EVENT_ID, include_payload=False) == []
     client.close()
     connection.close()

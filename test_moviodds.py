@@ -1,5 +1,6 @@
 import unittest
 
+from event_identity import canonical_event_id
 from moviodds_sync import DEFAULT_COMPETITION_MAPPINGS, MoviOdds, MoviOddsError, normalize_board
 
 
@@ -83,6 +84,14 @@ class MoviOddsTests(unittest.TestCase):
         self.assertEqual(by_sport["ice_hockey"]["bookmaker"], "bet365")
         self.assertEqual(by_sport["football"]["market"], "1x2")
         self.assertEqual(by_sport["tennis"]["market"], "match_winner")
+        expected = canonical_event_id(
+            "football", "ger_bundesliga", "Home Team", "Away Team",
+            "2026-12-16T18:00:00+00:00",
+        )
+        self.assertEqual(
+            next(event["event_id"] for event in snapshot["events"] if event["sport"] == "football"),
+            expected,
+        )
         self.assertEqual(snapshot["sport_counts"]["tennis"]["events"], 1)
         self.assertEqual(snapshot["sport_counts"]["football"]["quotes"], 1)
 
