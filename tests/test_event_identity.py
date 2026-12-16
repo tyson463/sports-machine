@@ -20,7 +20,7 @@ def test_team_identity_normalizes_club_prefixes_and_aliases():
     )
     second = canonical_event_id(
         "football", "ger_bundesliga", "Bayern Munich", "Werder Bremen",
-        "2026-12-16T20:30:00+00:00",
+        "2026-12-16T19:37:00+00:00",
     )
     assert first == second
 
