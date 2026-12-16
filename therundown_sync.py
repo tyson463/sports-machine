@@ -29,14 +29,16 @@ AFFILIATES = {
 # Only competitions registered in sport_market_registry are enabled.
 # IDs are from TheRundown's public /api/v2/sports catalogue.
 SPORT_ROTATION = (
-    (1, "american_football", "ncaaf", "NCAA Football"),
-    (2, "american_football", "nfl", "NFL"),
-    (3, "baseball", "mlb", "Major League Baseball"),
     (4, "basketball", "nba", "NBA"),
-    (5, "basketball", "ncaa_mens", "NCAA Men's Basketball"),
     (6, "ice_hockey", "nhl", "NHL"),
-    (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
+    (39, "tennis", "wta_tour", "WTA Tour"),
+    (2, "american_football", "nfl", "NFL"),
     (8, "basketball", "wnba", "WNBA"),
+    (38, "tennis", "atp_tour", "ATP Tour"),
+    (3, "baseball", "mlb", "Major League Baseball"),
+    (1, "american_football", "ncaaf", "NCAA Football"),
+    (5, "basketball", "ncaa_mens", "NCAA Men's Basketball"),
+    (7, "mma", "mma_mixed_martial_arts", "UFC/MMA"),
     (9, "american_football", "cfl", "Canadian Football League"),
     (10, "football", "usa_mls", "Major League Soccer"),
     (11, "football", "eng_premier_league", "Premier League"),
@@ -51,8 +53,6 @@ SPORT_ROTATION = (
     (20, "cricket", "cricket_ipl", "Indian Premier League"),
     (21, "cricket", "cricket_international_t20", "International T20"),
     (34, "football", "mex_liga_mx", "Liga MX"),
-    (38, "tennis", "atp_tour", "ATP Tour"),
-    (39, "tennis", "wta_tour", "WTA Tour"),
     (44, "football", "esp_copa_del_rey", "Copa del Rey"),
 )
 
@@ -268,13 +268,16 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
     }
 
 
-def selected_sport(run_number=None, sport_id=None):
+def selected_sport(run_number=None, sport_id=None, rotation_index=None):
     if sport_id is not None:
         requested = int(sport_id)
         match = next((row for row in SPORT_ROTATION if row[0] == requested), None)
         if match is None:
             raise ValueError("Unsupported TheRundown sport id")
         return match, SPORT_ROTATION.index(match)
+    if rotation_index is not None:
+        index = max(0, int(rotation_index)) % len(SPORT_ROTATION)
+        return SPORT_ROTATION[index], index
     try:
         number = int(run_number if run_number is not None else os.getenv("GITHUB_RUN_NUMBER", "0"))
     except (TypeError, ValueError):
@@ -364,8 +367,13 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     if not api_key:
         return report
 
-    selected, rotation_index = selected_sport(run_number=run_number, sport_id=sport_id)
+    next_index = usage.get("next_rotation_index", 0) if run_number is None and sport_id is None else None
+    selected, rotation_index = selected_sport(run_number=run_number, sport_id=sport_id, rotation_index=next_index)
     provider_sport_id, sport, competition_id, competition_name = selected
+    if sport_id is None:
+        usage["next_rotation_index"] = (rotation_index + 1) % len(SPORT_ROTATION)
+        usage["last_selected_sport_id"] = provider_sport_id
+        _write_usage(usage_path, usage)
     day = now.astimezone(timezone.utc).date().isoformat()
     market_ids = [
         item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
@@ -395,6 +403,9 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             market_response = http.get(market_url, params=market_params, headers={"X-TheRundown-Key": api_key})
             report["requests_made"] += 1
             market_response.raise_for_status()
+            usage["requests"] = int(usage.get("requests", 0)) + 1
+            usage["last_preflight_at"] = datetime.now(timezone.utc).isoformat()
+            _write_usage(usage_path, usage)
             market_payload = market_response.json()
             estimate, event_count = _preflight_estimate(market_payload, provider_sport_id, sport, market_ids)
             if estimate is None:
@@ -464,7 +475,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             report["quotes_inserted"] = sum(row["inserted"] for row in quote_results)
             usage["daily_datapoints"] = daily_used + billed
             usage["monthly_datapoints"] = monthly_used + billed
-            usage["requests"] = int(usage.get("requests", 0)) + report["requests_made"]
+            usage["requests"] = int(usage.get("requests", 0)) + 1
             usage["last_sync_at"] = fetched_at.isoformat()
             usage["last_sport_id"] = provider_sport_id
             usage["last_data_points"] = billed
