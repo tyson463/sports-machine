@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from sports_market_store import connect, list_market_quotes
+from sport_market_registry import COMPETITIONS
 from therundown_sync import (
     AFFILIATES,
     MARKET_BY_SPORT,
@@ -92,6 +93,7 @@ def test_rotation_is_deterministic_and_competitions_are_registered():
     assert selected_sport(sport_id=4)[0][2] == "nba"
     assert selected_sport(sport_id=17)[0][2] == "uefa_europa_league"
     assert "3" not in AFFILIATES
+    assert all(row[2] in COMPETITIONS for row in SPORT_ROTATION)
     assert MARKET_BY_SPORT["basketball"] == {
         "1": "moneyline", "2": "spread", "3": "game_totals"
     }
