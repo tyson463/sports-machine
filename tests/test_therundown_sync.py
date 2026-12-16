@@ -313,35 +313,43 @@ def test_sync_skips_without_key_and_does_not_request():
     assert report["requests_made"] == 0
 
 
-def test_sync_core_set_refreshes_all_four_target_sports_then_fallback():
+def test_sync_core_set_alternates_nba_and_nhl_every_15_minutes():
     calls = []
+
     def fake_sync(**kwargs):
         calls.append(kwargs)
         return {
             "status": "ingested",
+            "sport_id": kwargs["sport_id"],
             "sports_checked": 1,
-            "requests_made": 2,
-            "data_points_billed": 10,
-            "estimated_datapoints": 12,
-            "events_seen": 1,
-            "events_received": 1,
-            "events_inserted": 1,
-            "quotes_received": 2,
-            "quotes_inserted": 2,
+            "requests_made": 3,
+            "data_points_billed": 30,
+            "estimated_datapoints": 30,
+            "events_seen": 5,
+            "events_received": 5,
+            "events_inserted": 5,
+            "quotes_received": 30,
+            "quotes_inserted": 30,
             "rejected_quotes": 0,
-            "bookmakers_received": ["DraftKings"],
+            "bookmakers_received": ["DraftKings", "BetMGM", "FanDuel"],
             "market_ids_used": ["1"],
             "daily_datapoints_before": 0,
             "monthly_datapoints_before": 0,
             "daily_budget": 18000,
         }
 
-    report = sync_core_set(sync_fn=fake_sync)
-    assert calls == [{"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {}]
-    assert report["status"] == "ingested"
-    assert report["quotes_received"] == 8
-    assert report["data_points_billed"] == 40
-    assert len(report["snapshots"]) == 4
+    nba = sync_core_set(sync_fn=fake_sync, now=NOW)
+    nhl = sync_core_set(sync_fn=fake_sync, now=NOW + timedelta(minutes=15))
+    assert calls == [{"sport_id": 4}, {"sport_id": 6}]
+    assert nba["competition"] == "NBA"
+    assert nba["sport"] == "basketball"
+    assert nba["quotes_received"] == 30
+    assert nba["market_ids_used"] == ["1"]
+    assert nhl["competition"] == "NHL"
+    assert nhl["sport"] == "ice_hockey"
+    assert nhl["sport_id"] == 6
+    assert nba["booking_code_attempts"] == nhl["booking_code_attempts"] == 0
+    assert nba["credits_consumed"] == nhl["credits_consumed"] == 0
 
 
 def test_snapshot_capture_time_uses_free_plan_observation_not_last_price_change():
