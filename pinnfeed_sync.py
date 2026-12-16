@@ -168,8 +168,20 @@ def sync(*, connection=None, api_key=None, now=None):
             raise RuntimeError(f"PinnFeed HTTP {error.code}: {detail}") from None
         except (URLError, TimeoutError, json.JSONDecodeError) as error:
             raise RuntimeError(f"PinnFeed request failed: {type(error).__name__}") from None
+        data_delay_seconds = int(delay) if delay and delay.isdigit() else None
+        # Never ingest PinnFeed's paid real-time response in this zero-cost
+        # pipeline. The documented Free REST plan is explicitly delayed 30s.
+        if data_delay_seconds != 30:
+            return {
+                "provider": PROVIDER,
+                "status": "free_plan_delay_not_confirmed",
+                "data_delay_seconds": data_delay_seconds,
+                "requests_made": 1,
+                "events_inserted": 0,
+                "quotes_inserted": 0,
+            }
         report = ingest_payload(connection, payload, now=now)
-        report["data_delay_seconds"] = int(delay) if delay and delay.isdigit() else None
+        report["data_delay_seconds"] = data_delay_seconds
         report["requests_made"] = 1
         report["status"] = "ingested" if report["quotes_inserted"] else "no_eligible_quotes"
         return report
