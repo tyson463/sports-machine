@@ -71,7 +71,7 @@ jobs:
           print("Daily budget:", report.get("daily_budget", 0))
           print("Monthly datapoints before:", report.get("monthly_datapoints_before", 0))
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("has_data=%s\\n" % ("true" if report.get("quotes_received", 0) else "false"))
+              output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
           if report.get("status") == "provider_error":
               raise SystemExit("TheRundown refresh failed; inspect the sanitized report.")
           PY
