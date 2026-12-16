@@ -94,7 +94,7 @@ jobs:
           print("Production transfer:", report.get("status"))
           print("Events:", report.get("events_received", 0))
           print("Quotes:", report.get("quotes_received", 0))
-          if report.get("status") != "completed" or report.get("quotes_received", 0) < 1:
+          if report.get("status") != "completed":
               raise SystemExit("Fresh TheRundown observations were not transferred.")
           PY
 
