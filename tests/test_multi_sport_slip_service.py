@@ -8,7 +8,7 @@ from sports_market_store import connect, record_event, record_market_quote
 from multi_sport_slip_service import build_multi_sport_slips
 
 
-def seed(connection, now, *, event_id, sport, competition, a, b, market, outcomes, age=0, provider="the_odds_api", bookmakers=("book_a", "book_b", "book_c")):
+def seed(connection, now, *, event_id, sport, competition, a, b, market, outcomes, age=0, provider="the_odds_api", bookmakers=("book_a", "book_b", "book_c"), providers_by_bookmaker=None):
     observed = (now - timedelta(minutes=age)).isoformat()
     record_event(connection, {
         "event_id": event_id, "competition_id": competition, "sport": sport,
@@ -21,7 +21,7 @@ def seed(connection, now, *, event_id, sport, competition, a, b, market, outcome
             record_market_quote(connection, {
                 "event_id": event_id, "competition_id": competition, "sport": sport,
                 "market": market, "selection": selection, "odds": odds,
-                "provider": provider, "bookmaker": bookmaker,
+                "provider": (providers_by_bookmaker or {}).get(bookmaker, provider), "bookmaker": bookmaker,
                 "point": point, "captured_at": observed,
             })
 
@@ -207,15 +207,31 @@ def test_excludes_ukrainian_football_team_from_multi_sport_candidates(db):
 
 
 
-def test_verified_kenya_two_bookmaker_pair_still_requires_third_bookmaker(db):
+def test_kenya_pair_from_one_shared_provider_does_not_count_as_independent(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
-    seed(db, now, event_id="kenya-pair", sport="football", competition="eng_premier_league",
-         a="Arsenal", b="Chelsea", market="1x2",
-         outcomes=[("Arsenal", 1.4, None), ("Chelsea", 3.8, None), ("Draw", 5.5, None)],
+    seed(db, now, event_id="kenya-pair-shared", sport="football", competition="eng_premier_league",
+         a="Arsenal", b="Chelsea", market="totals",
+         outcomes=[("Over", 1.4, 2.5), ("Under", 4.0, 2.5)],
          provider="kenya_bookmakers", bookmakers=("BetPawa Kenya", "SportyBet Kenya"))
     result = build_multi_sport_slips(db, now=now, sports=["football"])
     assert result["candidate_count"] == 0
     assert result["candidate_pool"] == []
+
+
+def test_verified_kenya_pair_uses_two_independent_bookmaker_feeds(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(db, now, event_id="kenya-pair-independent", sport="football", competition="eng_premier_league",
+         a="Arsenal", b="Chelsea", market="totals",
+         outcomes=[("Over", 1.4, 2.5), ("Under", 4.0, 2.5)],
+         bookmakers=("BetPawa Kenya", "SportyBet Kenya"),
+         providers_by_bookmaker={"BetPawa Kenya": "betpawa", "SportyBet Kenya": "sportybet"})
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    assert result["candidate_count"] == 1
+    candidate = result["candidate_pool"][0]
+    assert candidate["bookmaker_count"] == 2
+    assert candidate["market_consensus_probability"] >= 0.68
+    assert candidate["market_price_edge"] >= 0.02
+    assert candidate["slip_eligible"] is True
 
 
 def test_arbitrary_two_bookmaker_football_feed_still_requires_three_books(db):
