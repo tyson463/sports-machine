@@ -13,6 +13,7 @@ on:
   # Retry the all-sports transfer after the registry deployment.
   # Run one immediate all-sports freshness refresh.
   # One-time execution after credential audit confirmed MOVIODDS_API_KEY is present.
+  # Run one-time multi-sport MoviOdds refresh after UTC-hour fixture identity fix.
   # Re-ingest NBA and NHL quotes after canonical participant normalization.
   push:
     paths:
