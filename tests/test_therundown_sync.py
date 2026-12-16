@@ -77,7 +77,7 @@ def test_normalize_snapshot_keeps_source_timestamps_and_three_books():
     assert len(result["events"]) == 1
     assert len(result["quotes"]) == 6
     assert {row["bookmaker"] for row in result["quotes"]} == {
-        "DraftKings", "BetMGM", "FanDuel"
+        "DraftKings", "Pinnacle", "FanDuel"
     }
     assert {row["market"] for row in result["quotes"]} == {"moneyline"}
     assert all(row["captured_at"].endswith("+00:00") for row in result["quotes"])
@@ -87,7 +87,7 @@ def test_undated_or_closed_prices_are_not_marked_fresh():
     payload = _payload()
     prices = payload["events"][0]["markets"][0]["participants"][0]["lines"][0]["prices"]
     prices["19"] = {"price": -110}
-    prices["22"] = {"price": -112, "updated_at": UPDATED, "closed_at": UPDATED}
+    prices["3"] = {"price": -112, "updated_at": UPDATED, "closed_at": UPDATED}
     result = normalize_snapshot(
         payload, sport_id=4, sport="basketball", competition_id="nba",
         competition_name="NBA", fetched_at=NOW, now=NOW,
