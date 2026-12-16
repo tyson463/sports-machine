@@ -8,6 +8,7 @@ on:
   # Verify registry-safe all-sports normalization.
   # Verify the Germany Bundesliga I football alias.
   # Refresh canonical IDs for cross-provider market aggregation.
+  # Verify one-hour team and full-day tennis event matching.
   # Verify registered ATP Challenger and WTA 125 mappings.
   # Retry the all-sports transfer after the registry deployment.
   push:
