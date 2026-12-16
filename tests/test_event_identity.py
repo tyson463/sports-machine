@@ -54,3 +54,45 @@ def test_italian_bookmaker_display_names_share_canonical_fixture_ids():
             "2026-12-18T19:45:00+00:00",
         )
         assert first == second, (canonical, bookmaker)
+
+
+
+def test_nba_bookmaker_abbreviations_share_canonical_fixture_ids():
+    pairs = [
+        ("Boston Celtics", "BOS Celtics"),
+        ("Washington Wizards", "WAS Wizards"),
+        ("Orlando Magic", "ORL Magic"),
+        ("Cleveland Cavaliers", "CLE Cavaliers"),
+        ("Miami Heat", "MIA Heat"),
+    ]
+    for canonical, bookmaker in pairs:
+        first = canonical_event_id(
+            "basketball", "nba", canonical, "Opponent",
+            "2026-12-17T00:00:00+00:00",
+        )
+        second = canonical_event_id(
+            "basketball", "nba", bookmaker, "Opponent",
+            "2026-12-17T00:30:00+00:00",
+        )
+        assert first == second, (canonical, bookmaker)
+
+
+def test_nhl_bookmaker_abbreviations_share_canonical_fixture_ids():
+    pairs = [
+        ("Philadelphia Flyers", "PHI Flyers"),
+        ("New York Rangers", "NY Rangers"),
+        ("Anaheim Ducks", "ANA Ducks"),
+        ("Vancouver Canucks", "VAN Canucks"),
+        ("Vegas Golden Knights", "VGS Golden Knights"),
+        ("Colorado Avalanche", "COL Avalanche"),
+    ]
+    for canonical, bookmaker in pairs:
+        first = canonical_event_id(
+            "ice_hockey", "nhl", canonical, "Opponent",
+            "2026-12-17T00:30:00+00:00",
+        )
+        second = canonical_event_id(
+            "ice_hockey", "nhl", bookmaker, "Opponent",
+            "2026-12-17T00:30:00+00:00",
+        )
+        assert first == second, (canonical, bookmaker)
