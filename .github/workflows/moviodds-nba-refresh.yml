@@ -1,4 +1,4 @@
-name: Sports Machine NBA bet365 Quote Refresh
+name: Sports Machine Basketball bet365 Quote Refresh
 
 on:
   # One documented MoviOdds board request every 15 minutes stays within its 5,000/month free tier.
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       run_moviodds:
-        description: "Run one immediate MoviOdds NBA refresh"
+        description: "Run one immediate MoviOdds basketball refresh"
         required: false
         type: boolean
         default: false
@@ -52,12 +52,12 @@ jobs:
             echo "MoviOdds or production transfer credential is absent; no provider request will be made."
           fi
 
-      - name: Fetch and normalize the documented MoviOdds NBA board
+      - name: Fetch and normalize the documented MoviOdds basketball board
         id: moviodds
         if: steps.credentials.outputs.configured == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_moviodds == true))
         env:
           MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
-          MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba"}' }}
+          MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba","Euroleague":"euroleague","NCAAB":"ncaa_mens","WNCAAB":"ncaa_womens"}' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: |
           set -euo pipefail
@@ -131,7 +131,7 @@ jobs:
           sync = json.loads(Path("moviodds_sync.json").read_text()) if Path("moviodds_sync.json").exists() else {}
           push = json.loads(Path("moviodds_push.json").read_text()) if Path("moviodds_push.json").exists() else {}
           lines = [
-              "## NBA bet365 quote refresh",
+              "## Basketball bet365 quote refresh",
               f"- MoviOdds status: **{sync.get('status', 'not_run')}**",
               f"- NBA events received: **{sync.get('events_received', 0)}**",
               f"- Fresh bet365 quotes received: **{sync.get('quotes_received', 0)}**",
@@ -148,7 +148,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: moviodds-nba-refresh
+          name: moviodds-basketball-refresh
           path: |
             moviodds_sync.json
             moviodds_push.json
