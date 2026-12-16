@@ -164,7 +164,7 @@ def _event_status(event, kickoff, now):
 
 
 def normalize_snapshot(payload, *, sport_id, sport, competition_id,
-                       competition_name, fetched_at, now=None):
+                       competition_name, fetched_at, now=None, market_ids=None):
     now = now or datetime.now(timezone.utc)
     events, quotes = [], []
     rejected_quotes = 0
@@ -172,6 +172,7 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
     if not isinstance(rows, list):
         raise ValueError("TheRundown events response is malformed")
     market_map = MARKET_BY_SPORT[sport]
+    allowed_market_ids = None if market_ids is None else {str(value) for value in market_ids}
 
     for item in rows:
         if not isinstance(item, dict) or not item.get("event_id"):
@@ -208,6 +209,8 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
             if period_id not in (None, 0, "0"):
                 continue
             market_id = str(market.get("market_id"))
+            if allowed_market_ids is not None and market_id not in allowed_market_ids:
+                continue
             internal_market = market_map.get(market_id)
             if internal_market is None:
                 continue
@@ -538,6 +541,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 competition_name=competition_name,
                 fetched_at=fetched_at,
                 now=now,
+                market_ids=market_ids,
             )
             header_points = response.headers.get("X-Datapoints")
             try:
