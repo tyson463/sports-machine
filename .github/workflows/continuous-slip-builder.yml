@@ -442,12 +442,31 @@ jobs:
               try:
                   quotes = get_json("/sports/data/events/" + quote(event_id, safe="") + "/quotes?limit=500")
                   rows = quotes if isinstance(quotes, list) else quotes.get("quotes", [])
+                  observations = get_json("/sports/data/events/" + quote(event_id, safe="") + "/observations?limit=100")
+                  observation_rows = observations if isinstance(observations, list) else observations.get("observations", [])
+                  event_sources = []
+                  for observation in observation_rows:
+                      payload = observation.get("payload_json")
+                      if isinstance(payload, str):
+                          try:
+                              payload = json.loads(payload)
+                          except json.JSONDecodeError:
+                              payload = {}
+                      payload = payload if isinstance(payload, dict) else {}
+                      event_sources.append({
+                          "provider": observation.get("provider"),
+                          "observed_at": observation.get("observed_at"),
+                          "home": payload.get("participant_a") or payload.get("home"),
+                          "away": payload.get("participant_b") or payload.get("away"),
+                          "start_time": payload.get("start_time") or payload.get("startTime"),
+                      })
                   report["events"][event_id] = {
                       "quote_count": len(rows),
                       "providers": dict(Counter(row.get("provider", "unknown") for row in rows)),
                       "bookmakers": dict(Counter(row.get("bookmaker", "unknown") for row in rows)),
                       "latest_capture": max((row.get("captured_at", "") for row in rows), default=None),
                       "markets": sorted({row.get("market", "") for row in rows}),
+                      "observations": event_sources,
                   }
               except Exception as error:
                   report["events"][event_id] = {"error": type(error).__name__}
