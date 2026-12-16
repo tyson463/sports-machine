@@ -319,7 +319,7 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
     def fake_sync(**kwargs):
         calls.append(kwargs)
         sport_id = kwargs["sport_id"]
-        if sport_id == 39:
+        if sport_id == 38:
             return {
                 "status": "no_events",
                 "sport_id": sport_id,
