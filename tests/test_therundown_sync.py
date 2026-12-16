@@ -34,12 +34,12 @@ def _payload():
                 "participants": [
                     {"name": "Home Team", "lines": [{"prices": {
                         "19": {"price": -110, "updated_at": UPDATED},
-                        "22": {"price": -112, "updated_at": UPDATED},
+                        "3": {"price": -112, "updated_at": UPDATED},
                         "23": {"price": -108, "updated_at": UPDATED},
                     }}]},
                     {"name": "Away Team", "lines": [{"prices": {
                         "19": {"price": 100, "updated_at": UPDATED},
-                        "22": {"price": 102, "updated_at": UPDATED},
+                        "3": {"price": 102, "updated_at": UPDATED},
                         "23": {"price": 105, "updated_at": UPDATED},
                     }}]},
                 ],
@@ -112,7 +112,7 @@ def test_sync_uses_one_bounded_request_and_persists_valid_rows():
     def handler(request):
         assert request.headers["X-TheRundown-Key"] == "secret"
         assert request.url.params["market_ids"] == "1"
-        assert request.url.params["affiliate_ids"] == "19,22,23"
+        assert request.url.params["affiliate_ids"] == "3,19,23"
         return httpx.Response(200, headers={"X-Datapoints": "42"}, json=_payload())
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
