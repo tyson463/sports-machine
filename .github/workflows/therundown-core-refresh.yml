@@ -17,6 +17,7 @@ on:
   # Recheck all target sports after the all-sports bet365 transfer.
   # Run combined four-sport price and slip check after bet365 refresh.
   # Verify canonical IDs after adapter normalization deploy.
+  # Recheck shared canonical IDs with the widened fixture matcher.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
