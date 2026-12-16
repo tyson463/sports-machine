@@ -226,7 +226,7 @@ jobs:
 
       - name: Refresh one TheRundown sport snapshot within free-plan limits
         id: therundown_sync
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
         env:
           THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
           THERUNDOWN_MARKET_IDS: "1,2,3"
