@@ -12,6 +12,8 @@ import json
 import math
 import statistics
 
+from event_identity import _team_key
+
 from sport_market_registry import SPORTS, COMPETITIONS
 
 MAX_QUOTE_AGE_MINUTES = 15
