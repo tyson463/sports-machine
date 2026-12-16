@@ -38,20 +38,20 @@ SPORT_ROTATION = (
     (6, "ice_hockey", "nhl", "NHL"),
     (39, "tennis", "wta_tour", "WTA Tour"),
     (13, "football", "ger_bundesliga", "Bundesliga"),
-    (38, "tennis", "atp_tour", "ATP Tour"),
-    (8, "basketball", "wnba", "WNBA"),
-    (5, "basketball", "ncaa_mens", "NCAA Men's Basketball"),
     (11, "football", "eng_premier_league", "Premier League"),
-    (10, "football", "usa_mls", "Major League Soccer"),
     (12, "football", "fra_ligue_1", "Ligue 1"),
     (14, "football", "esp_la_liga", "La Liga"),
     (15, "football", "ita_serie_a", "Serie A"),
     (16, "football", "uefa_champions_league", "UEFA Champions League"),
     (17, "football", "uefa_europa_league", "UEFA Europa League"),
+    (10, "football", "usa_mls", "Major League Soccer"),
     (18, "football", "fifa_world_cup", "FIFA World Cup"),
     (19, "football", "jpn_j1", "J1 League"),
     (34, "football", "mex_liga_mx", "Liga MX"),
     (44, "football", "esp_copa_del_rey", "Copa del Rey"),
+    (38, "tennis", "atp_tour", "ATP Tour"),
+    (8, "basketball", "wnba", "WNBA"),
+    (5, "basketball", "ncaa_mens", "NCAA Men's Basketball"),
     (2, "american_football", "nfl", "NFL"),
     (1, "american_football", "ncaaf", "NCAA Football"),
     (9, "american_football", "cfl", "Canadian Football League"),
@@ -435,6 +435,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                     "hide_closed_markets": "1",
                     "include_counts": "1",
                 }
+                sleep_fn(1.1)  # Respect the Free plan's one-request-per-second limit.
                 market_response = http.get(
                     market_url, params=market_params,
                     headers={"X-TheRundown-Key": api_key},
@@ -499,8 +500,6 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                         })
                         return report
                     # No open events in this sport: scan the next registered sport.
-                    if attempt + 1 < attempts:
-                        sleep_fn(1.1)
                     continue
 
                 chosen = (
@@ -604,8 +603,62 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.close()
     return report
 
+def sync_core_set(*, sync_fn=None):
+    """Refresh the four target sports, then one football-first fallback snapshot."""
+    sync_fn = sync_fn or sync
+    reports = []
+    for sport_id in (4, 6, 39):  # NBA, NHL, WTA
+        report = sync_fn(sport_id=sport_id)
+        reports.append(report)
+        if report.get("status") in {"provider_error", "quota_budget_reached", "not_configured"}:
+            break
+    if reports and reports[-1].get("status") not in {"provider_error", "quota_budget_reached", "not_configured"}:
+        reports.append(sync_fn())  # persisted pointer begins at Bundesliga after NBA/NHL/WTA
+
+    sum_keys = (
+        "sports_checked", "requests_made", "data_points_billed",
+        "estimated_datapoints", "events_seen", "events_received",
+        "events_inserted", "quotes_received", "quotes_inserted",
+        "rejected_quotes",
+    )
+    aggregate = {key: sum(int(row.get(key, 0) or 0) for row in reports) for key in sum_keys}
+    aggregate.update({
+        "provider": PROVIDER,
+        "sport": "core_sports",
+        "competition": "NBA, NHL, WTA and football",
+        "sports_considered": len(SPORT_ROTATION),
+        "snapshots": reports,
+        "bookmakers_received": sorted({
+            bookmaker for row in reports for bookmaker in row.get("bookmakers_received", [])
+        }),
+        "market_ids_used": sorted({
+            market for row in reports for market in row.get("market_ids_used", [])
+        }),
+        "daily_datapoints_before": reports[0].get("daily_datapoints_before", 0) if reports else 0,
+        "monthly_datapoints_before": reports[0].get("monthly_datapoints_before", 0) if reports else 0,
+        "daily_budget": reports[-1].get("daily_budget", 0) if reports else 0,
+        "monthly_budget": FREE_MONTHLY_BUDGET,
+        "booking_code_attempts": 0,
+        "credits_consumed": 0,
+    })
+    statuses = [row.get("status") for row in reports]
+    if any(status == "ingested" for status in statuses):
+        aggregate["status"] = "ingested"
+    elif all(status == "not_configured" for status in statuses):
+        aggregate["status"] = "not_configured"
+    elif all(status == "provider_error" for status in statuses):
+        aggregate["status"] = "provider_error"
+    elif any(status == "quota_budget_reached" for status in statuses):
+        aggregate["status"] = "quota_budget_reached"
+    elif any(status in {"no_fresh_quotes", "no_eligible_quotes"} for status in statuses):
+        aggregate["status"] = "no_fresh_quotes"
+    else:
+        aggregate["status"] = "no_events"
+    return aggregate
+
+
 def main():
-    report = sync()
+    report = sync_core_set()
     target = os.getenv("THERUNDOWN_SYNC_REPORT", "therundown_sync.json")
     Path(target).write_text(json.dumps(report, indent=2, sort_keys=True))
     print(json.dumps(report, sort_keys=True))

@@ -182,6 +182,11 @@ jobs:
           print("Billed datapoints:", report.get("data_points_billed", 0))
           print("Daily budget:", report.get("daily_budget", 0))
           print("Monthly datapoints before:", report.get("monthly_datapoints_before", 0))
+          for snapshot in report.get("snapshots", []):
+              print("Snapshot: sport=%s; competition=%s; status=%s; events=%s; quotes=%s; billed=%s" % (
+                  snapshot.get("sport"), snapshot.get("competition"), snapshot.get("status"),
+                  snapshot.get("events_received", 0), snapshot.get("quotes_received", 0),
+                  snapshot.get("data_points_billed", 0)))
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
           if report.get("status") == "provider_error":
