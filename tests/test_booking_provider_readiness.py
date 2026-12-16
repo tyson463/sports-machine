@@ -48,6 +48,7 @@ def test_unsupported_sport_does_not_mark_mybetcode_ready():
     report = provider_readiness_report(environ={
         "ATTEMPT_BOOKING_CODE": "true",
         "MYBETCODE_API_KEY": "key",
+        "MYBETCODE_LIVE_BOOKING_ENABLED": "true",
     }, sports=["tennis"])
     mybetcode = next(
         item for item in report["providers"]
