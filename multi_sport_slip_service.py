@@ -32,17 +32,12 @@ MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
 MAX_COMBINED_ODDS = 20.00
-# Booking-code workflow requires exactly three distinct fixtures per slip.
+# Booking-code workflow accepts two or three distinct fixtures per slip.
 MIN_LEGS = 2
 MAX_LEGS = 3
 MAX_SLIPS = 10
 # Evaluate the full combination space for typical daily candidate pools.
 MAX_COMBINATIONS = 100000
-
-# These sources are prediction markets or betting exchanges, not fixed-odds
-# sportsbooks. Excluding them prevents their prices from being presented as
-# bookmaker prices in a sportsbook booking-code workflow.
-KENYA_TWO_BOOKMAKER_PAIR = {"betpawa kenya", "sportybet kenya"}
 
 NON_SPORTSBOOK_SOURCES = {
     "4casters", "betdex", "betfair-ex", "duel", "fanaticsmarkets",
@@ -376,11 +371,7 @@ def _candidate(
         "probability_source": (
             "derived_from_1x2_no_vig_consensus"
             if market in DOUBLE_CHANCE_MARKETS else
-            "single_bookmaker_no_vig_implied_probability"
-            if len(accepted) == 1 else
-            "two_bookmaker_kenya_consensus"
-            if len(accepted) == 2 and KENYA_TWO_BOOKMAKER_PAIR.issubset({_norm(name) for name in accepted})
-            else "mean_no_vig_bookmaker_consensus"
+            "mean_no_vig_bookmaker_consensus"
         ),
         "model_validation": "not_claimed",
     }
@@ -507,10 +498,6 @@ def build_multi_sport_slips(
         # Single-source prices remain useful for diagnostics but are not
         # sufficient evidence for customer-facing consensus selections.
         sport_minimum = min_bookmakers
-        # Only the verified independent Kenya pair receives a two-book threshold.
-        if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
-                and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
-            sport_minimum = 2
         bookmaker_count = len(available_books)
         if bookmaker_count == 1:
             diagnostic["groups_with_one_bookmaker"] += 1
@@ -740,7 +727,6 @@ def build_multi_sport_slips(
             "football_1x2_policy": "audit_only; not eligible for automatic slip construction",
             "sport_specific_minimum_bookmakers": {
                 "default": min_bookmakers,
-                "football_kenya_verified_pair": 2,
                 "single_source_candidates_allowed": False,
             },
             "maximum_quote_age_minutes": max_quote_age_minutes,
