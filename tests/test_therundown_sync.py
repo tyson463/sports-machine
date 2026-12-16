@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
+import json
 
 import httpx
 import pytest
 
 from sports_market_store import connect, list_market_quotes
 from therundown_sync import (
+    AFFILIATES,
+    MARKET_BY_SPORT,
     SPORT_ROTATION,
     american_to_decimal,
     normalize_snapshot,
@@ -24,28 +27,48 @@ def _payload():
             "sport_id": 4,
             "event_date": "2026-12-16T16:00:00Z",
             "teams": [
-                {"name": "Home Team", "is_home": True},
-                {"name": "Away Team", "is_away": True},
+                {"name": "Away City", "mascot": "Wolves", "is_away": True, "team_id": 2},
+                {"name": "Home City", "mascot": "Lions", "is_home": True, "team_id": 1},
             ],
             "score": {"event_status": "STATUS_SCHEDULED"},
-            "markets": [{
-                "market_id": 1,
-                "name": "moneyline",
-                "participants": [
-                    {"name": "Home Team", "lines": [{"prices": {
+            "markets": [
+                {"market_id": 1, "name": "moneyline", "participants": [
+                    {"name": "Home City Lions", "lines": [{"prices": {
                         "19": {"price": -110, "updated_at": UPDATED},
                         "22": {"price": -112, "updated_at": UPDATED},
                         "23": {"price": -108, "updated_at": UPDATED},
                     }}]},
-                    {"name": "Away Team", "lines": [{"prices": {
+                    {"name": "Away City Wolves", "lines": [{"prices": {
                         "19": {"price": 100, "updated_at": UPDATED},
                         "22": {"price": 102, "updated_at": UPDATED},
                         "23": {"price": 105, "updated_at": UPDATED},
                     }}]},
-                ],
-            }],
+                ]},
+                {"market_id": 2, "name": "handicap", "participants": [
+                    {"name": "Home City Lions", "lines": [{"value": "-1.5", "prices": {
+                        "19": {"price": -114, "updated_at": UPDATED},
+                        "22": {"price": -112, "updated_at": UPDATED},
+                        "23": {"price": -110, "updated_at": UPDATED},
+                    }}]},
+                ]},
+                {"market_id": 3, "name": "totals", "participants": [
+                    {"name": "Over", "lines": [{"value": "217.5", "prices": {
+                        "19": {"price": -110, "updated_at": UPDATED},
+                        "22": {"price": -115, "updated_at": UPDATED},
+                        "23": {"price": -112, "updated_at": UPDATED},
+                    }}]},
+                ]},
+            ],
         }]
     }
+
+
+def _market_counts():
+    return {"4": [
+        {"id": 1, "name": "Money Line", "event_count": 2, "open_event_count": 2},
+        {"id": 2, "name": "Handicap", "event_count": 2, "open_event_count": 2},
+        {"id": 3, "name": "Totals", "event_count": 2, "open_event_count": 2},
+    ]}
 
 
 def test_american_odds_convert_to_decimal():
@@ -60,26 +83,35 @@ def test_invalid_american_odds_are_rejected(value):
         american_to_decimal(value)
 
 
-def test_rotation_is_deterministic_and_covers_registered_sports():
+def test_rotation_is_deterministic_and_competitions_are_registered():
     first, index = selected_sport(run_number=0)
     second, next_index = selected_sport(run_number=1)
     assert first == SPORT_ROTATION[0]
     assert second == SPORT_ROTATION[1]
     assert next_index == index + 1
     assert selected_sport(sport_id=4)[0][2] == "nba"
+    assert selected_sport(sport_id=17)[0][2] == "uefa_europa_league"
+    assert "3" not in AFFILIATES
+    assert MARKET_BY_SPORT["basketball"] == {
+        "1": "moneyline", "2": "spread", "3": "game_totals"
+    }
 
 
-def test_normalize_snapshot_keeps_source_timestamps_and_three_books():
+def test_normalize_snapshot_maps_winner_spread_and_total_markets():
     result = normalize_snapshot(
         _payload(), sport_id=4, sport="basketball", competition_id="nba",
         competition_name="NBA", fetched_at=NOW, now=NOW,
     )
     assert len(result["events"]) == 1
-    assert len(result["quotes"]) == 6
+    assert len(result["quotes"]) == 12
     assert {row["bookmaker"] for row in result["quotes"]} == {
         "DraftKings", "BetMGM", "FanDuel"
     }
-    assert {row["market"] for row in result["quotes"]} == {"moneyline"}
+    assert {row["market"] for row in result["quotes"]} == {
+        "moneyline", "spread", "game_totals"
+    }
+    assert result["events"][0]["participant_a"] == "Home City Lions"
+    assert result["events"][0]["participant_b"] == "Away City Wolves"
     assert all(row["captured_at"].endswith("+00:00") for row in result["quotes"])
 
 
@@ -92,7 +124,7 @@ def test_undated_or_closed_prices_are_not_marked_fresh():
         payload, sport_id=4, sport="basketball", competition_id="nba",
         competition_name="NBA", fetched_at=NOW, now=NOW,
     )
-    assert len(result["quotes"]) == 4
+    assert len(result["quotes"]) == 10
     assert result["rejected_quotes"] == 1
 
 
@@ -107,26 +139,64 @@ def test_live_and_finished_events_are_not_ingested():
     assert result["quotes"] == []
 
 
-def test_sync_uses_one_bounded_request_and_persists_valid_rows():
+def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
     connection = connect(":memory:")
+    calls = []
+
     def handler(request):
+        calls.append(request)
         assert request.headers["X-TheRundown-Key"] == "secret"
-        assert request.url.params["market_ids"] == "1"
+        if "/markets/" in request.url.path:
+            assert request.url.params["market_ids"] == "1,2,3"
+            assert request.url.params["include_counts"] == "1"
+            return httpx.Response(200, json=_market_counts())
         assert request.url.params["affiliate_ids"] == "19,22,23"
+        assert request.url.params["main_line"] == "true"
         return httpx.Response(200, headers={"X-Datapoints": "42"}, json=_payload())
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     report = sync(
         connection=connection, api_key="secret", now=NOW,
-        sport_id=4, client=client,
+        sport_id=4, client=client, usage_path=tmp_path / "usage.json",
+        sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
-    assert report["requests_made"] == 1
-    assert report["data_points_billed"] == "42"
+    assert report["requests_made"] == 2
+    assert report["data_points_billed"] == 42
+    assert report["estimated_datapoints"] > 0
     assert report["events_inserted"] == 1
-    assert report["quotes_inserted"] == 6
+    assert report["quotes_inserted"] == 12
+    assert len(calls) == 2
     rows = list_market_quotes(connection, "therundown:4:event-1", include_payload=False)
-    assert len(rows) == 6
+    assert len(rows) == 12
+    usage = json.loads((tmp_path / "usage.json").read_text())
+    assert usage["daily_datapoints"] == 42
+    assert usage["monthly_datapoints"] == 42
+    client.close()
+    connection.close()
+
+
+def test_quota_guard_skips_snapshot_before_daily_budget(tmp_path):
+    connection = connect(":memory:")
+    def handler(request):
+        assert "/markets/" in request.url.path
+        return httpx.Response(200, json=_market_counts())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    usage_path = tmp_path / "usage.json"
+    usage_path.write_text(json.dumps({
+        "day": NOW.date().isoformat(),
+        "month": NOW.strftime("%Y-%m"),
+        "daily_datapoints": 17_990,
+        "monthly_datapoints": 10_000,
+    }))
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, client=client, usage_path=usage_path,
+        sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "quota_budget_reached"
+    assert report["requests_made"] == 1
     client.close()
     connection.close()
 
