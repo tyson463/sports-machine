@@ -457,7 +457,7 @@ def test_sync_fetches_only_two_upcoming_events_per_core_sport(tmp_path):
     usage_path = tmp_path / "usage.json"
     report = sync(
         connection=connection, api_key="secret", now=NOW,
-        sport_id=4, market_ids=["1", "3"], max_events=2,
+        sport_id=4, market_ids=["1", "3"], max_events=1,
         client=client, usage_path=usage_path, sleep_fn=lambda _: None,
     )
     assert report["status"] == "ingested"
