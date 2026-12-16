@@ -518,7 +518,7 @@ jobs:
 
       - name: Publish verified multi-sport booking codes on manual request
         id: multisport_booking_publish
-        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'push')
+        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh' && startsWith(github.event.workflow_run.head_commit.message, 'Run one-time core refresh now')))
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -534,7 +534,7 @@ jobs:
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'push' }}
+          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh' && startsWith(github.event.workflow_run.head_commit.message, 'Run one-time core refresh now')) }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -549,7 +549,7 @@ jobs:
 
       - name: Publish fresh, non-duplicate two- or three-leg slips
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
+        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true) && (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push' || github.event.workflow_run.name != 'Sports Machine TheRundown Core-Sport Refresh' || !startsWith(github.event.workflow_run.head_commit.message, 'Run one-time core refresh now'))
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
