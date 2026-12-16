@@ -118,7 +118,7 @@ class MoviOddsTests(unittest.TestCase):
         mappings["KHL"] = "khl"
         snapshot = normalize_board(payload, mappings)
         self.assertEqual(len(snapshot["events"]), 4)
-        self.assertIn("KHL", snapshot["ignored_leagues"]
+        self.assertIn("KHL", snapshot["ignored_leagues"])
 
     def test_non_target_sports_are_ignored(self):
         snapshot = normalize_board(sample_board(), DEFAULT_COMPETITION_MAPPINGS)
