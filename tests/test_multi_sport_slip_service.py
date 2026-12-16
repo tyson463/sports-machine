@@ -107,6 +107,26 @@ def test_two_distinct_qualified_fixtures_do_not_produce_a_short_slip(db):
     assert result["candidate_count"] == 2
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
+    assert result["filters"]["legs_per_slip"] == [3, 3]
+
+
+def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="tennis-diagnostic", sport="tennis",
+        competition="atp_tour", a="Player A", b="Player B",
+        market="match_winner",
+        outcomes=[("Player A", 1.5, None), ("Player B", 2.8, None)],
+        bookmakers=("book_a", "book_b"),
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["tennis"])
+    diagnostic = result["filters"]["candidate_diagnostics"]["tennis"]
+
+    assert diagnostic["fresh_quote_groups"] == 1
+    assert diagnostic["groups_with_matching_event"] == 1
+    assert diagnostic["groups_meeting_bookmaker_count"] == 0
+    assert diagnostic["groups_producing_candidate"] == 0
 
 
 def test_supports_over_under_totals_with_matching_line(db):
