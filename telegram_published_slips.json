@@ -7441,9 +7441,10 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 3,
@@ -7462,8 +7463,8 @@
         65
       ],
       "published_at": "2026-12-11T17:37:48.654866+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -9165,12 +9166,13 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "manual_review_due": true,
           "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
           "status": "REVIEW"
@@ -9181,8 +9183,8 @@
         75
       ],
       "published_at": "2026-12-11T17:57:50.929764+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -9838,9 +9840,10 @@
       "fingerprint": "8a0ba94c419ecc3d6a094dd0b4ea6e168345f232ec7c10fa1dca3a18efcde835",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 2,
@@ -9870,8 +9873,8 @@
         79
       ],
       "published_at": "2026-12-11T19:40:55.943305+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -10724,9 +10727,10 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         }
       ],
       "message_id": 84,
@@ -10734,8 +10738,8 @@
         84
       ],
       "published_at": "2026-12-11T22:05:13.226658+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -13282,9 +13286,10 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 2,
@@ -13303,8 +13308,8 @@
         100
       ],
       "published_at": "2026-12-12T05:31:36.263934+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -15350,9 +15355,10 @@
       "fingerprint": "13ede63b108b33b84b50bff01e1698dd586c3de1c969e3fc53023d6c69ebef3e",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 0,
@@ -15382,8 +15388,8 @@
         112
       ],
       "published_at": "2026-12-12T11:21:02.115967+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -16214,9 +16220,10 @@
       "fingerprint": "2296d7ee68a443343da992dbbbf8d6deb7005c65c918b0152485af21f11f2c44",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 2,
@@ -16246,8 +16253,8 @@
         117
       ],
       "published_at": "2026-12-12T13:32:44.848252+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -17764,15 +17771,16 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "manual_review_due": true,
           "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
           "status": "REVIEW"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         }
       ],
       "message_id": 126,
@@ -17780,8 +17788,8 @@
         126
       ],
       "published_at": "2026-12-12T15:23:10.977522+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -18103,15 +18111,16 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "manual_review_due": true,
           "reason": "No verifiable score feed result was available within 72 hours; manual verification is required.",
           "status": "REVIEW"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         }
       ],
       "message_id": 146,
@@ -18119,8 +18128,8 @@
         146
       ],
       "published_at": "2026-12-12T18:13:34.224943+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -18431,9 +18440,10 @@
       "fingerprint": "bb590f6ca900ee7561af14370336af466ee4c26acdf837576169ec3b660cd7bb",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 2,
@@ -18463,8 +18473,8 @@
         149
       ],
       "published_at": "2026-12-12T21:21:00.667932+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -18757,18 +18767,18 @@
       "fingerprint": "a51f4e694b87236fc15ffc5d9b975d1307486c9cc45ddd59ffeae1e115de6943",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "manual_review_due": true,
           "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
           "status": "REVIEW"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
@@ -19082,9 +19092,10 @@
       "fingerprint": "41c3b7568643885048a1d1f953906332928379c1b8def3bcec5f63bf7009459c",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
-          "reason": "No confirmed final score yet.",
-          "status": "PENDING"
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
+          "manual_review_due": true,
+          "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
+          "status": "REVIEW"
         },
         {
           "away_score": 2,
@@ -19098,7 +19109,7 @@
           "status": "LOST"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "manual_review_due": true,
           "reason": "No verifiable final score was returned within 72 hours; manual verification is required.",
           "status": "REVIEW"
@@ -19109,8 +19120,8 @@
         166
       ],
       "published_at": "2026-12-13T05:02:07.107877+00:00",
-      "result_notified": false,
-      "settlement_status": "PENDING",
+      "result_notified": true,
+      "settlement_status": "REVIEW",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -19766,7 +19777,7 @@
       "fingerprint": "4d15681a9482e97ac7b864a42ee964e44b5b162c4c68c2661f87f509685ec96c",
       "leg_results": [
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         },
@@ -19782,7 +19793,7 @@
           "status": "WON"
         },
         {
-          "checked_at": "2026-12-16T18:40:17.376942+00:00",
+          "checked_at": "2026-12-16T19:30:30.196285+00:00",
           "reason": "No confirmed final score yet.",
           "status": "PENDING"
         }
