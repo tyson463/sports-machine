@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
   # One-time immediate validation; removed after the run completes.
   # Triggered once after the transfer-status validation fix.
+  # Advance the persisted core-sport rotation to tennis.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
