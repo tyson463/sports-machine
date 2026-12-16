@@ -12,6 +12,7 @@ on:
   # Verify registered ATP Challenger and WTA 125 mappings.
   # Retry the all-sports transfer after the registry deployment.
   # Run one immediate all-sports freshness refresh.
+  # One-time execution after credential audit confirmed MOVIODDS_API_KEY is present.
   push:
     paths:
       - ".github/workflows/moviodds-nba-refresh.yml"
