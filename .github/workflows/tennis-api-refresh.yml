@@ -1,0 +1,73 @@
+name: Sports Machine Free Tennis Odds Refresh
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sports-machine-free-tennis-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TENNIS_API_RAPIDAPI_KEY: \${{ secrets.TENNIS_API_RAPIDAPI_KEY }}
+      TENNIS_API_USAGE_FILE: tennis_api_usage.json
+      TENNIS_API_REPORT_FILE: tennis_api_report.json
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore daily free-request ledger
+        run: |
+          if git fetch origin tennis-api-usage-ledger; then
+            git show origin/tennis-api-usage-ledger:tennis_api_usage.json > tennis_api_usage.json || true
+          fi
+
+      - name: Refresh tennis odds from the free API
+        run: python tennis_api_sync.py
+
+      - name: Upload sanitized refresh report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tennis-api-refresh-report
+          path: tennis_api_report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Persist daily request ledger on a separate branch
+        if: always() && hashFiles('tennis_api_usage.json') != ''
+        run: |
+          cp tennis_api_usage.json /tmp/tennis_api_usage.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin tennis-api-usage-ledger >/dev/null 2>&1; then
+            git fetch origin tennis-api-usage-ledger
+            git checkout -B tennis-api-usage-ledger origin/tennis-api-usage-ledger
+          else
+            git checkout --orphan tennis-api-usage-ledger
+          fi
+          cp /tmp/tennis_api_usage.json tennis_api_usage.json
+          git add tennis_api_usage.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "Update free tennis API request ledger"
+          git push origin HEAD:tennis-api-usage-ledger
