@@ -94,7 +94,7 @@ def test_nba_bookmaker_abbreviations_share_canonical_fixture_ids():
         )
         second = canonical_event_id(
             "basketball", "nba", bookmaker, "Opponent",
-            "2026-12-17T00:30:00+00:00",
+            "2026-12-17T00:07:00+00:00",
         )
         assert first == second, (canonical, bookmaker)
 
