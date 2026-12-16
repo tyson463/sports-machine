@@ -15,6 +15,7 @@ on:
   # Verify the four-snapshot core refresh path.
   # Validate five-minute Free-plan quote timestamps.
   # Recheck all target sports after the all-sports bet365 transfer.
+  # Run combined four-sport price and slip check after bet365 refresh.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
