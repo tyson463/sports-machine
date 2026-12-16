@@ -131,7 +131,7 @@ def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
     sample = diagnostic["sample_incomplete_groups"][0]
     assert sample["bookmakers"] == ["book_a", "book_b"]
     assert sample["providers"] == ["the_odds_api"]
-    assert sample["selections_by_bookmaker"]["book_a"] == ["Player A", "Player B"]
+    assert sample["selections_by_bookmaker"]["book_a"] == ["player a", "player b"]
     assert diagnostic["groups_producing_candidate"] == 0
 
 
