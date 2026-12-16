@@ -1,7 +1,7 @@
 name: Sports Machine Continuous Slip Builder
 
 on:
-  # Daily EAT midnight refresh: PinnFeed, SportyBet, TheRundown, then slip generation.
+  # Daily EAT midnight refresh: SportyBet and TheRundown, then slip generation.
   schedule:
     - cron: "5 21 * * *"
   # A single controlled run when this workflow's own authorization wiring changes.
@@ -716,6 +716,5 @@ jobs:
             therundown_push.json
             therundown_usage.json
             daily_slip_queue.json
-            pinnfeed_refresh.json
           if-no-files-found: warn
           retention-days: 30
