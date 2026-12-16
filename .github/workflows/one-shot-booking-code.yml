@@ -41,15 +41,20 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
         shell: bash
         run: |
           set -euo pipefail
-          for name in SPORTS_MACHINE_INGEST_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID FANSPORT_MBC_API_KEY; do
+          for name in SPORTS_MACHINE_INGEST_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
             if [ -z "${!name:-}" ]; then
               echo "Required credential is missing: ${name}"
               exit 1
             fi
           done
+          if [ -z "$FANSPORT_MBC_API_KEY" ] && [ -z "$FANSPORT_MBC_API_KEYS" ]; then
+            echo "Required booking credential is missing: FANSPORT_MBC_API_KEY or FANSPORT_MBC_API_KEYS"
+            exit 1
+          fi
           echo "All required credentials are present; values remain masked."
 
       - name: Verify existing production API
@@ -235,7 +240,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FANSPORT_MBC_API_KEY: ${{ secrets.FANSPORT_MBC_API_KEY }}
+          FANSPORT_MBC_API_KEYS: ${{ secrets.FANSPORT_MBC_API_KEYS }}
           MYBETCODE_API_KEY: ${{ secrets.MYBETCODE_API_KEY }}
+          MYBETCODE_LIVE_BOOKING_ENABLED: ${{ vars.MYBETCODE_LIVE_BOOKING_ENABLED || 'false' }}
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           ATTEMPT_BOOKING_CODE: ${{ inputs.attempt_booking_code }}
           MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
