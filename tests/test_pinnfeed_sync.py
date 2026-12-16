@@ -70,6 +70,7 @@ def test_normalize_pinnfeed_soccer_and_tennis_main_markets():
     assert any(q["market"] == "totals" and q["point"] == 2.5 for q in result["quotes"])
     assert any(q["market"] == "match_winner" and q["selection"] == "Player A" for q in result["quotes"])
     assert all(q["provider"] == "pinnfeed" and q["bookmaker"] == "pinnacle" for q in result["quotes"])
+    assert {q["captured_at"] for q in result["quotes"]} == {payload["asOf"]}
 
 
 def test_ingest_pinnfeed_quotes_into_normalized_store(tmp_path):
@@ -89,6 +90,33 @@ def test_ingest_pinnfeed_quotes_into_normalized_store(tmp_path):
     finally:
         connection.close()
 
+
+
+
+def test_pinnfeed_refresh_reobserves_unchanged_prices_at_new_free_snapshot_time(tmp_path):
+    now, payload = sample_payload()
+    connection = connect(str(tmp_path / "sports.sqlite3"))
+    try:
+        first = ingest_payload(connection, payload, now=now)
+        assert first["quotes_inserted"] == 9
+
+        # The provider's price update time stays fixed, but the next Free
+        # snapshot is a new observation and must become fresh for the pipeline.
+        later = now + timedelta(minutes=10)
+        payload["asOf"] = later.isoformat()
+        second = ingest_payload(connection, payload, now=later)
+        assert second["quotes_normalized"] == 9
+        assert second["quotes_inserted"] == 9
+
+        normalized = normalize_snapshot(payload, now=later)
+        event = next(row for row in normalized["events"] if row["sport"] == "tennis")
+        rows = list_market_quotes(connection, event["event_id"], include_payload=False)
+        assert len(rows) == 8
+        assert {row["captured_at"] for row in rows} == {
+            now.isoformat(), later.isoformat()
+        }
+    finally:
+        connection.close()
 
 def test_skip_stale_or_closed_pinnfeed_markets():
     now, payload = sample_payload()
