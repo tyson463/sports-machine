@@ -15,6 +15,7 @@ from therundown_sync import (
     normalize_snapshot,
     selected_sport,
     sync,
+    sync_core_set,
 )
 
 
@@ -100,8 +101,8 @@ def test_rotation_is_deterministic_and_competitions_are_registered():
     assert SPORT_ROTATION[1][2] == "nhl"
     assert SPORT_ROTATION[2][2] == "wta_tour"
     assert SPORT_ROTATION[3][2] == "ger_bundesliga"
-    assert SPORT_ROTATION[4][2] == "atp_tour"
-    assert SPORT_ROTATION[7][2] == "eng_premier_league"
+    assert SPORT_ROTATION[4][2] == "eng_premier_league"
+    assert SPORT_ROTATION[14][2] == "atp_tour"
     assert {row[1] for row in SPORT_ROTATION[:4]} == core_sports
     assert selected_sport(sport_id=17)[0][2] == "uefa_europa_league"
     assert "3" not in AFFILIATES
@@ -288,3 +289,34 @@ def test_sync_skips_without_key_and_does_not_request():
     report = sync(api_key="", now=NOW, sport_id=4)
     assert report["status"] == "not_configured"
     assert report["requests_made"] == 0
+
+
+def test_sync_core_set_refreshes_all_four_target_sports_then_fallback():
+    calls = []
+    def fake_sync(**kwargs):
+        calls.append(kwargs)
+        return {
+            "status": "ingested",
+            "sports_checked": 1,
+            "requests_made": 2,
+            "data_points_billed": 10,
+            "estimated_datapoints": 12,
+            "events_seen": 1,
+            "events_received": 1,
+            "events_inserted": 1,
+            "quotes_received": 2,
+            "quotes_inserted": 2,
+            "rejected_quotes": 0,
+            "bookmakers_received": ["DraftKings"],
+            "market_ids_used": ["1"],
+            "daily_datapoints_before": 0,
+            "monthly_datapoints_before": 0,
+            "daily_budget": 18000,
+        }
+
+    report = sync_core_set(sync_fn=fake_sync)
+    assert calls == [{"sport_id": 4}, {"sport_id": 6}, {"sport_id": 39}, {}]
+    assert report["status"] == "ingested"
+    assert report["quotes_received"] == 8
+    assert report["data_points_billed"] == 40
+    assert len(report["snapshots"]) == 4
