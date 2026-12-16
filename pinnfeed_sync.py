@@ -43,9 +43,9 @@ def _competition(event):
         if any(x in label for x in ("grand slam", "australian open", "french open", "roland garros", "wimbledon", "us open")):
             return "tennis", "grand_slams"
         if "wta 125" in label:
-            return "tennis", "wta_tour"
+            return "tennis", "wta_125"
         if "challenger" in label:
-            return "tennis", "atp_tour"
+            return "tennis", "atp_challenger"
         if "wta" in label or "women" in label:
             return "tennis", "wta_tour"
         if "atp" in label or "men" in label:
