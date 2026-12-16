@@ -34,6 +34,18 @@ DEFAULT_COMPETITION_MAPPINGS = {
     "Primeira Liga": "por_primeira_liga", "Scottish Premiership": "sco_premiership",
     "Argentine Primera Division": "arg_primera", "Saudi Pro League": "sau_pro_league",
     "Super Lig": "tur_super_lig",
+    "Germany Bundesliga I": "ger_bundesliga",
+    "England Championship": "eng_championship",
+    "Copa Espana": "esp_copa_del_rey",
+    "Japan J1 League": "jpn_j1",
+    "Mexico Liga MX": "mex_liga_mx",
+    "USA Major League Soccer": "usa_mls",
+    "Argentina Primera Division": "arg_primera",
+    "Saudi Arabia Pro League": "sau_pro_league",
+    "Turkey Super Lig": "tur_super_lig",
+    "Netherlands Eredivisie": "ned_eredivisie",
+    "Portugal Primeira Liga": "por_primeira_liga",
+    "Scotland Premiership": "sco_premiership",
 }
 SPORT_MAP = {
     "basketball": "basketball",
