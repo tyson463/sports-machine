@@ -8,9 +8,21 @@ def test_tennis_identity_is_independent_of_player_order_and_small_schedule_diffe
     )
     reversed_order = canonical_event_id(
         "tennis", "atp_challenger", "Player Two", "Player One",
-        "2026-12-16T14:00:00+00:00",
+        "2026-12-16T21:00:00+00:00",
     )
     assert first == reversed_order
+
+
+def test_team_identity_normalizes_club_prefixes_and_aliases():
+    first = canonical_event_id(
+        "football", "ger_bundesliga", "FC Bayern München", "SV Werder Bremen",
+        "2026-12-16T19:30:00+00:00",
+    )
+    second = canonical_event_id(
+        "football", "ger_bundesliga", "Bayern Munich", "Werder Bremen",
+        "2026-12-16T20:30:00+00:00",
+    )
+    assert first == second
 
 
 def test_team_sport_identity_preserves_home_away_order():
