@@ -281,11 +281,11 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     }
     url = "%s/sports/%s/events/%s" % (BASE_URL, provider_sport_id, day)
     owns_client = client is None
-    http = client or httpx.Client(timeout=20.0, headers={"X-TheRundown-Key": api_key})
+    http = client or httpx.Client(timeout=20.0)
     db = connection or connect()
     try:
         try:
-            response = http.get(url, params=params)
+            response = http.get(url, params=params, headers={"X-TheRundown-Key": api_key})
             report["requests_made"] = 1
             report["http_status"] = response.status_code
             report["data_points_billed"] = response.headers.get("X-Datapoints")
