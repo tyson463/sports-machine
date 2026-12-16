@@ -1,6 +1,9 @@
+import copy
 import unittest
 
-from moviodds_sync import MoviOdds, MoviOddsError, normalize_board
+from moviodds_sync import (
+    DEFAULT_COMPETITION_MAPPINGS, MoviOdds, MoviOddsError, normalize_board,
+)
 
 
 class FakeResponse:
@@ -86,6 +89,29 @@ class MoviOddsTests(unittest.TestCase):
         self.assertEqual(snapshot["quotes"][0]["bookmaker"], "bet365")
         self.assertEqual(snapshot["quotes"][0]["market"], "moneyline")
         self.assertEqual(snapshot["quotes"][0]["selection"], "Boston Celtics")
+
+    def test_default_mappings_cover_all_registered_movi_odds_basketball_leagues(self):
+        self.assertEqual(DEFAULT_COMPETITION_MAPPINGS, {
+            "NBA": "nba",
+            "Euroleague": "euroleague",
+            "NCAAB": "ncaa_mens",
+            "WNCAAB": "ncaa_womens",
+        })
+        base = sample_board()["matches"][0]
+        matches = []
+        for index, league in enumerate(DEFAULT_COMPETITION_MAPPINGS, 1):
+            match = copy.deepcopy(base)
+            match["id"] = f"basketball-{index}"
+            match["league"] = league
+            matches.append(match)
+        payload = {"server_time": "2026-12-12T12:00:00Z", "matches": matches}
+        snapshot = normalize_board(payload, DEFAULT_COMPETITION_MAPPINGS)
+        self.assertEqual(len(snapshot["events"]), 4)
+        self.assertEqual(len(snapshot["quotes"]), 4)
+        self.assertEqual(
+            {event["competition_id"] for event in snapshot["events"]},
+            set(DEFAULT_COMPETITION_MAPPINGS.values()),
+        )
 
     def test_unmapped_leagues_are_not_guessed(self):
         snapshot = normalize_board(sample_board(), {"NBA": "nba"})
