@@ -15,6 +15,7 @@ on:
       - "tests/test_telegram_slip_publisher.py"
       - "tests/test_therundown_sync.py"
       - "therundown_sync.py"
+      - "sport_market_registry.py"
       - "tests/test_sportybet_sync.py"
       - "betpawa_direct_booking.py"
       - "tests/test_betpawa_direct_booking.py"
@@ -268,7 +269,7 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
-          THERUNDOWN_MARKET_IDS: "1"
+          THERUNDOWN_MARKET_IDS: "1,2,3"
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           THERUNDOWN_SYNC_REPORT: therundown_sync.json
         run: |
@@ -511,13 +512,16 @@ jobs:
         if: always() && steps.credentials.outputs.configured == 'true'
         shell: bash
         run: |
-          if [ ! -f telegram_published_slips.json ]; then
-            echo "No publication ledger was produced."
-            exit 0
+          if [ -f telegram_published_slips.json ]; then
+            cp telegram_published_slips.json local_publication_ledger.json
+          else
+            printf '%s\n' '{"version": 1, "published": []}' > local_publication_ledger.json
           fi
-          cp telegram_published_slips.json local_publication_ledger.json
           if [ -f daily_slip_queue.json ]; then
             cp daily_slip_queue.json local_daily_slip_queue.json
+          fi
+          if [ -f therundown_usage.json ]; then
+            cp therundown_usage.json local_therundown_usage.json
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -583,6 +587,10 @@ jobs:
             if [ -f local_daily_slip_queue.json ]; then
               cp local_daily_slip_queue.json daily_slip_queue.json
               git add daily_slip_queue.json
+            fi
+            if [ -f local_therundown_usage.json ]; then
+              cp local_therundown_usage.json therundown_usage.json
+              git add therundown_usage.json
             fi
             git add telegram_published_slips.json
             if git diff --cached --quiet; then
