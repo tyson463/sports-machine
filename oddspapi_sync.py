@@ -277,7 +277,7 @@ def _get(client, path, params, api_key):
 
 
 def _selected_sports(now, limit=2, secondary_sport=None):
-    """Always refresh football; optionally pin a supported secondary sport for a controlled test."""
+    """Always refresh football; rotate basketball, tennis and ice hockey frequently."""
     window = max(1, min(int(limit), len(SPORT_ROTATION)))
     football = next(item for item in SPORT_ROTATION if item[1] == "football")
     others = [item for item in SPORT_ROTATION if item != football]
@@ -289,10 +289,28 @@ def _selected_sports(now, limit=2, secondary_sport=None):
         if match is None:
             raise ValueError(f"Unsupported secondary sport override: {requested}")
         return [football, match, *[item for item in others if item != match][:window - 2]]
+
+    # Interleave the three core sports with long-tail sports. This gives
+    # tennis and ice hockey a four-day maximum refresh interval without
+    # starving the rest of the supported sports on the free request cap.
+    priority_names = ("basketball", "tennis", "ice_hockey")
+    priority = [item for name in priority_names for item in others if item[1] == name]
+    long_tail = [item for item in others if item[1] not in priority_names]
+    rotation = []
+    for index in range(max(len(priority), len(long_tail))):
+        rotation.extend(priority)
+        if index < len(long_tail):
+            rotation.append(long_tail[index])
     slot = now.date().toordinal()
-    start = (slot * (window - 1)) % len(others)
-    rotated = others[start:] + others[:start]
-    return [football, *rotated[:window - 1]]
+    start = (slot * (window - 1)) % len(rotation)
+    rotated = rotation[start:] + rotation[:start]
+    selected = []
+    for item in rotated:
+        if item not in selected:
+            selected.append(item)
+        if len(selected) >= window - 1:
+            break
+    return [football, *selected]
 
 
 def _fixture_window(eligible, offset=0, limit=1):
