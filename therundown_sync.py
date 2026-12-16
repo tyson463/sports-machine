@@ -22,6 +22,7 @@ from event_identity import canonical_event_id
 
 PROVIDER = "therundown"
 BASE_URL = "https://therundown.io/api/v2"
+BASE_URL_V1 = "https://therundown.io/api/v1"
 AFFILIATES = {
     "19": "DraftKings",
     "22": "BetMGM",
@@ -379,7 +380,29 @@ def _upcoming_sport_date(http, sport_id, *, api_key, now, usage, usage_path, rep
     return selected_variant, kickoff.date().isoformat()
 
 
-def _preflight_estimate(payload, sport_id, sport, market_ids):
+def _upcoming_event_ids(payload, *, now, limit):
+    """Return the nearest scheduled canonical event IDs from the non-billable V1 schedule."""
+    rows = payload.get("schedules", []) if isinstance(payload, dict) else []
+    if not isinstance(rows, list):
+        rows = payload.get("events", []) if isinstance(payload, dict) else []
+    candidates = []
+    horizon = now + timedelta(hours=72)
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        event_id = str(row.get("event_id") or "").strip()
+        kickoff = _aware_time(row.get("date_event") or row.get("event_date"))
+        if not event_id or kickoff is None or not (now < kickoff <= horizon):
+            continue
+        status = str(row.get("event_status") or row.get("status") or "").upper()
+        if any(token in status for token in ("FINAL", "CANCEL", "IN_PROGRESS", "POSTPONED", "ABANDONED")):
+            continue
+        candidates.append((kickoff, event_id))
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    return [event_id for _, event_id in candidates[:max(0, int(limit))]]
+
+
+def _preflight_estimate(payload, sport_id, sport, market_ids, event_count_override=None):
     rows = payload.get(str(sport_id), []) if isinstance(payload, dict) else []
     if not isinstance(rows, list):
         return None, 0
@@ -396,9 +419,12 @@ def _preflight_estimate(payload, sport_id, sport, market_ids):
         except (TypeError, ValueError):
             return None, 0
         if count:
-            open_counts.append(count)
-            max_participants = MAX_PARTICIPANTS.get(sport, {}).get(str(row.get("id")), 2)
-            estimates.append(count * max_participants * len(AFFILIATES))
+            if event_count_override is not None:
+                count = min(count, max(0, int(event_count_override)))
+            if count:
+                open_counts.append(count)
+                max_participants = MAX_PARTICIPANTS.get(sport, {}).get(str(row.get("id")), 2)
+                estimates.append(count * max_participants * len(AFFILIATES))
     if not open_counts:
         return 0, 0
     # Add event and score rows once per event, plus a safety margin.
@@ -414,7 +440,7 @@ def _paced_daily_budget(now, usage):
 
 
 def sync(*, connection=None, api_key=None, now=None, run_number=None,
-         sport_id=None, market_ids=None, client=None, usage_path=None, sleep_fn=time.sleep):
+         sport_id=None, market_ids=None, max_events=None, client=None, usage_path=None, sleep_fn=time.sleep):
     api_key = (api_key or os.getenv("THERUNDOWN_API_KEY", "")).strip()
     now = now or datetime.now(timezone.utc)
     usage_path = usage_path or os.getenv("THERUNDOWN_USAGE_FILE", "therundown_usage.json")
@@ -515,7 +541,36 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 market_response.raise_for_status()
                 market_payload = market_response.json()
 
-                # Prefer all three main markets. If the free-plan budget is
+                scheduled_event_ids = None
+                if max_events is not None:
+                    schedule_url = "%s/sports/%s/schedule" % (BASE_URL_V1, target_sport_id)
+                    sleep_fn(1.1)
+                    schedule_response = http.get(
+                        schedule_url,
+                        params={"from": target_day, "limit": "100", "sort": "asc"},
+                        headers={"X-TheRundown-Key": api_key},
+                    )
+                    report["requests_made"] += 1
+                    usage["requests"] = int(usage.get("requests", 0)) + 1
+                    usage["last_schedule_at"] = datetime.now(timezone.utc).isoformat()
+                    _write_usage(usage_path, usage)
+                    schedule_response.raise_for_status()
+                    scheduled_event_ids = _upcoming_event_ids(
+                        schedule_response.json(), now=now, limit=max_events,
+                    )
+                    if not scheduled_event_ids:
+                        report.update({
+                            "status": "no_events",
+                            "sport": sport,
+                            "sport_id": target_sport_id,
+                            "target_date": target_day,
+                            "event_ids": [],
+                        })
+                        return report
+
+                # Prefer all requested markets. The core refresh requests
+                # only moneyline + totals and caps each sport to two games.
+                # If the free-plan budget is tight, fall back to winner only.
                 # tight, fall back to winner+totals, then winner only.
                 market_subsets = [supported_markets]
                 for fallback in (["1", "3"], ["1"]):
@@ -529,6 +584,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 for subset in market_subsets:
                     estimate, open_events = _preflight_estimate(
                         market_payload, target_sport_id, sport, subset,
+                        event_count_override=(len(scheduled_event_ids) if scheduled_event_ids is not None else None),
                     )
                     if estimate is None:
                         report.update({
@@ -554,6 +610,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                     # exceeds the paced budget, do not make a billed request.
                     all_estimate, all_events = _preflight_estimate(
                         market_payload, target_sport_id, sport, supported_markets,
+                        event_count_override=(len(scheduled_event_ids) if scheduled_event_ids is not None else None),
                     )
                     if all_events:
                         report.update({
@@ -571,7 +628,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
 
                 chosen = (
                     selected, index, chosen_subset, chosen_estimate, event_count,
-                    target_sport_id, target_day,
+                    target_sport_id, target_day, scheduled_event_ids,
                 )
                 break
 
@@ -581,7 +638,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 report["status"] = "no_events"
                 return report
 
-            selected, rotation_index, market_ids, estimate, event_count, target_sport_id, target_day = chosen
+            selected, rotation_index, market_ids, estimate, event_count, target_sport_id, target_day, scheduled_event_ids = chosen
             provider_sport_id, sport, competition_id, competition_name = selected
             report.update({
                 "sport_id": target_sport_id,
@@ -594,37 +651,106 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 "market_ids_used": market_ids,
                 "estimated_datapoints": estimate,
                 "open_events_estimated": event_count,
+                "event_ids": scheduled_event_ids or [],
             })
 
-            sleep_fn(1.1)  # Free plan: maximum one request per second.
-            url = "%s/sports/%s/events/%s" % (BASE_URL, target_sport_id, target_day)
             params = {
-                "offset": "0",
                 "market_ids": ",".join(market_ids),
                 "affiliate_ids": affiliate_ids,
                 "main_line": "true",
                 "hide_closed": "true",
             }
-            response = http.get(url, params=params, headers={"X-TheRundown-Key": api_key})
-            report["requests_made"] += 1
-            report["http_status"] = response.status_code
-            response.raise_for_status()
-            payload = response.json()
-            delay_header = response.headers.get("X-Data-Delay-Seconds")
-            try:
-                delay_seconds = int(delay_header) if delay_header is not None else None
-            except (TypeError, ValueError):
-                delay_seconds = None
-            report["data_delay_seconds"] = delay_seconds
-            # The free plan is 5-minute delayed. Refuse to ingest an
-            # unknown or paid-plan response rather than silently using it.
-            if delay_seconds != 300:
-                report.update({
-                    "status": "free_plan_delay_not_confirmed",
-                    "error": "TheRundown response did not confirm the 300-second Free plan delay.",
-                })
-                return report
+            usage_accounted = False
+            if scheduled_event_ids is not None:
+                payload = {"events": []}
+                billed = 0
+                header_values = []
+                per_event_estimate = int(math.ceil(estimate / max(1, len(scheduled_event_ids))))
+                for event_id in scheduled_event_ids:
+                    sleep_fn(1.1)  # Free plan: maximum one request per second.
+                    response = http.get(
+                        "%s/events/%s" % (BASE_URL, event_id),
+                        params=params,
+                        headers={"X-TheRundown-Key": api_key},
+                    )
+                    report["requests_made"] += 1
+                    report["http_status"] = response.status_code
+                    response.raise_for_status()
+                    delay_header = response.headers.get("X-Data-Delay-Seconds")
+                    try:
+                        delay_seconds = int(delay_header) if delay_header is not None else None
+                    except (TypeError, ValueError):
+                        delay_seconds = None
+                    header_points = response.headers.get("X-Datapoints")
+                    try:
+                        event_billed = int(header_points) if header_points is not None else per_event_estimate
+                    except (TypeError, ValueError):
+                        event_billed = per_event_estimate
+                    # Persist each billed event immediately so a later failed
+                    # request cannot erase already-consumed Free-plan usage.
+                    usage["daily_datapoints"] = int(usage.get("daily_datapoints", 0)) + event_billed
+                    usage["monthly_datapoints"] = int(usage.get("monthly_datapoints", 0)) + event_billed
+                    usage["requests"] = int(usage.get("requests", 0)) + 1
+                    usage["last_sync_at"] = now.isoformat()
+                    usage["last_sport_id"] = target_sport_id
+                    usage["last_data_points"] = event_billed
+                    _write_usage(usage_path, usage)
+                    billed += event_billed
+                    header_values.append(header_points)
+                    if delay_seconds != 300:
+                        report.update({
+                            "status": "free_plan_delay_not_confirmed",
+                            "data_delay_seconds": delay_seconds,
+                            "data_points_billed": billed,
+                            "error": "TheRundown event response did not confirm the 300-second Free plan delay.",
+                        })
+                        return report
+                    body = response.json()
+                    rows = body.get("events") if isinstance(body, dict) else None
+                    if not isinstance(rows, list):
+                        event_row = body.get("event") if isinstance(body, dict) else None
+                        if isinstance(event_row, dict):
+                            rows = [event_row]
+                        elif isinstance(body, dict) and body.get("event_id"):
+                            rows = [body]
+                        else:
+                            raise ValueError("TheRundown event detail response is malformed")
+                    payload["events"].extend(row for row in rows if isinstance(row, dict))
+                delay_seconds = 300
+                header_points = ",".join(str(value) for value in header_values if value is not None)
+                report["data_points_billed"] = billed
+                report["data_points_header"] = header_points
+                report["data_points_source"] = (
+                    "X-Datapoints" if all(value is not None for value in header_values)
+                    else "conservative_preflight_estimate"
+                )
+                usage_accounted = True
+            else:
+                sleep_fn(1.1)  # Free plan: maximum one request per second.
+                url = "%s/sports/%s/events/%s" % (BASE_URL, target_sport_id, target_day)
+                params["offset"] = "0"
+                response = http.get(url, params=params, headers={"X-TheRundown-Key": api_key})
+                report["requests_made"] += 1
+                report["http_status"] = response.status_code
+                response.raise_for_status()
+                payload = response.json()
+                delay_header = response.headers.get("X-Data-Delay-Seconds")
+                try:
+                    delay_seconds = int(delay_header) if delay_header is not None else None
+                except (TypeError, ValueError):
+                    delay_seconds = None
+                report["data_delay_seconds"] = delay_seconds
+                # The free plan is 5-minute delayed. Refuse to ingest an
+                # unknown or paid-plan response rather than silently using it.
+                if delay_seconds != 300:
+                    report.update({
+                        "status": "free_plan_delay_not_confirmed",
+                        "error": "TheRundown response did not confirm the 300-second Free plan delay.",
+                    })
+                    return report
+                fetched_at = now - timedelta(seconds=delay_seconds)
             fetched_at = now - timedelta(seconds=delay_seconds)
+            report["data_delay_seconds"] = delay_seconds
             normalized = normalize_snapshot(
                 payload,
                 sport_id=target_sport_id,
@@ -635,11 +761,12 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 now=now,
                 market_ids=market_ids,
             )
-            header_points = response.headers.get("X-Datapoints")
-            try:
-                billed = int(header_points) if header_points is not None else estimate
-            except (TypeError, ValueError):
-                billed = estimate
+            if not usage_accounted:
+                header_points = response.headers.get("X-Datapoints")
+                try:
+                    billed = int(header_points) if header_points is not None else estimate
+                except (TypeError, ValueError):
+                    billed = estimate
             report.update({
                 "status": "ingested" if normalized["quotes"] else (
                     "no_fresh_quotes" if normalized["events"] else "no_events"
@@ -658,11 +785,12 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.commit()
             report["events_inserted"] = sum(row["inserted"] for row in event_results)
             report["quotes_inserted"] = sum(row["inserted"] for row in quote_results)
-            daily_used = int(usage.get("daily_datapoints", 0))
-            monthly_used = int(usage.get("monthly_datapoints", 0))
-            usage["daily_datapoints"] = daily_used + billed
-            usage["monthly_datapoints"] = monthly_used + billed
-            usage["requests"] = int(usage.get("requests", 0)) + 1
+            if not usage_accounted:
+                daily_used = int(usage.get("daily_datapoints", 0))
+                monthly_used = int(usage.get("monthly_datapoints", 0))
+                usage["daily_datapoints"] = daily_used + billed
+                usage["monthly_datapoints"] = monthly_used + billed
+                usage["requests"] = int(usage.get("requests", 0)) + 1
             usage["last_sync_at"] = fetched_at.isoformat()
             usage["last_sport_id"] = provider_sport_id
             usage["last_data_points"] = billed
@@ -707,7 +835,7 @@ def sync_core_set(*, sync_fn=None, now=None):
     sync_fn = sync_fn or sync
     snapshots = []
     for sport_id in CORE_FIXED_SPORT_IDS:
-        snapshots.append(dict(sync_fn(sport_id=sport_id, market_ids=["1"])))
+        snapshots.append(dict(sync_fn(sport_id=sport_id, market_ids=["1", "3"], max_events=2)))
 
     sum_keys = (
         "sports_checked", "requests_made", "data_points_billed",
