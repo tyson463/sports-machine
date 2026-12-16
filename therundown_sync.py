@@ -816,12 +816,14 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     return report
 
 CORE_SNAPSHOT_CONFIG = (
-    (4, ("1", "3"), 3),   # NBA: three fixtures for cross-provider joins
-    (6, ("1", "3"), 3),   # NHL: three fixtures for cross-provider joins
-    (38, ("1",), 3),     # ATP Tour: three match-winner fixtures when in season
-    (39, ("1",), 3),     # WTA Tour: three match-winner fixtures when the season is active
-    (13, ("3",), 3),     # Bundesliga: three totals fixtures; avoid automatic 1X2
+    (4, ("1", "3"), 2),   # NBA: two fixtures for cross-provider joins
+    (6, ("1", "3"), 2),   # NHL: two fixtures for cross-provider joins
+    (38, ("1",), 2),     # ATP Tour: two match-winner fixtures when in season
+    (39, ("1",), 2),     # WTA Tour: two match-winner fixtures when the season is active
+    (13, ("3",), 2),     # Bundesliga: two totals fixtures; avoid automatic 1X2
 )
+# Worst case: 96 datapoints per 30-minute cycle (48 cycles/day), or 138,240
+# over 30 days; the per-snapshot quota preflight remains the final safeguard.
 CORE_FIXED_SPORT_IDS = tuple(row[0] for row in CORE_SNAPSHOT_CONFIG)
 CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS)
 
@@ -834,8 +836,8 @@ def _core_sport_for_slot(slot):
 def sync_core_set(*, sync_fn=None, now=None):
     """Refresh the four code-target sports on every 15-minute core cycle.
 
-    NBA, NHL, ATP, WTA and Bundesliga each request up to three upcoming fixtures
-    so independent providers have a realistic chance to overlap on event identity.
+    NBA, NHL, ATP, WTA and Bundesliga each request up to two upcoming fixtures
+    so independent providers can overlap on event identity within the free-tier budget.
     PinnFeed remains an additional football/tennis source. Each event-level
     request uses TheRundown's non-billable schedule and its own Free quota guard.
     """
