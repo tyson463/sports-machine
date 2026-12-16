@@ -273,7 +273,7 @@ def test_continuous_publisher_requires_manual_booking_credit_approval_and_fresh_
     assert 'SPORTYBET_DIRECT_BOOKING_ENABLED: "false"' in workflow
     assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
     assert workflow.count("MAX_TELEGRAM_MESSAGES_PER_RUN:") == 2
-    assert workflow.count("vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true'") == 4
+    assert workflow.count("vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true'") == 2
     assert "max_quote_age_minutes=15&horizon_hours=72" in workflow
 
 
