@@ -68,70 +68,15 @@ def _team_key(value):
         "tor raptors": "toronto raptors",
         "uta jazz": "utah jazz",
         "was wizards": "washington wizards",
-        # NHL provider abbreviations -> canonical full names.
-        "ana ducks": "anaheim ducks",
-        "bos bruins": "boston bruins",
-        "buf sabres": "buffalo sabres",
-        "cgy flames": "calgary flames",
-        "car hurricanes": "carolina hurricanes",
-        "chi blackhawks": "chicago blackhawks",
-        "col avalanche": "colorado avalanche",
-        "cbj blue jackets": "columbus blue jackets",
-        "dal stars": "dallas stars",
-        "det red wings": "detroit red wings",
-        "edm oilers": "edmonton oilers",
-        "fla panthers": "florida panthers",
-        "la kings": "los angeles kings",
-        "min wild": "minnesota wild",
-        "mtl canadiens": "montreal canadiens",
-        "new york islanders": "ny islanders",
-        "nsh predators": "nashville predators",
-        "ott senators": "ottawa senators",
-        "phi flyers": "philadelphia flyers",
-        "pit penguins": "pittsburgh penguins",
-        "sea kraken": "seattle kraken",
-        "sj sharks": "san jose sharks",
-        "stl blues": "st louis blues",
-        "tor maple leafs": "toronto maple leafs",
-        "van canucks": "vancouver canucks",
-        "vgs golden knights": "vegas golden knights",
-        "vgk golden knights": "vegas golden knights",
-        "wpg jets": "winnipeg jets",
-        "wsh capitals": "washington capitals",
-        "was capitals": "washington capitals",
-    }
-    return aliases.get(key, key)
-
-
-def canonical_event_id(sport, competition_id, participant_a, participant_b, start_time):
-    """Create a deterministic event ID shared by feeds for the same fixture.
-
-    Team-sport kickoff is rounded to a one-hour UTC bucket. Tennis player
-    order is ignored and kickoff uses a 24-hour bucket because provider start
-    estimates can differ substantially for scheduled matches.
-    """
-    if not isinstance(start_time, str) or not start_time.strip():
-        raise ValueError("start_time must be a timezone-aware ISO timestamp")
-    try:
-        kickoff = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
-    except ValueError as error:
-        raise ValueError("start_time must be a valid ISO timestamp") from error
-    if kickoff.tzinfo is None or kickoff.utcoffset() is None:
-        raise ValueError("start_time must include a timezone offset")
-    normalized_sport = str(sport or "").strip().lower()
-    participants = (_team_key(participant_a), _team_key(participant_b))
-    if normalized_sport == "tennis":
-        participants = tuple(sorted(participants))
+        # Tennis feeds can differ by many hours in their scheduled start estimate.
+    # Team-sport UTC-hour floor buckets keep 00:00 and 00:30 together while
+    # preserving fixtures exactly one hour apart as distinct IDs.
     bucket_seconds = 24 * 3600 if normalized_sport == "tennis" else 3600
     # Team feeds can disagree by several minutes. A nearest-hour bucket split
     # identical fixtures at the half-hour boundary (e.g. 00:30 vs 00:37).
     # Nearest-hour buckets with deterministic half-up rounding tolerate those offsets
     # without merging distinct same-team fixtures an hour apart.
-    bucket = (
-        round(kickoff.timestamp() / bucket_seconds)
-        if normalized_sport == "tennis"
-        else int((int(kickoff.timestamp()) + bucket_seconds // 2) // bucket_seconds)
-    )
+    bucket = int(kickoff.timestamp()) // bucket_seconds
     values = (
         normalized_sport,
         str(competition_id or "").strip().lower(),
