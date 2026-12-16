@@ -54,3 +54,64 @@ def test_italian_bookmaker_display_names_share_canonical_fixture_ids():
             "2026-12-18T19:45:00+00:00",
         )
         assert first == second, (canonical, bookmaker)
+
+
+def test_nba_bookmaker_abbreviations_join_the_same_fixture_identity():
+    pairs = [
+        ("Boston Celtics", "BOS Celtics"),
+        ("Brooklyn Nets", "BKN Nets"),
+        ("Charlotte Hornets", "CHA Hornets"),
+        ("Chicago Bulls", "CHI Bulls"),
+        ("Cleveland Cavaliers", "CLE Cavaliers"),
+        ("Dallas Mavericks", "DAL Mavericks"),
+        ("Detroit Pistons", "DET Pistons"),
+        ("Houston Rockets", "HOU Rockets"),
+        ("Indiana Pacers", "IND Pacers"),
+        ("Memphis Grizzlies", "MEM Grizzlies"),
+        ("Miami Heat", "MIA Heat"),
+        ("Milwaukee Bucks", "MIL Bucks"),
+        ("Minnesota Timberwolves", "MIN Timberwolves"),
+        ("New Orleans Pelicans", "NO Pelicans"),
+        ("Phoenix Suns", "PHX Suns"),
+        ("Sacramento Kings", "SAC Kings"),
+        ("Toronto Raptors", "TOR Raptors"),
+        ("Washington Wizards", "WAS Wizards"),
+        ("Golden State Warriors", "GS Warriors"),
+        ("Oklahoma City Thunder", "OKC Thunder"),
+        ("New York Knicks", "NY Knicks"),
+        ("San Antonio Spurs", "SA Spurs"),
+    ]
+    for full_name, short_name in pairs:
+        full = canonical_event_id(
+            "basketball", "nba", full_name, "Opponent",
+            "2026-12-17T00:00:00+00:00",
+        )
+        short = canonical_event_id(
+            "basketball", "nba", short_name, "Opponent",
+            "2026-12-17T00:10:00+00:00",
+        )
+        assert full == short, (full_name, short_name)
+
+
+def test_nhl_bookmaker_abbreviations_join_the_same_fixture_identity():
+    pairs = [
+        ("Anaheim Ducks", "ANA Ducks"),
+        ("Colorado Avalanche", "COL Avalanche"),
+        ("New York Islanders", "NY Islanders"),
+        ("New York Rangers", "NY Rangers"),
+        ("Philadelphia Flyers", "PHI Flyers"),
+        ("San Jose Sharks", "SJ Sharks"),
+        ("Vancouver Canucks", "VAN Canucks"),
+        ("Vegas Golden Knights", "VGS Golden Knights"),
+        ("Washington Capitals", "WAS Capitals"),
+    ]
+    for full_name, short_name in pairs:
+        full = canonical_event_id(
+            "ice_hockey", "nhl", full_name, "Opponent",
+            "2026-12-17T00:30:00+00:00",
+        )
+        short = canonical_event_id(
+            "ice_hockey", "nhl", short_name, "Opponent",
+            "2026-12-17T00:37:00+00:00",
+        )
+        assert full == short, (full_name, short_name)
