@@ -20,6 +20,8 @@ on:
   workflow_run:
     workflows:
       - Sports Machine TheRundown Core-Sport Refresh
+      - Sports Machine Multi-Sport bet365 Quote Refresh
+      - Kenya Bookmaker Market Sync
     types:
       - completed
 
