@@ -85,7 +85,7 @@ jobs:
             echo "PinnFeed dedicated egress is absent; production-egress fallback will be used if the key exists."
           fi
 
-      - name: Refresh PinnFeed Free soccer and tennis snapshot
+      - name: Refresh PinnFeed Free basketball and ice hockey snapshot
         id: pinnfeed_sync
         if: steps.pinnfeed_credentials.outputs.configured == 'true'
         continue-on-error: true
