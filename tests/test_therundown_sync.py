@@ -204,15 +204,28 @@ def test_quota_guard_skips_snapshot_before_daily_budget(tmp_path):
     connection.close()
 
 
-def test_no_event_preflight_advances_persisted_sport_rotation(tmp_path):
+def test_no_event_preflight_skips_to_next_active_sport(tmp_path):
     connection = connect(":memory:")
+    calls = []
+
     def handler(request):
-        assert "/markets/" in request.url.path
-        return httpx.Response(200, json={"4": [
-            {"id": 1, "event_count": 0, "open_event_count": 0},
-            {"id": 2, "event_count": 0, "open_event_count": 0},
-            {"id": 3, "event_count": 0, "open_event_count": 0},
-        ]})
+        calls.append(request)
+        if "/markets/" in request.url.path:
+            provider_sport_id = request.url.path.split("/sports/")[1].split("/")[0]
+            if provider_sport_id == "4":
+                return httpx.Response(200, json={"4": [
+                    {"id": 1, "event_count": 0, "open_event_count": 0},
+                    {"id": 2, "event_count": 0, "open_event_count": 0},
+                    {"id": 3, "event_count": 0, "open_event_count": 0},
+                ]})
+            assert provider_sport_id == "6"
+            return httpx.Response(200, json={"6": [
+                {"id": 1, "event_count": 2, "open_event_count": 2},
+                {"id": 2, "event_count": 2, "open_event_count": 2},
+                {"id": 3, "event_count": 2, "open_event_count": 2},
+            ]})
+        assert "/sports/6/events/" in request.url.path
+        return httpx.Response(200, headers={"X-Datapoints": "42"}, json=_payload())
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     usage_path = tmp_path / "usage.json"
@@ -220,14 +233,17 @@ def test_no_event_preflight_advances_persisted_sport_rotation(tmp_path):
         connection=connection, api_key="secret", now=NOW,
         client=client, usage_path=usage_path, sleep_fn=lambda _: None,
     )
-    assert report["status"] == "no_events"
-    assert report["requests_made"] == 1
+    assert report["status"] == "ingested"
+    assert report["sport_id"] == 6
+    assert report["sport"] == "ice_hockey"
+    assert report["sports_checked"] == 2
+    assert report["requests_made"] == 3
+    assert len(calls) == 3
     usage = json.loads(usage_path.read_text())
-    assert usage["next_rotation_index"] == 1
-    assert usage["requests"] == 1
+    assert usage["next_rotation_index"] == 2
+    assert usage["requests"] == 3
     client.close()
     connection.close()
-
 
 def test_sync_skips_without_key_and_does_not_request():
     report = sync(api_key="", now=NOW, sport_id=4)
