@@ -237,7 +237,7 @@ def test_no_event_preflight_skips_to_next_active_sport(tmp_path):
                 {"id": 3, "event_count": 2, "open_event_count": 2},
             ]})
         assert "/sports/6/events/" in request.url.path
-        return httpx.Response(200, headers={"X-Datapoints": "42"}, json=_payload())
+        return httpx.Response(200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "42"}, json=_payload())
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     usage_path = tmp_path / "usage.json"
