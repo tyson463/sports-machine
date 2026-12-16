@@ -33,3 +33,24 @@ def test_team_sport_identity_preserves_home_away_order():
         "basketball", "nba", "Team B", "Team A", "2026-12-16T12:00:00+00:00"
     )
     assert first != reversed_order
+
+
+
+def test_italian_bookmaker_display_names_share_canonical_fixture_ids():
+    pairs = [
+        ("Frosinone", "Frosinone Calcio"),
+        ("Lazio", "Lazio Rome"),
+        ("Lecce", "US Lecce"),
+        ("Inter", "Inter Milano"),
+        ("Roma", "AS Roma"),
+    ]
+    for canonical, bookmaker in pairs:
+        first = canonical_event_id(
+            "football", "ita_serie_a", canonical, "Opponent",
+            "2026-12-18T19:45:00+00:00",
+        )
+        second = canonical_event_id(
+            "football", "ita_serie_a", bookmaker, "Opponent",
+            "2026-12-18T19:45:00+00:00",
+        )
+        assert first == second, (canonical, bookmaker)
