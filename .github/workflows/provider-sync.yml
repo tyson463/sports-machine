@@ -100,7 +100,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.run_moviodds == true && steps.moviodds_credentials.outputs.configured == 'true'
         env:
           MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
-          MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba"}' }}
+          MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba","Euroleague":"euroleague","NCAAB":"ncaa_mens","WNCAAB":"ncaa_womens"}' }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
         run: python moviodds_sync.py
 
