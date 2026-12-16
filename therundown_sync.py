@@ -815,27 +815,37 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             db.close()
     return report
 
-CORE_FIXED_SPORT_IDS = (4, 6)  # NBA, NHL: PinnFeed already covers football/tennis.
+CORE_SNAPSHOT_CONFIG = (
+    (4, ("1", "3"), 1),   # NBA: moneyline + game totals
+    (6, ("1", "3"), 1),   # NHL: moneyline + game totals
+    (38, ("1",), 1),     # ATP Tour: match winner
+    (13, ("3",), 2),     # Bundesliga: totals; avoid automatic 1X2
+)
+CORE_FIXED_SPORT_IDS = tuple(row[0] for row in CORE_SNAPSHOT_CONFIG)
 CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS)
 
 
 def _core_sport_for_slot(slot):
-    """Return the next core team sport for compatibility with rotation callers."""
+    """Return a core sport ID for compatibility with rotation callers."""
     return CORE_FIXED_SPORT_IDS[int(slot) % len(CORE_FIXED_SPORT_IDS)]
 
 
 def sync_core_set(*, sync_fn=None, now=None):
-    """Refresh both NBA and NHL moneylines on every 15-minute core cycle.
+    """Refresh the four code-target sports on every 15-minute core cycle.
 
-    PinnFeed is the primary football/tennis source. TheRundown supplies three
-    independent books for NBA/NHL, so both snapshots must be refreshed in the
-    same cycle to keep both sports inside the 15-minute quote-freshness window.
-    Each sync call enforces its own daily and monthly free-plan datapoint guard.
+    NBA and NHL get one upcoming game each across moneyline + totals; ATP gets
+    one match-winner board; Bundesliga gets two upcoming totals fixtures.
+    PinnFeed remains an additional football/tennis source. Each event-level
+    request uses TheRundown's non-billable schedule and its own Free quota guard.
     """
     sync_fn = sync_fn or sync
     snapshots = []
-    for sport_id in CORE_FIXED_SPORT_IDS:
-        snapshots.append(dict(sync_fn(sport_id=sport_id, market_ids=["1", "3"], max_events=2)))
+    for sport_id, market_ids, max_events in CORE_SNAPSHOT_CONFIG:
+        snapshots.append(dict(sync_fn(
+            sport_id=sport_id,
+            market_ids=list(market_ids),
+            max_events=max_events,
+        )))
 
     sum_keys = (
         "sports_checked", "requests_made", "data_points_billed",
@@ -848,10 +858,14 @@ def sync_core_set(*, sync_fn=None, now=None):
         for key in sum_keys
     }
     statuses = [str(snapshot.get("status", "provider_error")) for snapshot in snapshots]
-    if "ingested" in statuses:
+    if all(value == "ingested" for value in statuses):
         status = "ingested"
     elif any(value in {"provider_error", "rate_limited"} for value in statuses):
         status = "provider_error"
+    elif any(value == "ingested" for value in statuses) and any(value == "quota_budget_reached" for value in statuses):
+        status = "partial_quota_budget"
+    elif any(value == "ingested" for value in statuses):
+        status = "ingested"
     elif all(value == "not_configured" for value in statuses):
         status = "not_configured"
     elif all(value == "quota_budget_reached" for value in statuses):
@@ -868,8 +882,8 @@ def sync_core_set(*, sync_fn=None, now=None):
     aggregate.update({
         "provider": PROVIDER,
         "status": status,
-        "sport": "basketball,ice_hockey",
-        "competition": "NBA,NHL",
+        "sport": "basketball,ice_hockey,tennis,football",
+        "competition": "NBA,NHL,ATP Tour,Bundesliga",
         "sport_ids": list(CORE_FIXED_SPORT_IDS),
         "rotation_slot": (now or datetime.now(timezone.utc)).strftime("%Y%m%d%H%M"),
         "sports_considered": len(CORE_FIXED_SPORT_IDS),
