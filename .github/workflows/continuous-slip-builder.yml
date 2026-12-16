@@ -466,7 +466,7 @@ jobs:
           MYBETCODE_API_KEYS: ${{ secrets.MYBETCODE_API_KEYS }}
           # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
+          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || (github.event_name == 'schedule' && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
