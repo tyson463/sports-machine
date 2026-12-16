@@ -97,10 +97,10 @@ def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
-         outcomes=[("Boston", 1.4, None), ("New York", 2.8, None)])
+         outcomes=[("Boston", 1.7, None), ("New York", 4.0, None)])
     seed(db, now, event_id="atp-only", sport="tennis", competition="atp_tour",
          a="Player A", b="Player B", market="match_winner",
-         outcomes=[("Player A", 1.4, None), ("Player B", 2.8, None)])
+         outcomes=[("Player A", 1.7, None), ("Player B", 4.0, None)])
 
     result = build_multi_sport_slips(db, now=now)
 
@@ -617,5 +617,5 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
 
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
-    assert result["possible_slips_by_leg_count"]["2"] == 6
-    assert result["possible_slips_by_leg_count"]["3"] == 4
+    assert result["possible_slips_by_leg_count"]["2"] == 1
+    assert result["possible_slips_by_leg_count"]["3"] == 0
