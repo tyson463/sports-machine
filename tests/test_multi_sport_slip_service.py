@@ -107,6 +107,26 @@ def test_two_distinct_qualified_fixtures_do_not_produce_a_short_slip(db):
     assert result["candidate_count"] == 2
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
+    assert result["filters"]["legs_per_slip"] == [3, 3]
+
+
+def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    seed(
+        db, now, event_id="tennis-diagnostic", sport="tennis",
+        competition="atp_tour", a="Player A", b="Player B",
+        market="match_winner",
+        outcomes=[("Player A", 1.5, None), ("Player B", 2.8, None)],
+        bookmakers=("book_a", "book_b"),
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["tennis"])
+    diagnostic = result["filters"]["candidate_diagnostics"]["tennis"]
+
+    assert diagnostic["fresh_quote_groups"] == 1
+    assert diagnostic["groups_with_matching_event"] == 1
+    assert diagnostic["groups_meeting_bookmaker_count"] == 0
+    assert diagnostic["groups_producing_candidate"] == 0
 
 
 def test_supports_over_under_totals_with_matching_line(db):
@@ -558,28 +578,27 @@ def test_non_football_market_below_sixty_percent_is_audit_only(db):
     assert result["filters"]["minimum_market_consensus_probability"] == 0.60
 
 
-def test_evaluates_two_and_three_leg_structures_without_claiming_either_is_better(db):
+def test_generates_only_exact_three_leg_structures(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
-    seed(db, now, event_id="nba-two-three-1", sport="basketball", competition="nba",
+    seed(db, now, event_id="nba-three-1", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
          outcomes=[("Boston", 1.7, None), ("New York", 4.0, None)])
-    seed(db, now, event_id="atp-two-three-2", sport="tennis", competition="atp_tour",
+    seed(db, now, event_id="atp-three-2", sport="tennis", competition="atp_tour",
          a="Player A", b="Player B", market="match_winner",
          outcomes=[("Player A", 1.7, None), ("Player B", 4.0, None)])
-    seed(db, now, event_id="mlb-two-three-3", sport="baseball", competition="mlb",
+    seed(db, now, event_id="mlb-three-3", sport="baseball", competition="mlb",
          a="Team A", b="Team B", market="moneyline",
          outcomes=[("Team A", 1.7, None), ("Team B", 4.0, None)])
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["possible_slips_by_leg_count"]["2"] > 0
+    assert "2" not in result["possible_slips_by_leg_count"]
     assert result["possible_slips_by_leg_count"]["3"] > 0
-    assert result["filters"]["legs_per_slip"] == [2, 3]
-    assert "no_claim_of_superiority" in result["filters"]["leg_structure_policy"]
-    assert all(slip["leg_count"] in {2, 3} for slip in result["slips"])
+    assert result["filters"]["legs_per_slip"] == [3, 3]
+    assert all(slip["leg_count"] == 3 for slip in result["slips"])
 
 
-def test_combination_search_cap_is_global_across_two_and_three_leg_sizes(db, monkeypatch):
+def test_combination_search_cap_is_global_across_three_leg_combinations(db, monkeypatch):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="cap-nba", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -590,10 +609,13 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_sizes(db, mon
     seed(db, now, event_id="cap-mlb", sport="baseball", competition="mlb",
          a="Team A", b="Team B", market="moneyline",
          outcomes=[("Team A", 1.7, None), ("Team B", 4.0, None)])
+    seed(db, now, event_id="cap-nhl", sport="ice_hockey", competition="nhl",
+         a="Team C", b="Team D", market="moneyline",
+         outcomes=[("Team C", 1.7, None), ("Team D", 4.0, None)])
     monkeypatch.setattr(slip_service, "MAX_COMBINATIONS", 1)
 
     result = slip_service.build_multi_sport_slips(db, now=now)
 
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
-    assert result["possible_slips_by_leg_count"]["3"] == 0
+    assert result["possible_slips_by_leg_count"]["3"] == 1
