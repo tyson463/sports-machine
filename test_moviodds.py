@@ -108,6 +108,18 @@ class MoviOddsTests(unittest.TestCase):
         self.assertEqual(len(snapshot["events"]), 3)
         self.assertIn("Unknown Basketball League", snapshot["ignored_leagues"])
 
+
+    def test_mapped_but_unregistered_competition_is_ignored(self):
+        payload = sample_board()
+        payload["matches"].append(
+            sample_match("ice_hockey", "KHL", "khl-001", "Game", "972", "To Win", "Home Team")
+        )
+        mappings = dict(DEFAULT_COMPETITION_MAPPINGS)
+        mappings["KHL"] = "khl"
+        snapshot = normalize_board(payload, mappings)
+        self.assertEqual(len(snapshot["events"]), 4)
+        self.assertIn("KHL", snapshot["ignored_leagues"])
+
     def test_non_target_sports_are_ignored(self):
         snapshot = normalize_board(sample_board(), DEFAULT_COMPETITION_MAPPINGS)
         self.assertNotIn("american_football", {event["sport"] for event in snapshot["events"]})
