@@ -384,9 +384,9 @@ jobs:
           from pathlib import Path
           data = json.loads(Path("football_booking_slips.json").read_text())
           slips = data.get("slips", [])
-          invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
+          invalid = [s for s in slips if len(s.get("legs", [])) not in (2, 3) or s.get("leg_count") != len(s.get("legs", []))]
           if invalid:
-              raise SystemExit("Local football generator returned a non-three-leg proposal.")
+              raise SystemExit("Local football generator returned a proposal outside the two-to-three-leg policy.")
           markets = sorted({leg.get("market") for slip in slips for leg in slip.get("legs", [])})
           print(f"Local football pool: {data.get('candidate_count', 0)} candidates; "
                 f"{data.get('eligible_slip_count', 0)} qualifying slips; markets used: {markets}.")
