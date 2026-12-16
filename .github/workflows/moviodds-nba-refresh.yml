@@ -6,6 +6,7 @@ on:
     - cron: "*/15 * * * *"
   # Temporary one-time verification after the all-sports adapter change.
   # Verify registry-safe all-sports normalization.
+  # Verify registered ATP Challenger and WTA 125 mappings.
   push:
     paths:
       - ".github/workflows/moviodds-nba-refresh.yml"
