@@ -23,11 +23,10 @@ on:
         type: boolean
         default: false
   workflow_run:
+    # TheRundown core refresh is the single cadence owner for proposal generation.
+    # Other provider refreshes feed shared storage but must not start competing publishers.
     workflows:
       - Sports Machine TheRundown Core-Sport Refresh
-      - Sports Machine Multi-Sport bet365 Quote Refresh
-      - Kenya Bookmaker Market Sync
-      - Sports Machine Free Tennis Odds Refresh
     types:
       - completed
 
@@ -38,9 +37,10 @@ permissions:
 # The result checker, provider sync and publisher share a persistent Git ledger.
 # Serialize only the short ledger-writing jobs so one pipeline cannot overwrite another.
 concurrency:
-  # Isolate the single explicitly authorized core-refresh attempt from routine
-  # provider-triggered runs so a later scheduled feed cannot cancel it while queued.
-  group: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh' && github.event.workflow_run.head_sha == '8378fb819c27633f6b7a476fd386b7b8e8dbb0f1' && 'sports-machine-authorized-booking' || 'sports-machine-pipeline-ledger' }}
+  # One publisher at a time protects the shared Telegram duplicate ledger.
+  # Only the core refresh triggers workflow_run publishing, so provider syncs cannot
+  # replace the one pending authorized run.
+  group: sports-machine-pipeline-ledger
   cancel-in-progress: false
 
 jobs:
