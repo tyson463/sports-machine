@@ -339,9 +339,9 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
                 "monthly_datapoints_before": 0,
                 "daily_budget": 20_000,
             }
-        events = 0 if sport_id == 38 else 3
+        events = 0 if sport_id == 38 else 2
         quotes = 9 if sport_id in (4, 6) else 6
-        points = 14 * events if sport_id in (4, 6) else (6 * events if sport_id == 39 else (8 * events if sport_id == 13 else 0))
+        points = 14 * events if sport_id in (4, 6) else (6 * events if sport_id in (38, 39) else (8 * events if sport_id == 13 else 0))
         return {
             "status": "ingested",
             "sport_id": sport_id,
@@ -364,19 +364,19 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
 
     report = sync_core_set(sync_fn=fake_sync, now=NOW)
     assert calls == [
-        {"sport_id": 4, "market_ids": ["1", "3"], "max_events": 3},
-        {"sport_id": 6, "market_ids": ["1", "3"], "max_events": 3},
-        {"sport_id": 38, "market_ids": ["1"], "max_events": 3},
-        {"sport_id": 39, "market_ids": ["1"], "max_events": 3},
-        {"sport_id": 13, "market_ids": ["3"], "max_events": 3},
+        {"sport_id": 4, "market_ids": ["1", "3"], "max_events": 2},
+        {"sport_id": 6, "market_ids": ["1", "3"], "max_events": 2},
+        {"sport_id": 38, "market_ids": ["1"], "max_events": 2},
+        {"sport_id": 39, "market_ids": ["1"], "max_events": 2},
+        {"sport_id": 13, "market_ids": ["3"], "max_events": 2},
     ]
     assert report["status"] == "ingested"
     assert report["sport_ids"] == [4, 6, 38, 39, 13]
     assert report["sport"] == "basketball,ice_hockey,tennis,football"
     assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga"
-    assert report["events_received"] == 12
-    assert report["quotes_received"] == 90
-    assert report["data_points_billed"] == 126
+    assert report["events_received"] == 8
+    assert report["quotes_received"] == 60
+    assert report["data_points_billed"] == 84
     assert report["market_ids_used"] == ["1", "3"]
     assert report["sports_considered"] == 4
     assert len(report["snapshots"]) == 5
