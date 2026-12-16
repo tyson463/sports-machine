@@ -1,12 +1,12 @@
 name: Sports Machine TheRundown Core-Sport Refresh
 
 on:
-  # Quota-guarded NBA + NHL moneyline snapshots every 15 minutes; each sync preflights free-plan usage.
+  # Quota-guarded up-to-three-event core snapshots every 30 minutes; each sync preflights free-plan usage.
   # One-time post-deploy validation: PinnFeed Free quote capture timestamps and core refresh.
   # One-time NHL totals validation after sport-specific market selection.
   # PinnFeed supplies football/tennis observations; TheRundown adds independent bookmakers.
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
   # One-time four-sport refresh after live deployment.
   # Triggered once after the transfer-status validation fix.
