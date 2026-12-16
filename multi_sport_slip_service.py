@@ -32,9 +32,7 @@ MIN_LEG_ODDS = 1.20
 MAX_LEG_ODDS = 3.00
 MIN_COMBINED_ODDS = 2.50
 MAX_COMBINED_ODDS = 20.00
-# Evaluate both two-leg and three-leg structures. Two-leg slips reduce
-# compounded leg exposure; neither structure is considered superior until
-# settled, out-of-sample slip results establish that.
+# Booking-code workflow requires exactly three distinct fixtures per slip.
 MIN_LEGS = 3
 MAX_LEGS = 3
 MAX_SLIPS = 10
@@ -731,7 +729,7 @@ def build_multi_sport_slips(
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
             "candidate_diagnostics": candidate_diagnostics,
-            "leg_structure_policy": "two_and_three_leg_structures_are_compared; no_claim_of_superiority_without_settled_out_of_sample_results",
+            "leg_structure_policy": "exactly_three_distinct_fixtures_required_by_booking_code_workflow",
             "unique_fixtures_across_slips": True,
             "same_event_multi_market_enabled": False,
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
