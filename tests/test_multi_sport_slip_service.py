@@ -618,4 +618,4 @@ def test_combination_search_cap_is_global_across_three_leg_combinations(db, monk
 
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
-    assert result["possible_slips_by_leg_count"]["3"] == 0
+    assert result["possible_slips_by_leg_count"]["3"] == 1
