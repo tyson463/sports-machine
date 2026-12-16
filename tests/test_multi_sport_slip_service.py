@@ -537,7 +537,7 @@ def test_football_goal_market_is_retained_when_consensus_probability_is_high(db)
 
 def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db):
     now = datetime(2026, 12, 11, 10, tzinfo=timezone.utc)
-    books = ("SportyBet Kenya", "BetPawa Kenya")
+    books = ("SportyBet Kenya", "BetPawa Kenya", "Independent Book C")
     for bookmaker in books:
         seed(
             db, now, event_id="dc-derived-1", sport="football",
