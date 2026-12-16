@@ -640,7 +640,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
+          for attempt in $(seq 1 10); do
             git fetch origin main
             if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
               git show origin/main:telegram_published_slips.json > remote_publication_ledger.json
@@ -700,8 +700,26 @@ jobs:
             git reset --hard origin/main
             cp merged_publication_ledger.json telegram_published_slips.json
             if [ -f local_daily_slip_queue.json ]; then
-              cp local_daily_slip_queue.json daily_slip_queue.json
-              git add daily_slip_queue.json
+              if git cat-file -e origin/main:daily_slip_queue.json 2>/dev/null; then
+                git show origin/main:daily_slip_queue.json > remote_daily_slip_queue.json
+                python - <<'PY'
+          import json
+          from pathlib import Path
+          local = json.loads(Path("local_daily_slip_queue.json").read_text())
+          remote = json.loads(Path("remote_daily_slip_queue.json").read_text())
+          keys = ("active_date", "history", "items", "slips")
+          changed = any(local.get(key, []) != remote.get(key, []) for key in keys)
+          Path("persist_daily_queue.flag").write_text("true" if changed else "false")
+          PY
+              else
+                echo "true" > persist_daily_queue.flag
+              fi
+              if [ "$(cat persist_daily_queue.flag)" = "true" ]; then
+                cp local_daily_slip_queue.json daily_slip_queue.json
+                git add daily_slip_queue.json
+              else
+                echo "No new slip queue entries; preserve the existing main queue and skip timestamp-only commits."
+              fi
             fi
             if [ -f local_therundown_usage.json ]; then
               cp local_therundown_usage.json therundown_usage.json
@@ -717,9 +735,9 @@ jobs:
               echo "Publication ledger persisted."
               exit 0
             fi
-            sleep 2
+            sleep 1
           done
-          echo "Could not persist publication ledger after five merge-and-push attempts."
+          echo "Could not persist publication ledger after ten merge-and-push attempts."
           exit 1
 
       - name: Persist TheRundown quota ledger independently of Telegram
