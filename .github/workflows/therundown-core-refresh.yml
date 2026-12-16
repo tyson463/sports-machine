@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     env:
       THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
-      THERUNDOWN_MARKET_IDS: "1"
+      THERUNDOWN_MARKET_IDS: "1,3"
       SPORTS_MARKET_DB: sports_market_data.sqlite3
       THERUNDOWN_SYNC_REPORT: therundown_sync.json
       SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
@@ -175,7 +175,7 @@ jobs:
             echo "TheRundown API key or production-ingest token is missing; no provider request will be made."
           fi
 
-      - name: Refresh one quota-bounded TheRundown core snapshot
+      - name: Refresh two-game NBA and NHL moneyline + totals snapshots within the Free quota
         id: sync
         if: steps.credentials.outputs.configured == 'true'
         run: |
