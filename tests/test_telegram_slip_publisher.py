@@ -312,6 +312,7 @@ def test_publisher_falls_back_to_verified_mybetcode_when_fansport_unavailable(tm
     monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
     monkeypatch.setenv("MYBETCODE_API_KEY", "test-key")
+    monkeypatch.setenv("MYBETCODE_LIVE_BOOKING_ENABLED", "true")
     import mybetcode_booking
     monkeypatch.setattr(mybetcode_booking, "create_mybetcode_booking_code", lambda *args: {
         "provider": "MyBetCode", "bookmaker": "sportybet:ke",
@@ -326,6 +327,27 @@ def test_publisher_falls_back_to_verified_mybetcode_when_fansport_unavailable(tm
     assert report["messages_sent"] == 1
     assert "VERIFIED BOOKING CODE (MyBetCode): ABC123" in sent[0]
     assert "Bookmaker: sportybet:ke | Code verified by bookmaker slip load-back." in sent[0]
+
+
+
+def test_mybetcode_test_only_key_is_never_used_for_live_booking(monkeypatch):
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
+    monkeypatch.setenv("MYBETCODE_API_KEY", "test-only-key")
+    monkeypatch.delenv("MYBETCODE_LIVE_BOOKING_ENABLED", raising=False)
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
+    import mybetcode_booking
+    monkeypatch.setattr(
+        mybetcode_booking, "create_mybetcode_booking_code",
+        lambda *args: (_ for _ in ()).throw(AssertionError("test key must not create a live code")),
+    )
+
+    booking, failures = publisher._attempt_booking_code(
+        sample_slip(), blocked_keys={"Manage Bet Codes": set(), "MyBetCode": set()},
+    )
+
+    assert booking["verified"] is False
+    assert any("test-mode keys only" in item.get("error", "") for item in failures)
 
 
 def test_main_reports_stale_price_rejections_without_attempting_booking(tmp_path, monkeypatch):
@@ -389,6 +411,7 @@ def test_rate_limited_mybetcode_key_is_not_retried_for_each_candidate(monkeypatc
     monkeypatch.delenv("FANSPORT_MBC_API_KEYS", raising=False)
     monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.setenv("MYBETCODE_API_KEY", "my-key-one")
+    monkeypatch.setenv("MYBETCODE_LIVE_BOOKING_ENABLED", "true")
     monkeypatch.delenv("MYBETCODE_API_KEYS", raising=False)
     import mybetcode_booking
     calls = []
@@ -661,6 +684,7 @@ def test_ambiguous_fansport_write_stops_fallback_to_mybetcode(monkeypatch):
     monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "true")
     monkeypatch.setenv("FANSPORT_MBC_API_KEY", "fansport-key")
     monkeypatch.setenv("MYBETCODE_API_KEY", "mybetcode-key")
+    monkeypatch.setenv("MYBETCODE_LIVE_BOOKING_ENABLED", "true")
     import fansport_booking
     import mybetcode_booking
     monkeypatch.setattr(
