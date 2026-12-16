@@ -3,9 +3,9 @@
 One sport snapshot per run. A zero-datapoint market-count preflight estimates
 usage before the billed snapshot. The free-plan budgets are deliberately capped
 below the published hard limits. Only source-updated, open main-line prices are
-accepted; undated prices are never relabelled as fresh.
+accepted; capture time reflects the delayed snapshot's data-availability time.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import calendar
 import json
 import math
@@ -247,10 +247,14 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
                             continue
                         if price_row.get("closed_at") or price_row.get("is_closed") is True:
                             continue
-                        captured_at = _aware_time(price_row.get("updated_at"))
-                        if captured_at is None:
+                        source_updated_at = _aware_time(price_row.get("updated_at"))
+                        if source_updated_at is None or source_updated_at > now + timedelta(minutes=5):
                             rejected_quotes += 1
                             continue
+                        # TheRundown REST returns the current snapshot at its
+                        # plan delay. updated_at is the last price change, not
+                        # the time we observed this unchanged current price.
+                        captured_at = fetched_at
                         try:
                             decimal_odds = american_to_decimal(price_row.get("price"))
                             quote = validate_market_quote({
@@ -540,7 +544,21 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
             report["http_status"] = response.status_code
             response.raise_for_status()
             payload = response.json()
-            fetched_at = datetime.now(timezone.utc)
+            delay_header = response.headers.get("X-Data-Delay-Seconds")
+            try:
+                delay_seconds = int(delay_header) if delay_header is not None else None
+            except (TypeError, ValueError):
+                delay_seconds = None
+            report["data_delay_seconds"] = delay_seconds
+            # The free plan is 5-minute delayed. Refuse to ingest an
+            # unknown or paid-plan response rather than silently using it.
+            if delay_seconds != 300:
+                report.update({
+                    "status": "free_plan_delay_not_confirmed",
+                    "error": "TheRundown response did not confirm the 300-second Free plan delay.",
+                })
+                return report
+            fetched_at = now - timedelta(seconds=delay_seconds)
             normalized = normalize_snapshot(
                 payload,
                 sport_id=provider_sport_id,
@@ -610,7 +628,7 @@ def sync_core_set(*, sync_fn=None):
     for sport_id in (4, 6, 39):  # NBA, NHL, WTA
         report = sync_fn(sport_id=sport_id)
         reports.append(report)
-        if report.get("status") in {"provider_error", "quota_budget_reached", "not_configured"}:
+        if report.get("status") in {"provider_error", "quota_budget_reached", "not_configured", "free_plan_delay_not_confirmed"}:
             break
     if reports and reports[-1].get("status") not in {"provider_error", "quota_budget_reached", "not_configured"}:
         reports.append(sync_fn())  # persisted pointer begins at Bundesliga after NBA/NHL/WTA
@@ -650,6 +668,8 @@ def sync_core_set(*, sync_fn=None):
         aggregate["status"] = "provider_error"
     elif any(status == "quota_budget_reached" for status in statuses):
         aggregate["status"] = "quota_budget_reached"
+    elif any(status == "free_plan_delay_not_confirmed" for status in statuses):
+        aggregate["status"] = "free_plan_delay_not_confirmed"
     elif any(status in {"no_fresh_quotes", "no_eligible_quotes"} for status in statuses):
         aggregate["status"] = "no_fresh_quotes"
     else:
