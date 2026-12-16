@@ -298,7 +298,7 @@ def _selected_sports(now, limit=2, secondary_sport=None):
     long_tail = [item for item in others if item[1] not in priority_names]
     rotation = []
     for index in range(max(len(priority), len(long_tail))):
-        rotation.append(priority[index % len(priority)])
+        rotation.extend(priority)
         if index < len(long_tail):
             rotation.append(long_tail[index])
     slot = now.date().toordinal()
