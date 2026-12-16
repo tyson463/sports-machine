@@ -116,7 +116,7 @@ jobs:
             fi
           fi
 
-      - name: Refresh PinnFeed basketball and ice hockey quotes through dedicated egress
+      - name: Refresh PinnFeed football and tennis quotes through dedicated egress
         id: pinnfeed_refresh
         if: steps.pinnfeed_credentials.outputs.configured == 'true' && ((github.event_name == 'schedule' && github.event.schedule == '5 21 * * *') || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
         continue-on-error: true
