@@ -339,10 +339,10 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
                 "monthly_datapoints_before": 0,
                 "daily_budget": 20_000,
             }
-        events = 0 if sport_id == 38 else 1
+        events = 2 if sport_id in (4, 6) else (0 if sport_id == 38 else 1)
         quotes_per_event = 6
         points_per_event = 8 if sport_id in (4, 6) else (6 if sport_id in (38, 39) else (8 if sport_id == 13 else 0))
-        quotes = quotes_per_event
+        quotes = quotes_per_event * events
         points = points_per_event * events
         return {
             "status": "ingested",
