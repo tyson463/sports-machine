@@ -4,6 +4,10 @@ on:
   # One documented MoviOdds all-sports board request every 15 minutes stays within its 5,000/month free tier.
   schedule:
     - cron: "*/15 * * * *"
+  # Temporary one-time verification after the all-sports adapter change.
+  push:
+    paths:
+      - ".github/workflows/moviodds-nba-refresh.yml"
   workflow_dispatch:
     inputs:
       run_moviodds:
@@ -21,8 +25,9 @@ concurrency:
 
 jobs:
   refresh-and-transfer:
+    if: github.event_name != 'push' || github.event.head_commit.message == 'Run one-time multi-sport MoviOdds refresh'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -54,7 +59,7 @@ jobs:
 
       - name: Fetch and normalize one documented MoviOdds all-sports board
         id: moviodds
-        if: steps.credentials.outputs.configured == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_moviodds == true))
+        if: steps.credentials.outputs.configured == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_moviodds == true) || github.event_name == 'push')
         env:
           MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
           MOVIODDS_COMPETITION_MAPPINGS: ${{ vars.MOVIODDS_COMPETITION_MAPPINGS || '{"NBA":"nba","Euroleague":"euroleague","NCAAB":"ncaa_mens","WNCAAB":"ncaa_womens"}' }}
