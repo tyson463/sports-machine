@@ -113,6 +113,31 @@ def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
     assert result["candidate_pool"] == []
 
 
+def test_unqualified_second_sport_does_not_block_single_sport_two_leg_slip(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for event_id in ("nba-qualified-1", "nba-qualified-2"):
+        seed(
+            db, now, event_id=event_id, sport="basketball", competition="nba",
+            a="Boston Celtics", b="New York Knicks", market="moneyline",
+            outcomes=[("Boston Celtics", 1.7, None), ("New York Knicks", 4.0, None)],
+        )
+    # This creates a valid market candidate, but it fails the 2% price-edge
+    # requirement. It must not force the valid basketball slip to include tennis.
+    seed(
+        db, now, event_id="tennis-unqualified", sport="tennis", competition="atp_tour",
+        a="Player A", b="Player B", market="match_winner",
+        outcomes=[("Player A", 1.5, None), ("Player B", 2.8, None)],
+    )
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["sports_with_candidates"] == 2
+    assert result["slip_eligible_candidate_count"] == 2
+    assert result["eligible_slip_count"] == 1
+    assert result["slips"][0]["sports"] == ["basketball"]
+    assert result["slips"][0]["leg_count"] == 2
+
+
 def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
