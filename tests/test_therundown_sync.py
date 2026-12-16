@@ -91,6 +91,7 @@ def test_rotation_is_deterministic_and_competitions_are_registered():
     assert second == SPORT_ROTATION[1]
     assert next_index == index + 1
     assert selected_sport(sport_id=4)[0][2] == "nba"
+    assert selected_sport(rotation_index=2)[0][2] == "wta_tour"
     assert selected_sport(sport_id=17)[0][2] == "uefa_europa_league"
     assert "3" not in AFFILIATES
     assert all(row[2] in COMPETITIONS for row in SPORT_ROTATION)
@@ -199,6 +200,31 @@ def test_quota_guard_skips_snapshot_before_daily_budget(tmp_path):
     )
     assert report["status"] == "quota_budget_reached"
     assert report["requests_made"] == 1
+    client.close()
+    connection.close()
+
+
+def test_no_event_preflight_advances_persisted_sport_rotation(tmp_path):
+    connection = connect(":memory:")
+    def handler(request):
+        assert "/markets/" in request.url.path
+        return httpx.Response(200, json={"4": [
+            {"id": 1, "event_count": 0, "open_event_count": 0},
+            {"id": 2, "event_count": 0, "open_event_count": 0},
+            {"id": 3, "event_count": 0, "open_event_count": 0},
+        ]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    usage_path = tmp_path / "usage.json"
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        client=client, usage_path=usage_path, sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "no_events"
+    assert report["requests_made"] == 1
+    usage = json.loads(usage_path.read_text())
+    assert usage["next_rotation_index"] == 1
+    assert usage["requests"] == 1
     client.close()
     connection.close()
 
