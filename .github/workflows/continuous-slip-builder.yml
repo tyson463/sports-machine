@@ -72,7 +72,7 @@ jobs:
 
       - name: Wake Render production API and wait until ready
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         shell: bash
         run: |
           set -u
@@ -167,7 +167,7 @@ jobs:
       - name: Push fresh PinnFeed observations to production
         if: steps.pinnfeed_refresh.outcome == 'success' && ((github.event_name == 'schedule' && github.event.schedule == '5 21 * * *') || github.event_name == 'workflow_dispatch')
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           QUOTE_FRESHNESS_MINUTES: "15"
@@ -180,7 +180,7 @@ jobs:
         continue-on-error: true
         env:
           PINNFEED_KEY: ${{ secrets.PINNFEED_KEY }}
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           PINNFEED_RENDER_SYNC_REPORT: pinnfeed_render_sync.json
         run: |
@@ -228,7 +228,7 @@ jobs:
         env:
           SPORTS_MARKET_DB: sports_market_data.sqlite3
           SPORTYBET_SYNC_REPORT: sportybet_sync_report.json
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           SPORTS_MACHINE_PUSH_REPORT: sportybet_push_report.json
           QUOTE_FRESHNESS_MINUTES: "360"
@@ -263,7 +263,7 @@ jobs:
       - name: Generate and archive proposals from already-ingested market data
         continue-on-error: true
         env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-3.onrender.com' }}
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         run: |
           # Keep the public preview enabled until the authenticated full-feed route is deployed on Render.
           curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
@@ -406,9 +406,9 @@ jobs:
           echo "enabled=false" >> "$GITHUB_OUTPUT"
           echo "BetPawa automated booking is disabled: published operator terms prohibit automated scripts and bots."
 
-      - name: Publish verified football booking codes when available
-        id: football_booking_publish
-        if: steps.credentials.outputs.configured == 'true'
+      - name: Publish verified multi-sport booking codes on manual request
+        id: multisport_booking_publish
+        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -427,11 +427,11 @@ jobs:
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true')) && '10' || '1' }}
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"
-          SLIPS_JSON: football_booking_slips.json
+          SLIPS_JSON: automatic_multi_sport_slips.json
           DAILY_SLIP_QUEUE_ENABLED: "true"
           DAILY_SLIP_QUEUE_JSON: daily_slip_queue.json
           REBUILD_DAILY_QUEUE: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true }}
-          TELEGRAM_DELIVERY_REPORT: football_booking_delivery.json
+          TELEGRAM_DELIVERY_REPORT: multisport_booking_delivery.json
           TELEGRAM_PUBLISHED_LEDGER: telegram_published_slips.json
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
