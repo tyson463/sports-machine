@@ -22,6 +22,7 @@ on:
       - Sports Machine TheRundown Core-Sport Refresh
       - Sports Machine Multi-Sport bet365 Quote Refresh
       - Kenya Bookmaker Market Sync
+      - Sports Machine Free Tennis Odds Refresh
     types:
       - completed
 
