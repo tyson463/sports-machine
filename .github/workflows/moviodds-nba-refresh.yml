@@ -13,6 +13,7 @@ on:
   # Retry the all-sports transfer after the registry deployment.
   # Run one immediate all-sports freshness refresh.
   # One-time execution after credential audit confirmed MOVIODDS_API_KEY is present.
+  # Re-ingest NBA and NHL quotes after canonical participant normalization.
   push:
     paths:
       - ".github/workflows/moviodds-nba-refresh.yml"
