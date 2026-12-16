@@ -1,9 +1,9 @@
-"""Opt-in MoviOdds (bet365) board ingestion.
+"""Opt-in MoviOdds (bet365) all-sports board ingestion.
 
-Only explicitly mapped leagues and conservative market mappings are persisted.
-The provider is recorded as MoviOdds and bookmaker as bet365; these prices are
-never represented as FanSport/SportyBet quotes.
+One Free-plan /odds?sport=all request is normalized for basketball, tennis,
+ice hockey and football. Unknown leagues and unsupported markets are ignored.
 """
+from collections import Counter
 from datetime import datetime, timezone
 import json
 import os
@@ -16,16 +16,33 @@ from sports_market_store import connect, record_event, record_market_quote
 BASE_URL = "https://moviodds.com"
 PROVIDER_ID = "moviodds"
 DEFAULT_COMPETITION_MAPPINGS = {
-    "NBA": "nba",
-    "Euroleague": "euroleague",
-    "NCAAB": "ncaa_mens",
-    "WNCAAB": "ncaa_womens",
+    "NBA": "nba", "Euroleague": "euroleague", "NCAAB": "ncaa_mens", "WNCAAB": "ncaa_womens",
+    "NHL": "nhl", "KHL": "khl", "AHL": "ahl", "SHL": "shl", "Liiga": "liiga",
+    "ATP": "atp_tour", "ATP Tour": "atp_tour", "WTA": "wta_tour", "WTA Tour": "wta_tour",
+    "Premier League": "eng_premier_league", "England Premier League": "eng_premier_league",
+    "Bundesliga": "ger_bundesliga", "Germany Bundesliga": "ger_bundesliga",
+    "Ligue 1": "fra_ligue_1", "France Ligue 1": "fra_ligue_1",
+    "La Liga": "esp_la_liga", "Spain La Liga": "esp_la_liga",
+    "Serie A": "ita_serie_a", "Italy Serie A": "ita_serie_a",
+    "UEFA Champions League": "uefa_champions_league",
+    "UEFA Europa League": "uefa_europa_league",
+    "Major League Soccer": "usa_mls", "MLS": "usa_mls", "J1 League": "jpn_j1",
+    "Liga MX": "mex_liga_mx", "Copa del Rey": "esp_copa_del_rey",
 }
-# Conservative, documented market names only. Unknown names are ignored.
+SPORT_MAP = {
+    "basketball": "basketball",
+    "tennis": "tennis",
+    "ice_hockey": "ice_hockey",
+    "soccer": "football",
+}
 MARKET_MAP = {
-    "game": ("moneyline", "side"),  # Actual board: group_name="Game", line="To Win".
+    "game": ("moneyline", "side"),
     "game: to win": ("moneyline", "side"),
     "to win": ("moneyline", "side"),
+    "to win match": ("moneyline", "side"),
+    "match winner": ("moneyline", "side"),
+    "full time result": ("moneyline", "side"),
+    "match odds": ("moneyline", "side"),
 }
 
 
@@ -41,14 +58,14 @@ class MoviOdds:
         self.client = client
         self.base_url = base_url.rstrip("/")
 
-    def fetch_board(self, sport="basketball"):
+    def fetch_board(self, sport="all"):
         params = {"sport": sport}
         headers = {"X-API-Key": self.api_key, "Accept-Encoding": "gzip"}
         try:
             response = (
-                httpx.get(f"{self.base_url}/odds", params=params, headers=headers, timeout=45.0)
+                httpx.get(f"{self.base_url}/odds", params=params, headers=headers, timeout=90.0)
                 if self.client is None else
-                self.client.get(f"{self.base_url}/odds", params=params, headers=headers, timeout=45.0)
+                self.client.get(f"{self.base_url}/odds", params=params, headers=headers, timeout=90.0)
             )
             response.raise_for_status()
             payload = response.json()
@@ -75,6 +92,22 @@ def _aware(value):
     return parsed
 
 
+def _selection(raw, match, sport):
+    value = str(raw.get("side") or raw.get("label") or "").strip()
+    if sport != "football":
+        return value
+    key = value.casefold()
+    home = str(match.get("home") or "").strip()
+    away = str(match.get("away") or "").strip()
+    if key in {"1", "home", "home team"} or key == home.casefold():
+        return "home"
+    if key in {"x", "draw", "tie"}:
+        return "draw"
+    if key in {"2", "away", "away team"} or key == away.casefold():
+        return "away"
+    return ""
+
+
 def _market_quote(match, raw, competition_id, sport, server_time):
     group_name = str(raw.get("group_name") or "").strip().casefold()
     mapped = MARKET_MAP.get(group_name)
@@ -90,22 +123,19 @@ def _market_quote(match, raw, competition_id, sport, server_time):
     server = _aware(server_time)
     if captured is None or server is None or (server - captured).total_seconds() < -60:
         return None
-    # The core platform's quote freshness gate remains authoritative (15 min).
     if (server - captured).total_seconds() > 15 * 60:
         return None
     try:
         odds = float(raw.get("odds_dec"))
     except (TypeError, ValueError):
         return None
-    if kind == "side":
-        # MoviOdds documents grid markets as selection in side and market in line.
-        selection = str(raw.get("side") or "").strip()
-        point = None
-        line_name = str(raw.get("line") or "").strip().casefold()
-        if line_name and "to win" not in line_name:
-            return None
-    else:
+    if kind != "side":
         return None
+    line_name = str(raw.get("line") or "").strip().casefold()
+    allowed = ("to win", "full time result", "match winner", "match odds", "1x2")
+    if line_name and not any(token in line_name for token in allowed):
+        return None
+    selection = _selection(raw, match, sport)
     if not selection:
         return None
     quote = {
@@ -117,7 +147,7 @@ def _market_quote(match, raw, competition_id, sport, server_time):
         "odds": odds,
         "provider": PROVIDER_ID,
         "bookmaker": "bet365",
-        "point": point,
+        "point": None,
         "captured_at": captured.isoformat(),
     }
     try:
@@ -127,7 +157,7 @@ def _market_quote(match, raw, competition_id, sport, server_time):
 
 
 def normalize_board(payload, competition_mappings):
-    """Normalize only explicit exact league-name -> registered competition mappings."""
+    """Normalize explicitly mapped leagues from the all-sports board."""
     if not isinstance(competition_mappings, dict) or not competition_mappings:
         raise ValueError("explicit MoviOdds league-to-competition mappings are required")
     server_time = payload.get("server_time")
@@ -136,11 +166,13 @@ def normalize_board(payload, competition_mappings):
         raise MoviOddsError("MoviOdds response is missing a valid server_time")
     events, quotes = [], []
     ignored_leagues = set()
+    event_counts, quote_counts = Counter(), Counter()
     for match in payload["matches"]:
         if not isinstance(match, dict):
             continue
-        sport = str(match.get("sport") or "basketball").strip().lower()
-        if sport != "basketball":
+        raw_sport = str(match.get("sport") or "").strip().lower()
+        sport = SPORT_MAP.get(raw_sport)
+        if not sport:
             continue
         league = str(match.get("league") or "").strip()
         competition_id = competition_mappings.get(league)
@@ -168,6 +200,7 @@ def normalize_board(payload, competition_mappings):
             "provider_tournament_name": league,
         })
         events.append(event)
+        event_counts[sport] += 1
         raw_quotes = match.get("quotes")
         if not isinstance(raw_quotes, list):
             continue
@@ -177,18 +210,24 @@ def normalize_board(payload, competition_mappings):
             quote = _market_quote(match, raw, competition_id, sport, server_time)
             if quote:
                 quotes.append(quote)
+                quote_counts[sport] += 1
     return {
         "provider": PROVIDER_ID,
         "bookmaker": "bet365",
         "fetched_at": server.isoformat(),
         "events": events,
         "quotes": quotes,
-        "ignored_leagues": sorted(ignored_leagues),
+        "sport_counts": {
+            sport: {"events": event_counts[sport], "quotes": quote_counts[sport]}
+            for sport in sorted(set(event_counts) | set(quote_counts))
+        },
+        "ignored_leagues": sorted(ignored_leagues)[:100],
+        "ignored_league_count": len(ignored_leagues),
     }
 
 
 def sync_board(adapter, connection, competition_mappings):
-    payload = adapter.fetch_board("basketball")
+    payload = adapter.fetch_board("all")
     snapshot = normalize_board(payload, competition_mappings)
     try:
         event_results = [record_event(connection, item, commit=False) for item in snapshot["events"]]
@@ -205,14 +244,18 @@ def sync_board(adapter, connection, competition_mappings):
         "events_inserted": sum(row["inserted"] for row in event_results),
         "quotes_received": len(snapshot["quotes"]),
         "quotes_inserted": sum(row["inserted"] for row in quote_results),
+        "sport_counts": snapshot["sport_counts"],
         "ignored_leagues": snapshot["ignored_leagues"],
+        "ignored_league_count": snapshot["ignored_league_count"],
         "message": "bet365 source quotes only; bookmaker booking-code matching remains a separate verification step.",
     }
 
 
 def main():
-    raw = os.getenv("MOVIODDS_COMPETITION_MAPPINGS", json.dumps(DEFAULT_COMPETITION_MAPPINGS))
-    mappings = json.loads(raw)
+    mappings = dict(DEFAULT_COMPETITION_MAPPINGS)
+    raw = os.getenv("MOVIODDS_COMPETITION_MAPPINGS")
+    if raw:
+        mappings.update(json.loads(raw))
     adapter = MoviOdds()
     connection = connect()
     try:
