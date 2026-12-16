@@ -13,6 +13,7 @@ on:
   # Verify PinnFeed Free plus Bundesliga on this run.
   # Verify free PinnFeed fallback after the Render safety gate deploy.
   # Verify the four-snapshot core refresh path.
+  # Validate five-minute Free-plan quote timestamps.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
