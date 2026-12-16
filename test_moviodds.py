@@ -110,6 +110,23 @@ class MoviOddsTests(unittest.TestCase):
 
 
 
+
+    def test_moviodds_major_football_aliases_use_registered_competitions(self):
+        payload = {
+            "server_time": "2026-12-16T12:00:00Z",
+            "matches": [
+                sample_match("soccer", "Germany Bundesliga I", "ger-001",
+                             "Full Time Result", "40", "Full Time Result", "Home"),
+                sample_match("soccer", "England Championship", "eng-001",
+                             "Full Time Result", "40", "Full Time Result", "Away"),
+            ],
+        }
+        snapshot = normalize_board(payload, DEFAULT_COMPETITION_MAPPINGS)
+        self.assertEqual(len(snapshot["events"]), 2)
+        self.assertEqual({row["competition_id"] for row in snapshot["events"]},
+                         {"ger_bundesliga", "eng_championship"})
+        self.assertEqual({row["selection"] for row in snapshot["quotes"]}, {"home", "away"})
+
     def test_moviodds_challenger_tournaments_map_to_registered_tennis(self):
         payload = {
             "server_time": "2026-12-16T12:00:00Z",
