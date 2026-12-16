@@ -15,6 +15,12 @@ from sports_market_store import connect, record_event, record_market_quote
 
 BASE_URL = "https://moviodds.com"
 PROVIDER_ID = "moviodds"
+DEFAULT_COMPETITION_MAPPINGS = {
+    "NBA": "nba",
+    "Euroleague": "euroleague",
+    "NCAAB": "ncaa_mens",
+    "WNCAAB": "ncaa_womens",
+}
 # Conservative, documented market names only. Unknown names are ignored.
 MARKET_MAP = {
     "game": ("moneyline", "side"),  # Actual board: group_name="Game", line="To Win".
@@ -205,7 +211,7 @@ def sync_board(adapter, connection, competition_mappings):
 
 
 def main():
-    raw = os.getenv("MOVIODDS_COMPETITION_MAPPINGS", '{"NBA":"nba"}')
+    raw = os.getenv("MOVIODDS_COMPETITION_MAPPINGS", json.dumps(DEFAULT_COMPETITION_MAPPINGS))
     mappings = json.loads(raw)
     adapter = MoviOdds()
     connection = connect()
