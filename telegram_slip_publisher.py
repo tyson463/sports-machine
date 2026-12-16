@@ -1,6 +1,6 @@
-"""Publish curated, exactly-three-leg Sports Machine proposals to Telegram.
+"""Publish curated, two- or three-leg Sports Machine proposals to Telegram.
 
-This publisher deliberately rejects any proposal that is not exactly three legs.
+This publisher rejects slips outside the configured two-to-three-leg range.
 It distinguishes multi-bookmaker research prices from bookmaker-specific booking-code prices.
 The verified-code stream may use stale research quotes only as fixture/selection hints;
 the bookmaker must independently confirm current markets, strict resolution, and load-back.
@@ -56,15 +56,15 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
 
     Booking-code mode deliberately does not trust research-feed prices. The
     bookmaker adapter must independently find the exact live fixture and market,
-    resolve all three picks with odds changes disabled, and verify code load-back.
+    resolve every pick with odds changes disabled, and verify code load-back.
     """
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Publication clock must be timezone-aware.")
     now = now.astimezone(timezone.utc)
     legs = slip.get("legs")
-    if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
-        raise ValueError("Only slips containing exactly three legs may be published.")
+    if not isinstance(legs, list) or len(legs) not in (2, 3) or slip.get("leg_count") != len(legs):
+        raise ValueError("Only slips containing two or three legs may be published.")
 
     cutoff = now - timedelta(minutes=max_age_minutes)
     kickoff_floor = now + timedelta(minutes=kickoff_buffer_minutes)
@@ -85,16 +85,16 @@ def _validate_slip_for_publish(slip, *, now=None, max_age_minutes=15,
             raise ValueError("A leg has a missing, stale, or future price timestamp.")
         if kickoff is None or kickoff <= kickoff_floor:
             raise ValueError("A fixture has started or is too close to kickoff.")
-    if len(set(event_ids)) != 3 or len(set(fixture_ids)) != 3:
-        raise ValueError("A slip must contain three distinct fixtures; provider IDs cannot disguise a repeated match.")
+    if len(set(event_ids)) != len(legs) or len(set(fixture_ids)) != len(legs):
+        raise ValueError("A slip must contain distinct fixtures; provider IDs cannot disguise a repeated match.")
 
 
 def _format_slip(slip, generated_at, booking=None):
     legs = slip.get("legs")
-    if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
-        raise ValueError("Only slips containing exactly three legs may be published.")
+    if not isinstance(legs, list) or len(legs) not in (2, 3) or slip.get("leg_count") != len(legs):
+        raise ValueError("Only slips containing two or three legs may be published.")
     lines = [
-        "SPORTS MACHINE | 3-LEG SLIP",
+        f"SPORTS MACHINE | {len(legs)}-LEG SLIP",
         f"Slip #{slip.get('slip_number', '?')}  •  Combined odds: {slip.get('combined_odds', 'n/a')}",
         f"Odds tier: {slip.get('odds_tier', 'STANDARD_OR_UNCLASSIFIED')}",
         f"Market estimate band: {slip.get('market_estimate_band', 'NOT_CLASSIFIED')} (not independently calibrated)",
@@ -183,9 +183,9 @@ def _format_slip(slip, generated_at, booking=None):
 def _slip_fingerprint(slip):
     event_ids = [str(leg.get("event_id") or "") for leg in slip["legs"]]
     fixture_ids = sorted(_canonical_fixture_id(leg) for leg in slip["legs"])
-    if (len(event_ids) != 3 or not all(event_ids) or len(set(event_ids)) != 3
-            or len(fixture_ids) != 3 or len(set(fixture_ids)) != 3):
-        raise ValueError("Idempotency requires three distinct fixtures.")
+    if (len(event_ids) not in (2, 3) or not all(event_ids) or len(set(event_ids)) != len(event_ids)
+            or len(fixture_ids) != len(event_ids) or len(set(fixture_ids)) != len(fixture_ids)):
+        raise ValueError("Idempotency requires two or three distinct fixtures.")
     canonical = json.dumps(fixture_ids, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -205,8 +205,8 @@ def _load_ledger(path):
     if "version" not in data:
         for item in data["published"]:
             event_ids = item.get("event_ids") if isinstance(item, dict) else None
-            if (not isinstance(event_ids, list) or len(event_ids) != 3
-                    or len(set(map(str, event_ids))) != 3
+            if (not isinstance(event_ids, list) or len(event_ids) not in (2, 3)
+                    or len(set(map(str, event_ids))) != len(event_ids)
                     or not item.get("fingerprint")):
                 raise ValueError("Legacy Telegram ledger cannot be safely migrated; refusing to risk duplicates.")
         data["version"] = 1
@@ -611,7 +611,7 @@ def main():
             publishable = []
             for slip in slips:
                 legs = slip.get("legs") if isinstance(slip, dict) else None
-                if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
+                if not isinstance(legs, list) or len(legs) not in (2, 3) or slip.get("leg_count") != len(legs):
                     report["slips_rejected_not_three_legs"] += 1
                     continue
                 try:
@@ -641,7 +641,7 @@ def main():
             if not publishable:
                 if report["slips_skipped_duplicate"]:
                     message = (
-                        "Eligible three-leg proposal(s) were already published; duplicate "
+                        "Eligible two- or three-leg proposal(s) were already published; duplicate "
                         "protection prevented another message. No new slip was sent."
                     )
                 elif (
@@ -655,18 +655,18 @@ def main():
                         for status in ("sent", "unknown", "expired")
                     }
                     message = (
-                        "No new pending three-leg proposal is available. The rolling queue "
+                        "No new pending two- or three-leg proposal is available. The rolling queue "
                         f"contains {counts['sent']} sent, {counts['unknown']} uncertain, and "
                         f"{counts['expired']} expired item(s); no duplicate was sent."
                     )
                 else:
                     message = (
-                        "No proposal passed exact-three-leg, distinct-fixture, fresh-price "
+                        "No proposal passed the two-to-three-leg, distinct-fixture, fresh-price "
                         "and future-kickoff checks; nothing was published. "
                         f"Stale/missing price timestamps: {report['slips_rejected_stale_price']}; "
                         f"invalid fixture timing: {report['slips_rejected_invalid_timing']}."
                     )
-                report.update(status="no_qualifying_three_leg_slips", message=message)
+                report.update(status="no_qualifying_slips", message=message)
             else:
                 blocked_booking_keys = {"Manage Bet Codes": set(), "MyBetCode": set()}
                 cooldowns_path = Path(os.getenv(
@@ -792,7 +792,7 @@ def main():
                     if report["messages_sent"] >= max_messages:
                         break
                 if report["messages_sent"]:
-                    report.update(status="sent", message="Telegram confirmed each three-leg slip message.")
+                    report.update(status="sent", message="Telegram confirmed each two- or three-leg slip message.")
                 elif report["slips_skipped_fansport_unavailable"]:
                     report.update(
                         status="no_verified_booking_code",
@@ -813,7 +813,7 @@ def main():
             "| total:", report.get("daily_queue_total", 0),
         )
     print("Available:", report["slips_available"],
-          "| rejected:", report["slips_rejected_not_three_legs"],
+          "| rejected invalid leg count:", report["slips_rejected_not_three_legs"],
           "| sent:", report["messages_sent"])
     if report["status"] == "not_configured":
         raise SystemExit(report["message"])

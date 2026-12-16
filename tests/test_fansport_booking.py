@@ -488,3 +488,43 @@ def test_manage_bet_codes_maps_all_registered_sport_families():
 def test_manage_bet_codes_rejects_unknown_sport_instead_of_guessing():
     with pytest.raises(fb.FanSportBookingError, match="not configured"):
         fb._sport_key({"sport": "unknown sport"})
+
+
+
+def test_code_flow_accepts_two_legs_and_verifies_exact_count(monkeypatch):
+    slip = {"legs": sample_slip()["legs"][:2]}
+    calls = []
+
+    def fake_request(path, key, payload=None, timeout=25):
+        if path.startswith("/usage"):
+            return {"regular_credits": {"remaining": 5}, "api_credits": {"total_remaining": 0}}
+        if path == "/bookmakers":
+            return {"bookmakers": [
+                {"key": "fansport", "name": "FanSport", "countries": ["KE"], "supports_book": True, "supports_search": True, "supports_markets": True, "supports_resolve": True},
+            ]}
+        calls.append((path, payload))
+        if path == "/events/search":
+            leg = next(item for item in slip["legs"] if payload["queries"][0]["q"] == item["participant_a"] + " vs " + item["participant_b"])
+            index = slip["legs"].index(leg) + 1
+            market = "Over/Under" if leg["market"] == "totals" else "Moneyline"
+            outcome = "over" if leg["selection"] == "Over" else "home"
+            return {"results": [{"events": [{
+                "event_id": f"two-{index}", "home": leg["participant_a"], "away": leg["participant_b"],
+                "confidence": "exact", "bookable": True,
+                "markets": [{"canonical_market": market, "line": "2.5" if index == 1 else None,
+                    "outcomes": [{"canonical_outcome": outcome, "key": f"two-k{index}",
+                                  "odds": str(leg["odds"]), "available": True}]}],
+            }]}]}
+        if path == "/resolve":
+            assert len(payload["picks"]) == 2
+            return {"status": "ready", "plan_id": "two-plan", "summary": {"resolved": 2}}
+        if path == "/book":
+            return {"success": True, "verified": True, "code": "TWOLEG", "total_odds": "3.42"}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(fb, "_request", fake_request)
+    monkeypatch.setattr(fb, "_kenya_bookmaker_targets", lambda key: [("fansport", "FanSport")])
+    result = fb._create_code_for_bookmaker(slip, "test-key", "fansport", "FanSport")
+    assert result["verified"] is True
+    assert result["code"] == "TWOLEG"
+    assert len(calls[-2][1]["picks"]) == 2

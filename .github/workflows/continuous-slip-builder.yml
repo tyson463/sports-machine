@@ -295,10 +295,10 @@ jobs:
           from pathlib import Path
           data = json.loads(Path("automatic_multi_sport_slips.json").read_text())
           slips = data.get("slips", [])
-          invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
+          invalid = [s for s in slips if len(s.get("legs", [])) not in (2, 3) or s.get("leg_count") != len(s.get("legs", []))]
           if invalid:
-              raise SystemExit(f"Generator returned {len(invalid)} slip(s) that do not contain exactly three legs.")
-          print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible exact-three-leg proposal(s); public preview contains {len(slips)}.")
+              raise SystemExit(f"Generator returned {len(invalid)} slip(s) outside the two-to-three-leg policy.")
+          print(f"Generated and archived {data.get('total_eligible_slip_count', len(slips))} eligible two- or three-leg proposal(s); public preview contains {len(slips)}.")
           PY
 # Run the code-required football stream before the research fallback. This ensures a
 # failed/no-code research post cannot enter the shared duplicate ledger first.
@@ -384,9 +384,9 @@ jobs:
           from pathlib import Path
           data = json.loads(Path("football_booking_slips.json").read_text())
           slips = data.get("slips", [])
-          invalid = [s for s in slips if s.get("leg_count") != 3 or len(s.get("legs", [])) != 3]
+          invalid = [s for s in slips if len(s.get("legs", [])) not in (2, 3) or s.get("leg_count") != len(s.get("legs", []))]
           if invalid:
-              raise SystemExit("Local football generator returned a non-three-leg proposal.")
+              raise SystemExit("Local football generator returned a proposal outside the two-to-three-leg policy.")
           markets = sorted({leg.get("market") for slip in slips for leg in slip.get("legs", [])})
           print(f"Local football pool: {data.get('candidate_count', 0)} candidates; "
                 f"{data.get('eligible_slip_count', 0)} qualifying slips; markets used: {markets}.")
@@ -542,7 +542,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python telegram_slip_publisher.py
 
-      - name: Publish fresh, non-duplicate three-leg slips
+      - name: Publish fresh, non-duplicate two- or three-leg slips
         id: telegram_publish
         if: steps.credentials.outputs.configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
         env:
@@ -722,7 +722,7 @@ jobs:
             f"- Booking-code failures/skips: {report.get('slips_skipped_fansport_unavailable', 0)}",
             f"- Duplicate proposals skipped: {report.get('slips_skipped_duplicate', 0)}",
             "- Odds-provider requests: 0 (uses already-ingested data)",
-            "- Every published slip must contain exactly three distinct fixtures.",
+            "- Every published slip must contain two or three distinct fixtures.",
             "- Results are settled independently by the Sports Machine Slip Results workflow.",
           ]
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:

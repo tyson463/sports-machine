@@ -331,10 +331,10 @@ def _kenya_bookmaker_targets(api_key):
 
 
 def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
-    """Search each sport separately, resolve all three picks, then load-back verify."""
+    """Search each sport separately, resolve every pick, then load-back verify."""
     legs = slip.get("legs")
-    if not isinstance(legs, list) or len(legs) != 3:
-        raise FanSportBookingError("Booking-code creation requires exactly three slip legs.")
+    if not isinstance(legs, list) or len(legs) not in (2, 3):
+        raise FanSportBookingError("Booking-code creation requires two or three slip legs.")
 
     # Manage Bet Codes event search accepts one sport per request. Grouping avoids
     # silently searching basketball/tennis/etc as football in a mixed-sport slip.
@@ -402,8 +402,8 @@ def _create_code_for_bookmaker(slip, api_key, bookmaker_key, bookmaker_name):
         "accept_odds_change": False,
         "detail": "agent",
     })
-    if resolved.get("status") != "ready" or resolved.get("summary", {}).get("resolved") != 3:
-        raise FanSportBookingError(f"{bookmaker_name} could not resolve all three selections exactly.")
+    if resolved.get("status") != "ready" or resolved.get("summary", {}).get("resolved") != len(legs):
+        raise FanSportBookingError(f"{bookmaker_name} could not resolve all {len(legs)} selections exactly.")
 
     booked = _request("/book", api_key, {
         "bookmaker": bookmaker_key,

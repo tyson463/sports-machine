@@ -29,12 +29,28 @@ def test_formats_three_legs_with_sources_and_timestamps():
     assert message.count("Price sources: Book A, Book B, Book C") == 3
     assert "Combined odds: 2.8" in message
 
-def test_rejects_non_three_leg_slip():
-    import pytest
+def test_rejects_one_leg_slip():
     slip = sample_slip()
-    slip["leg_count"] = 2
-    with pytest.raises(ValueError, match="exactly three"):
+    slip["legs"] = slip["legs"][:1]
+    slip["leg_count"] = 1
+    with pytest.raises(ValueError, match="two or three"):
         _format_slip(slip, "2026-12-09T17:05:00Z")
+
+
+def test_formats_two_leg_slip_and_uses_two_fixture_identity():
+    slip = sample_slip()
+    slip["legs"] = slip["legs"][:2]
+    slip["leg_count"] = 2
+    message = _format_slip(slip, "2026-12-09T17:05:00Z")
+    assert "SPORTS MACHINE | 2-LEG SLIP" in message
+    assert message.count("vs") == 2
+    now = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"two-leg-event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=4)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    _validate_slip_for_publish(slip, now=now)
+    assert len(_slip_fingerprint(slip)) == 64
 
 
 def test_publish_validation_accepts_three_fresh_distinct_future_fixtures():
