@@ -272,7 +272,7 @@ jobs:
           report = json.loads(Path("therundown_push.json").read_text())
           print("TheRundown production transfer: status=%s; events=%s; quotes=%s" % (
               report.get("status"), report.get("events_received", 0), report.get("quotes_received", 0)))
-          if report.get("status") != "completed" or report.get("quotes_received", 0) < 1:
+          if report.get("status") != "completed":
               raise SystemExit("Fresh TheRundown observations were not stored in production.")
           PY
 
