@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 
 import httpx
@@ -167,7 +167,7 @@ def test_sync_uses_free_preflight_then_one_bounded_snapshot(tmp_path):
             return httpx.Response(200, json=_market_counts())
         assert request.url.params["affiliate_ids"] == "19,22,23"
         assert request.url.params["main_line"] == "true"
-        return httpx.Response(200, headers={"X-Datapoints": "42"}, json=_payload())
+        return httpx.Response(200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "42"}, json=_payload())
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     report = sync(
@@ -263,7 +263,7 @@ def test_budget_fallback_keeps_winner_market_when_three_markets_wont_fit(tmp_pat
         if "/markets/" in request.url.path:
             return httpx.Response(200, json=_market_counts())
         assert request.url.params["market_ids"] == "1"
-        return httpx.Response(200, headers={"X-Datapoints": "18"}, json=_payload())
+        return httpx.Response(200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "18"}, json=_payload())
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     usage_path = tmp_path / "usage.json"
@@ -320,3 +320,46 @@ def test_sync_core_set_refreshes_all_four_target_sports_then_fallback():
     assert report["quotes_received"] == 8
     assert report["data_points_billed"] == 40
     assert len(report["snapshots"]) == 4
+
+
+def test_snapshot_capture_time_uses_free_plan_observation_not_last_price_change():
+    payload = _payload()
+    old_update = "2026-12-16T08:00:00Z"
+    for market in payload["events"][0]["markets"]:
+        for participant in market["participants"]:
+            for line in participant["lines"]:
+                for price in line["prices"].values():
+                    price["updated_at"] = old_update
+    available_at = NOW - timedelta(minutes=5)
+    result = normalize_snapshot(
+        payload, sport_id=4, sport="basketball", competition_id="nba",
+        competition_name="NBA", fetched_at=available_at, now=NOW,
+    )
+    assert len(result["quotes"]) == 12
+    assert all(row["captured_at"] == available_at.isoformat() for row in result["quotes"])
+
+
+def test_sync_rejects_unconfirmed_paid_or_realtime_plan(tmp_path):
+    connection = connect(":memory:")
+    def handler(request):
+        if "/markets/" in request.url.path:
+            return httpx.Response(200, json=_market_counts())
+        return httpx.Response(
+            200,
+            headers={"X-Data-Delay-Seconds": "0", "X-Datapoints": "42"},
+            json=_payload(),
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, client=client, usage_path=tmp_path / "usage.json",
+        sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "free_plan_delay_not_confirmed"
+    assert report["data_delay_seconds"] == 0
+    assert report["events_inserted"] == 0
+    assert report["quotes_inserted"] == 0
+    assert list_market_quotes(connection, "therundown:4:event-1", include_payload=False) == []
+    client.close()
+    connection.close()
