@@ -688,7 +688,7 @@ def build_multi_sport_slips(
             if estimated_expected_value < MIN_SLIP_EXPECTED_VALUE:
                 continue
             slip_sports = sorted({item["sport"] for item in legs})
-            if len(selected_sports) > 1 and len({item["sport"] for item in candidates}) > 1 and len(slip_sports) < 2:
+            if len(selected_sports) > 1 and len({item["sport"] for item in slip_candidates}) > 1 and len(slip_sports) < 2:
                 continue
             if combined_odds < 3.50:
                 odds_tier = "LOWER_ODDS"
