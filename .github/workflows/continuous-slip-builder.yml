@@ -475,7 +475,7 @@ jobs:
           ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true')) && '10' || '1' }}
-          MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"
+          MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
           SLIPS_JSON: automatic_multi_sport_slips.json
           DAILY_SLIP_QUEUE_ENABLED: "true"
           DAILY_SLIP_QUEUE_JSON: daily_slip_queue.json
@@ -501,7 +501,7 @@ jobs:
           ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true')) && '10' || '1' }}
-          MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "10"
+          MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
           SLIPS_JSON: automatic_multi_sport_slips.json
           TELEGRAM_DELIVERY_REPORT: telegram_slip_delivery.json
           GITHUB_RUN_ID: ${{ github.run_id }}
@@ -652,6 +652,9 @@ jobs:
             telegram_slip_delivery.json
             football_booking_slips.json
             football_booking_delivery.json
+            therundown_sync.json
+            therundown_push.json
+            therundown_usage.json
             daily_slip_queue.json
             pinnfeed_refresh.json
           if-no-files-found: warn
