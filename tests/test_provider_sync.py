@@ -268,8 +268,9 @@ def test_continuous_publisher_requires_manual_booking_credit_approval_and_fresh_
     assert "type: boolean" in input_block
     assert "default: false" in input_block
     assert workflow.count("ATTEMPT_BOOKING_CODE:") == 2
-    assert workflow.count("vars.ENABLE_AUTOMATIC_BOOKING_CODES == 'true'") == 2
-    assert workflow.count("inputs.attempt_booking_code == true") >= 2
+    assert "vars.ENABLE_AUTOMATIC_BOOKING_CODES" not in workflow
+    assert workflow.count("github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true") == 2
+    assert "github.event_name == 'workflow_run' ||" not in workflow
     assert 'SPORTYBET_DIRECT_BOOKING_ENABLED: "false"' in workflow
     assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
     assert workflow.count("MAX_TELEGRAM_MESSAGES_PER_RUN:") == 2
@@ -289,7 +290,7 @@ def test_one_shot_and_retry_booking_workflows_require_manual_credit_approval():
         assert 'MAX_QUOTE_AGE_MINUTES: "15"' in workflow
     one_shot = (root / "one-shot-booking-code.yml").read_text(encoding="utf-8")
     retry_workflow = (root / "retry-booking-from-candidate-artifact.yml").read_text(encoding="utf-8")
-    assert "default: true" in one_shot
+    assert "default: false" in one_shot
     assert "default: false" in retry_workflow
     retry = (root / "retry-booking-from-candidate-artifact.yml").read_text(encoding="utf-8")
     assert "run-id: ${{ inputs.candidate_run_id }}" in retry
