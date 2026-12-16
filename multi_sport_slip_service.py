@@ -35,7 +35,7 @@ MAX_COMBINED_ODDS = 20.00
 # Evaluate both two-leg and three-leg structures. Two-leg slips reduce
 # compounded leg exposure; neither structure is considered superior until
 # settled, out-of-sample slip results establish that.
-MIN_LEGS = 2
+MIN_LEGS = 3
 MAX_LEGS = 3
 MAX_SLIPS = 10
 # Evaluate the full combination space for typical daily candidate pools.
@@ -471,15 +471,30 @@ def build_multi_sport_slips(
             raise ValueError("unknown supported markets: " + ", ".join(sorted(unknown_markets)))
         grouped = {key: value for key, value in grouped.items() if key[2] in allowed}
     raw_candidates = []
+    candidate_diagnostics = {
+        sport: {
+            "fresh_quote_groups": 0,
+            "groups_with_matching_event": 0,
+            "groups_without_matching_event": 0,
+            "groups_meeting_bookmaker_count": 0,
+            "groups_producing_candidate": 0,
+            "groups_rejected_or_incomplete": 0,
+        }
+        for sport in sorted(selected_sports)
+    }
     for (event_id, sport, market, point), books in grouped.items():
         if sport not in selected_sports:
             continue
+        diagnostic = candidate_diagnostics[sport]
+        diagnostic["fresh_quote_groups"] += 1
         matching = [
             event for key, event in event_map.items()
             if key[0] == event_id and key[1] == sport
         ]
         if not matching:
+            diagnostic["groups_without_matching_event"] += 1
             continue
+        diagnostic["groups_with_matching_event"] += 1
         event = matching[-1]
         if sport == "football":
             region = str(COMPETITIONS.get(event["competition_id"], {}).get("region", "")).casefold()
@@ -494,13 +509,18 @@ def build_multi_sport_slips(
         if (sport == "football" and min_bookmakers == MIN_BOOKMAKERS
                 and KENYA_TWO_BOOKMAKER_PAIR.issubset(available_books)):
             sport_minimum = 2
+        if len(available_books) >= sport_minimum:
+            diagnostic["groups_meeting_bookmaker_count"] += 1
         reference_1x2 = grouped.get((event_id, sport, "1x2", ""), {}) if market in DOUBLE_CHANCE_MARKETS else None
         candidate = _candidate(
             event, market, point, books, now, sport_minimum,
             reference_1x2=reference_1x2,
         )
         if candidate:
+            diagnostic["groups_producing_candidate"] += 1
             raw_candidates.append(candidate)
+        else:
+            diagnostic["groups_rejected_or_incomplete"] += 1
 
     # Retain distinct qualifying markets as alternatives in the candidate pool.
     # A slip may still use only one market per fixture because joint market
@@ -710,6 +730,7 @@ def build_multi_sport_slips(
             "match_intensity": "only scored when explicit evidence fields are present; otherwise NOT_ASSESSED",
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
+            "candidate_diagnostics": candidate_diagnostics,
             "leg_structure_policy": "two_and_three_leg_structures_are_compared; no_claim_of_superiority_without_settled_out_of_sample_results",
             "unique_fixtures_across_slips": True,
             "same_event_multi_market_enabled": False,
