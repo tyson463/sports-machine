@@ -17,6 +17,7 @@ import httpx
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
 from sports_market_store import connect, record_event, record_market_quote
+from event_identity import canonical_event_id
 
 
 PROVIDER = "therundown"
