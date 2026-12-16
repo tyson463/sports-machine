@@ -3,9 +3,9 @@
 One sport snapshot per run. A zero-datapoint market-count preflight estimates
 usage before the billed snapshot. The free-plan budgets are deliberately capped
 below the published hard limits. Only source-updated, open main-line prices are
-accepted; undated prices are never relabelled as fresh.
+accepted; capture time reflects the delayed snapshot's data-availability time.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import calendar
 import json
 import math
