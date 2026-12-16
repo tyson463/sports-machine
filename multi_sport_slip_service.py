@@ -520,7 +520,8 @@ def build_multi_sport_slips(
             diagnostic["groups_with_three_or_more_bookmakers"] += 1
         if bookmaker_count >= sport_minimum:
             diagnostic["groups_meeting_bookmaker_count"] += 1
-        elif len(diagnostic["sample_incomplete_groups"]) < 5:
+        elif (len(diagnostic["sample_incomplete_groups"]) < 10
+              and not any(sample["event_id"] == event_id for sample in diagnostic["sample_incomplete_groups"])):
             diagnostic["sample_incomplete_groups"].append({
                 "event_id": event_id,
                 "competition_id": event.get("competition_id"),
