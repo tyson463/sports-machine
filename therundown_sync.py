@@ -203,6 +203,9 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
         for market in item.get("markets") or []:
             if not isinstance(market, dict):
                 continue
+            period_id = market.get("period_id")
+            if period_id not in (None, 0, "0"):
+                continue
             market_id = str(market.get("market_id"))
             internal_market = market_map.get(market_id)
             if internal_market is None:
