@@ -14,6 +14,7 @@ on:
   # Verify free PinnFeed fallback after the Render safety gate deploy.
   # Verify the four-snapshot core refresh path.
   # Validate five-minute Free-plan quote timestamps.
+  # Recheck all target sports after the all-sports bet365 transfer.
   push:
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
