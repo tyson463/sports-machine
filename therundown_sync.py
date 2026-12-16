@@ -414,7 +414,7 @@ def _paced_daily_budget(now, usage):
 
 
 def sync(*, connection=None, api_key=None, now=None, run_number=None,
-         sport_id=None, client=None, usage_path=None, sleep_fn=time.sleep):
+         sport_id=None, market_ids=None, client=None, usage_path=None, sleep_fn=time.sleep):
     api_key = (api_key or os.getenv("THERUNDOWN_API_KEY", "")).strip()
     now = now or datetime.now(timezone.utc)
     usage_path = usage_path or os.getenv("THERUNDOWN_USAGE_FILE", "therundown_usage.json")
@@ -459,10 +459,13 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
         start_index = int(usage.get("next_rotation_index", 0)) % CORE_ROTATION_COUNT
         scan_all = True
 
-    requested_market_ids = [
-        item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
-        if item.strip()
-    ]
+    requested_market_ids = (
+        [str(item).strip() for item in market_ids if str(item).strip()]
+        if market_ids is not None else [
+            item.strip() for item in os.getenv("THERUNDOWN_MARKET_IDS", "1,2,3").split(",")
+            if item.strip()
+        ]
+    )
     affiliate_ids = os.getenv("THERUNDOWN_AFFILIATE_IDS", "19,22,23")
     owns_client = client is None
     http = client or httpx.Client(timeout=20.0)
@@ -705,7 +708,11 @@ def sync_core_set(*, sync_fn=None, now=None):
     slot = (now.hour * 60 + now.minute) // 15
     sport_id = _core_sport_for_slot(slot)
     selected = next(row for row in SPORT_ROTATION if row[0] == sport_id)
-    report = sync_fn(sport_id=sport_id)
+    # Market 3 is totals; tennis uses market 1 (match winner). This avoids
+    # spending the single-snapshot budget on football 1X2, which is retired
+    # from automatic slips, while keeping totals available across team sports.
+    market_ids = ["1"] if selected[1] == "tennis" else ["3"]
+    report = sync_fn(sport_id=sport_id, market_ids=market_ids)
     snapshot = dict(report)
     sum_keys = (
         "sports_checked", "requests_made", "data_points_billed",
