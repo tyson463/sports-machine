@@ -456,6 +456,40 @@ def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
     assert "no_minimum_two_percent_price_shopping_edge" in candidate["slip_exclusion_reasons"]
 
 
+def test_price_edge_uses_two_other_books_not_the_best_price_book(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    observed = now.isoformat()
+    record_event(db, {
+        "event_id": "leave-one-out-edge", "competition_id": "nba",
+        "sport": "basketball",
+        "start_time": (now + timedelta(hours=5)).isoformat(),
+        "home_or_player_a": "Boston", "away_or_player_b": "New York",
+        "status": "scheduled", "provider": "test", "source_observed_at": observed,
+    })
+    prices = {
+        "best_price_book": [("Boston", 1.6), ("New York", 1.9)],
+        "reference_book_1": [("Boston", 4.0), ("New York", 1.4)],
+        "reference_book_2": [("Boston", 4.0), ("New York", 1.4)],
+    }
+    for bookmaker, selections in prices.items():
+        for selection, odds in selections:
+            record_market_quote(db, {
+                "event_id": "leave-one-out-edge", "competition_id": "nba",
+                "sport": "basketball", "market": "moneyline",
+                "selection": selection, "odds": odds, "provider": "test",
+                "bookmaker": bookmaker, "captured_at": observed,
+            })
+
+    result = build_multi_sport_slips(db, now=now)
+    candidate = result["candidate_pool"][0]
+    assert candidate["selection"] == "New York"
+    assert candidate["best_price_bookmaker"] == "best_price_book"
+    assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_no_vig_consensus"
+    assert candidate["price_reference_bookmakers"] == ["reference_book_1", "reference_book_2"]
+    assert candidate["market_price_edge"] >= 0.02
+    assert candidate["slip_eligible"] is True
+
+
 def test_allowed_market_filter_limits_candidate_pool_to_booker_supported_markets(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="market-filter-1", sport="football", competition="eng_premier_league",
