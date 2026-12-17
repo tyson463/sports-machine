@@ -244,7 +244,7 @@ def _candidate(
     else:
         required = {"yes", "no"}
 
-    by_book = []
+    by_book = {}
     prices = defaultdict(list)
     price_timestamps = defaultdict(list)
     accepted = []
@@ -278,11 +278,11 @@ def _candidate(
             if total <= 0:
                 continue
             p_a, p_b, p_draw = (value / total for value in inverse)
-            by_book.append({
+            by_book[bookmaker] = {
                 "1X": p_a + p_draw,
                 "12": p_a + p_b,
                 "X2": p_draw + p_b,
-            })
+            }
         else:
             if (max(stamps) - min(stamps)).total_seconds() > MAX_BOOKMAKER_SNAPSHOT_SPREAD_MINUTES * 60:
                 continue
@@ -290,7 +290,7 @@ def _candidate(
             total = sum(inverse)
             if total <= 0:
                 continue
-            by_book.append({name: value / total for name, value in zip(sorted(required), inverse)})
+            by_book[bookmaker] = {name: value / total for name, value in zip(sorted(required), inverse)}
 
         for name, item in outcomes.items():
             if name in required:
@@ -301,7 +301,7 @@ def _candidate(
     if len(accepted) < min_bookmakers:
         return None
     consensus = {
-        name: statistics.mean(book[name] for book in by_book)
+        name: statistics.mean(book[name] for book in by_book.values())
         for name in sorted(required)
     }
     chosen = max(consensus, key=consensus.get)
@@ -320,7 +320,23 @@ def _candidate(
     odds, best_bookmaker = best_price
     if probability < MIN_MARKET_PROBABILITY or not MIN_LEG_ODDS <= odds <= MAX_LEG_ODDS:
         return None
-    market_price_edge = probability * odds - 1.0
+    # Compare the best price with a reference probability that excludes
+    # the bookmaker offering that price, avoiding self-referential pricing.
+    # Two-book Kenya consensus remains supported but cannot provide a
+    # leave-one-out reference with two independent books.
+    reference_books = {
+        bookmaker: values for bookmaker, values in by_book.items()
+        if bookmaker != _norm(best_bookmaker)
+    }
+    if len(reference_books) >= 2:
+        price_reference_probability = statistics.mean(
+            values[chosen] for values in reference_books.values()
+        )
+        price_edge_method = "leave_best_price_bookmaker_out_no_vig_consensus"
+    else:
+        price_reference_probability = probability
+        price_edge_method = "full_no_vig_consensus_two_book_verified_pair"
+    market_price_edge = price_reference_probability * odds - 1.0
     if probability >= 0.70:
         market_consensus_band = "HIGH"
     elif probability >= 0.55:
@@ -368,6 +384,9 @@ def _candidate(
         "median_market_odds": round(median_odds, 4),
         "best_price_bookmaker": best_bookmaker,
         "market_price_edge": round(market_price_edge, 6),
+        "price_reference_probability": round(price_reference_probability, 6),
+        "price_edge_method": price_edge_method,
+        "price_reference_bookmakers": sorted(reference_books),
         "price_value_signal": "POSITIVE_PRICE_EDGE" if market_price_edge >= 0.02 else "NO_CLEAR_PRICE_EDGE",
         "market_consensus_band": market_consensus_band,
         "price_checked_at": max(price_timestamps[chosen]).isoformat(),
