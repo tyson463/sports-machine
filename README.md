@@ -1,10 +1,10 @@
 # Sports Machine
 
-A football-first intelligence platform for investigating fixtures, evaluating match risk, producing predictions, and learning from verified outcomes.
+A multi-sport market-intelligence platform with a football-first analysis pipeline. It ingests fixture and bookmaker data, compares market prices, tracks price movement, explains data quality, and produces proposals only when the configured evidence gates are met.
 
 ## Current status
 
-Development in progress. The repository contains a working Python prediction pipeline and automated tests. It is not yet a complete or production-validated football intelligence platform.
+The live platform has multi-sport provider ingestion and descriptive market comparison. Bookmaker-implied probabilities are not independent predictions. The cross-sport model registry has no validated models yet, so the new event-intelligence API explicitly reports predictions as unavailable until a sport/competition/market model passes chronological out-of-sample validation. Automated bet placement remains disabled.
 
 ## Current pipeline
 
@@ -79,6 +79,22 @@ uvicorn main:app --reload
 - `GET /dashboard` — mobile-friendly multi-sport proposal dashboard with refresh, shortlist, candidate pool, and filter provenance
 - `GET /sports/data/health` — inspect persisted event and odds storage health
 - `GET /sports/data/coverage` — inspect observed provider coverage by competition
+- `GET /sports/intelligence/events` — list upcoming/live fixtures with fresh bookmaker coverage, best prices, price movement, and market-implied consensus where safely calculable
+- `GET /sports/intelligence/events/{event_id}` — inspect one event's market intelligence and data-quality diagnostics
+
+
+## Event-level market intelligence
+
+The event-intelligence endpoints are descriptive market analysis, not a prediction engine. They report the latest event source, fresh/stale quote counts, complete bookmaker snapshots, best available prices, best-price advantage versus the median, and recent movement by bookmaker. No-vig probabilities are shown only when the outcome structure is safely normalizable and at least two complete bookmakers are available.
+
+Overlapping double-chance markets, push-prone integer totals, incomplete outcome sets, stale quotes, and unsupported settlement structures are not presented as calibrated probabilities. The response always identifies the prediction status as unavailable/unvalidated until a model is registered and passes chronological out-of-sample validation.
+
+Example:
+
+```text
+GET /sports/intelligence/events?sport=football&horizon_hours=72&max_quote_age_minutes=15&limit=50
+GET /sports/intelligence/events/{event_id}
+```
 
 ## Data licensing and production readiness
 
