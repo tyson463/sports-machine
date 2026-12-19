@@ -57,6 +57,44 @@ def _parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
+def _unmatched_reason(score_event, local_events, competition_id):
+    scores = score_event.get("scores")
+    if not isinstance(scores, list) or len(scores) != 2:
+        return "invalid_score_payload"
+    try:
+        int(scores[0]["score"])
+        int(scores[1]["score"])
+    except (KeyError, TypeError, ValueError, IndexError):
+        return "invalid_score_payload"
+    home = str(score_event.get("home_team") or "").strip()
+    away = str(score_event.get("away_team") or "").strip()
+    if not home or not away:
+        return "missing_team_names"
+    kickoff = _parse_time(score_event.get("commence_time"))
+    if kickoff is None:
+        return "missing_kickoff"
+    pair = {_team_key(home), _team_key(away)}
+    same_pair = []
+    for item in local_events:
+        if item.get("competition_id") != competition_id:
+            continue
+        event = item.get("event") or {}
+        if {_team_key(event.get("participant_a", "")), _team_key(event.get("participant_b", ""))} == pair:
+            same_pair.append(item)
+    if not same_pair:
+        return "no_local_team_pair"
+    within_window = []
+    for item in same_pair:
+        local_start = _parse_time((item.get("event") or {}).get("start_time"))
+        if local_start and abs(local_start - kickoff) <= timedelta(hours=6):
+            within_window.append(item)
+    if not within_window:
+        return "kickoff_outside_6h"
+    if len(within_window) > 1:
+        return "ambiguous_local_fixtures"
+    return "score_orientation_or_identity_mismatch"
+
+
 def match_score_event(score_event, local_events, competition_id, sport):
     """Return one unambiguous local event and match method, or None."""
     if not isinstance(score_event, dict) or score_event.get("completed") is not True:
@@ -140,10 +178,10 @@ def build_result_observation(score_event, local_match, method, home_score, away_
     }
 
 
-def collect_result_observations(local_events, *, days_back=3, now=None, score_fetcher=fetch_espn_scores, client=None):
+def collect_result_observations(local_events, *, days_back=7, now=None, score_fetcher=fetch_espn_scores, client=None):
     """Fetch mapped ESPN scoreboards and match completed scores to stored fixtures."""
-    if isinstance(days_back, bool) or not isinstance(days_back, int) or not 1 <= days_back <= 3:
-        raise ValueError("days_back must be between 1 and 3")
+    if isinstance(days_back, bool) or not isinstance(days_back, int) or not 1 <= days_back <= 7:
+        raise ValueError("days_back must be between 1 and 7")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
@@ -168,6 +206,8 @@ def collect_result_observations(local_events, *, days_back=3, now=None, score_fe
         "matched_results": 0,
         "unmatched_completed": 0,
         "ambiguous_or_invalid": 0,
+        "unmatched_by_reason": {},
+        "unmatched_samples": [],
         "provider_errors": [],
     }
     for competition_id, group in sorted(by_competition.items()):
@@ -197,6 +237,23 @@ def collect_result_observations(local_events, *, days_back=3, now=None, score_fe
             )
             if match is None:
                 report["unmatched_completed"] += 1
+                reason = _unmatched_reason(score_event, group["events"], competition_id)
+                report["unmatched_by_reason"][reason] = report["unmatched_by_reason"].get(reason, 0) + 1
+                if reason in {
+                    "invalid_score_payload", "missing_team_names", "missing_kickoff",
+                    "ambiguous_local_fixtures", "score_orientation_or_identity_mismatch",
+                }:
+                    report["ambiguous_or_invalid"] += 1
+                if len(report["unmatched_samples"]) < 20:
+                    report["unmatched_samples"].append({
+                        "competition_id": competition_id,
+                        "sport_key": group["sport_key"],
+                        "provider_event_id": str(score_event.get("id") or ""),
+                        "home_team": score_event.get("home_team"),
+                        "away_team": score_event.get("away_team"),
+                        "commence_time": score_event.get("commence_time"),
+                        "reason": reason,
+                    })
                 continue
             local_match, method, home_score, away_score, home, away = match
             result = build_result_observation(
@@ -220,7 +277,7 @@ def collect_result_observations(local_events, *, days_back=3, now=None, score_fe
     return list(unique.values()), report
 
 
-def ingest_results(*, api_url, token, days_back=3, now=None, client=None, score_fetcher=fetch_espn_scores):
+def ingest_results(*, api_url, token, days_back=7, now=None, client=None, score_fetcher=fetch_espn_scores):
     """Discover recent fixtures, fetch completed ESPN scores, and ingest them in bounded batches."""
     if not api_url or not token:
         raise ValueError("SPORTS_MACHINE_API_URL and SPORTS_MACHINE_INGEST_TOKEN are required")
@@ -239,7 +296,7 @@ def ingest_results(*, api_url, token, days_back=3, now=None, client=None, score_
             try:
                 response = client.get(
                     f"{base}/sports/data/results/candidates",
-                    params={"days_back": days_back, "limit": 2000},
+                    params={"days_back": days_back, "limit": 5000},
                     headers=headers,
                     timeout=30.0,
                 )
@@ -302,7 +359,7 @@ def main():
     api_url = os.getenv("SPORTS_MACHINE_API_URL", "").strip()
     token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "").strip()
     try:
-        report = ingest_results(api_url=api_url, token=token, days_back=3)
+        report = ingest_results(api_url=api_url, token=token, days_back=7)
     except Exception as error:
         print(json.dumps({"status": "error", "error": str(error)}, indent=2))
         return 1

@@ -101,8 +101,8 @@ def fetch_espn_scores(*, sport_key, days_from=3, now=None, client=None):
     candidates = ESPN_LEAGUES.get(str(sport_key).strip())
     if not candidates:
         raise ESPNScoreFeedError(f"No ESPN scoreboard mapping for {sport_key!r}.")
-    if isinstance(days_from, bool) or not isinstance(days_from, int) or not 1 <= days_from <= 3:
-        raise ValueError("days_from must be an integer between 1 and 3")
+    if isinstance(days_from, bool) or not isinstance(days_from, int) or not 1 <= days_from <= 7:
+        raise ValueError("days_from must be an integer between 1 and 7")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")

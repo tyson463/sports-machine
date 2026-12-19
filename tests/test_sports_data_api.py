@@ -354,7 +354,13 @@ def test_result_candidate_api_returns_recent_completed_fixture_candidates(tmp_pa
     assert response.status_code == 200
     assert response.json()["total_events"] == 1
     assert response.json()["events"][0]["event_id"] == "recent-score-candidate"
+    seven_day_response = client.get(
+        "/sports/data/results/candidates?days_back=7&limit=5000",
+        headers={"Authorization": "Bearer candidate-secret"},
+    )
+    assert seven_day_response.status_code == 200
+    assert seven_day_response.json()["total_events"] == 1
     assert client.get(
-        "/sports/data/results/candidates?days_back=4",
+        "/sports/data/results/candidates?days_back=8",
         headers={"Authorization": "Bearer candidate-secret"},
     ).status_code == 422

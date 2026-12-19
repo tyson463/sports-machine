@@ -130,7 +130,7 @@ This is an assessment contract, not a connected live feed: `provider_connected` 
 
 ## Multi-sport result ingestion
 
-The `sports_results_ingest.py` job discovers recently completed Sports Machine fixtures, fetches ESPN scoreboards for mapped competitions, and records final scores only when the provider event matches a known fixture by canonical event ID or an exact team pair within six hours of kickoff. Ambiguous matches are skipped rather than guessed. The scheduled workflow runs every six hours and after a successful production image build.
+The `sports_results_ingest.py` job discovers fixtures from a seven-day rolling window (up to 5,000 recent event observations), fetches ESPN scoreboards for mapped competitions, and records final scores only when the provider event matches a known fixture by canonical event ID or an exact team pair within six hours of kickoff. Ambiguous matches are skipped rather than guessed. Each report includes unmatched samples and reason counts so provider naming gaps can be audited. The scheduled workflow runs every six hours and after a successful production image build.
 
 Initial ESPN result coverage includes mapped football competitions, NBA/WNBA, EuroLeague and NCAA basketball, NHL, MLB and NFL. ATP/WTA tennis and other competitions without a supported ESPN scoreboard mapping remain outside this first result-ingestion phase. Inspect coverage with `GET /sports/data/results/coverage` and one event with `GET /sports/data/results/{event_id}`.
 

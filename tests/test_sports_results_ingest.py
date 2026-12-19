@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from event_identity import canonical_event_id
 from sports_results_ingest import (
     build_result_observation,
@@ -100,6 +102,8 @@ def test_collect_result_observations_only_returns_completed_matched_scores():
     assert report["completed_score_events"] == 2
     assert report["matched_results"] == 1
     assert report["unmatched_completed"] == 1
+    assert report["unmatched_by_reason"]["no_local_team_pair"] == 1
+    assert report["unmatched_samples"][0]["reason"] == "no_local_team_pair"
 
 
 def test_result_ingest_posts_matched_scores_to_authenticated_api():
@@ -158,3 +162,9 @@ def test_result_ingest_workflow_runs_periodically_after_main_image_build():
     assert "branches: [main]" in workflow
     assert "sports_results_ingest.py" in workflow
     assert "sports-machine-result-ingest" in workflow
+
+
+def test_result_collection_rejects_backfill_horizons_over_seven_days():
+    from sports_results_ingest import collect_result_observations
+    with pytest.raises(ValueError, match="between 1 and 7"):
+        collect_result_observations([], days_back=8, now=NOW)
