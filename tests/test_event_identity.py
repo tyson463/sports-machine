@@ -118,3 +118,39 @@ def test_nhl_bookmaker_abbreviations_share_canonical_fixture_ids():
             "2026-12-17T00:30:00+00:00",
         )
         assert first == second, (canonical, bookmaker)
+
+
+def test_kenya_bookmaker_football_aliases_share_canonical_fixture_ids():
+    pairs = [
+        ("Sassuolo", "Sassuolo Calcio"),
+        ("Parma", "Parma Calcio"),
+        ("Mainz", "FSV Mainz"),
+        ("Cologne", "1. FC Cologne"),
+        ("Bournemouth", "AFC Bournemouth"),
+        ("Valencia", "Valencia CF"),
+        ("Espanyol", "Espanyol Barcelona"),
+        ("Liverpool", "Liverpool FC"),
+        ("Tottenham", "Tottenham Hotspur"),
+        ("Osasuna", "CA Osasuna"),
+        ("Villarreal", "Villarreal CF"),
+        ("Barcelona", "FC Barcelona"),
+        ("Real Sociedad", "Real Sociedad San Sebastian"),
+        ("Fiorentina", "ACF Fiorentina"),
+        ("Bologna", "Bologna FC"),
+        ("Brighton", "Brighton & Hove Albion"),
+        ("Venezia", "Venezia FC"),
+        ("Monza", "AC Monza"),
+        ("Freiburg", "SC Freiburg"),
+        ("Stuttgart", "VfB Stuttgart"),
+        ("Celta", "RC Celta de Vigo"),
+    ]
+    for canonical, bookmaker in pairs:
+        first = canonical_event_id(
+            "football", "alias_test", canonical, "Opponent",
+            "2026-12-19T14:00:00+00:00",
+        )
+        second = canonical_event_id(
+            "football", "alias_test", bookmaker, "Opponent",
+            "2026-12-19T14:07:00+00:00",
+        )
+        assert first == second, (canonical, bookmaker)
