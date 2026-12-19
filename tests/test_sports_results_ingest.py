@@ -71,7 +71,7 @@ def test_result_observation_orients_scores_to_local_participant_order():
     assert result["score_a"] == 100
     assert result["score_b"] == 110
     assert result["outcome"] == "b"
-    assert result["match_method"] == "team_pair_and_kickoff"
+    assert result["match_method"] == "canonical_event_id"
 
 
 def test_result_matching_rejects_ambiguous_or_unfinished_events():
@@ -204,3 +204,21 @@ def test_result_ingest_retries_legacy_validation_response_during_api_rollout(mon
     assert client.calls == 2
     assert report["status"] == "completed"
     assert report["candidate_events"] == 0
+
+
+def test_reversed_canonical_id_wins_over_duplicate_provider_event_id():
+    canonical_local = _local_event(
+        participant_a="ORL Magic", participant_b="ATL Hawks",
+    )
+    duplicate_provider_event = dict(canonical_local)
+    duplicate_provider_event["event_id"] = "sportybet:sr:match:72221484"
+
+    matched = match_score_event(
+        _score_event(),
+        [duplicate_provider_event, canonical_local],
+        "nba",
+        "basketball",
+    )
+    assert matched is not None
+    assert matched[0]["event_id"] == canonical_local["event_id"]
+    assert matched[1] == "canonical_event_id"
