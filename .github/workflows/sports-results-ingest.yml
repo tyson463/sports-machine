@@ -69,6 +69,7 @@ jobs:
                   f"\n- Inserted results: {report.get('results_inserted', 0)}"
                   f"\n- Replayed results: {report.get('results_replayed', 0)}"
                   f"\n- Unmatched completed scores: {report.get('unmatched_completed', 0)}"
+                  f"\n- Unmatched reasons: {report.get('unmatched_by_reason', {})}"
                   f"\n- Provider errors: {len(report.get('provider_errors', []))}\n"
               )
           PY
