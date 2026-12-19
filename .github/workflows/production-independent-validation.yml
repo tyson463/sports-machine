@@ -16,7 +16,7 @@ jobs:
   fetch-report:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Capture competition-scoped walk-forward metrics
         env:
@@ -32,7 +32,7 @@ jobs:
 
           base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
 
-          def fetch_json(url, *, timeout=60, attempts=3):
+          def fetch_json(url, *, timeout=150, attempts=3):
               last_error = None
               for attempt in range(attempts):
                   try:
@@ -50,7 +50,7 @@ jobs:
 
           # Wake/check the service before the heavier historical queries.
           fetch_json(base + "/health", timeout=30, attempts=5)
-          coverage = fetch_json(base + "/sports/data/results/coverage", timeout=90, attempts=3)
+          coverage = fetch_json(base + "/sports/data/results/coverage", timeout=150, attempts=3)
           with open("results-coverage.json", "w", encoding="utf-8") as handle:
               json.dump(coverage, handle, indent=2, sort_keys=True)
 
@@ -81,7 +81,7 @@ jobs:
                   "limit_per_competition": 5000,
               })
               try:
-                  item = fetch_json(url, timeout=90, attempts=2)
+                  item = fetch_json(url, timeout=150, attempts=3)
                   report["reports"][competition_id] = {
                       "sport_filter": item.get("sport_filter"),
                       "competition_filter": item.get("competition_filter"),
