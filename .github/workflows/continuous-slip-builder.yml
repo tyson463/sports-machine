@@ -4,11 +4,6 @@ on:
   # Daily EAT midnight refresh: SportyBet and TheRundown, then slip generation.
   schedule:
     - cron: "5 21 * * *"
-  # A single controlled run when this workflow's own authorization wiring changes.
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/continuous-slip-builder.yml'
   # Manual runs remain available for controlled recovery and testing.
   workflow_dispatch:
     inputs:
@@ -47,7 +42,7 @@ concurrency:
 
 jobs:
   build-and-publish:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -426,6 +421,49 @@ jobs:
               print(event_id, "quotes=", data.get("quote_count"), "providers=", data.get("providers"), "bookmakers=", data.get("bookmakers"), "error=", data.get("error"))
           PY
 
+      - name: Capture event-level market intelligence
+        id: event_intelligence
+        continue-on-error: true
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+        shell: bash
+        run: |
+          set -u
+          api="${SPORTS_MACHINE_API_URL%/}"
+          if ! curl --fail --silent --show-error --connect-timeout 8 --max-time 90 --retry 3 --retry-delay 3 \
+            "$api/sports/intelligence/events?horizon_hours=72&max_quote_age_minutes=15&limit=25" \
+            -o sports_event_intelligence.json; then
+            echo "Event intelligence endpoint unavailable; slip generation will continue." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("sports_event_intelligence.json").read_text())
+          events = report.get("events")
+          if not isinstance(events, list):
+              raise SystemExit("Event intelligence response has no events list.")
+          fresh = sum(1 for event in events if event.get("data_quality", {}).get("fresh_quote_count", 0) > 0)
+          markets = sum(len(event.get("markets", [])) for event in events)
+          complete = sum(
+              1 for event in events for market in event.get("markets", [])
+              if market.get("complete_bookmaker_count", 0) >= 2
+          )
+          print(f"Events analyzed: {len(events)}")
+          print(f"Events with fresh prices: {fresh}")
+          print(f"Market groups analyzed: {markets}")
+          print(f"Market groups with at least two complete books: {complete}")
+          print("Predictions remain unavailable unless a validated model is registered.")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  f"\n### Event market intelligence\n- Events analyzed: {len(events)}"
+                  f"\n- Events with fresh prices: {fresh}"
+                  f"\n- Market groups analyzed: {markets}"
+                  f"\n- Groups with at least two complete books: {complete}"
+                  "\n- Forecast status: unavailable until validated models are registered.\n"
+              )
+          PY
+
       - name: Ensure safe proposal input when production data is unavailable
         if: always()
         shell: bash
@@ -710,5 +748,6 @@ jobs:
             therundown_push.json
             therundown_usage.json
             daily_slip_queue.json
+            sports_event_intelligence.json
           if-no-files-found: warn
           retention-days: 30

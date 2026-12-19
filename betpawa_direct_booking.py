@@ -82,8 +82,8 @@ def _team_key(value):
     # Strip common club prefixes as well as suffixes. The upstream event
     # identity normalizer already handles these; BetPawa search must use the
     # same semantics or valid fixtures are rejected before quote comparison.
-    prefixes = {"fc", "afc", "cf", "sc", "sv", "hc", "bk", "bc", "club"}
-    suffixes = {"fc", "cf", "sc", "afc", "club", "football", "team"}
+    prefixes = {"fc", "afc", "cf", "sc", "sv", "hc", "bk", "bc", "club", "tsg", "ssc"}
+    suffixes = {"fc", "cf", "sc", "afc", "bc", "cfc", "club", "football", "team"}
     while tokens and tokens[0] in prefixes:
         tokens.pop(0)
     while tokens and tokens[-1] in suffixes:
