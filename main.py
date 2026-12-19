@@ -633,6 +633,8 @@ def sports_intelligence_events(
                 kickoff = datetime.fromisoformat(event["start_time"]).astimezone(timezone.utc)
                 if event["status"] == "scheduled" and not (now < kickoff <= now + timedelta(hours=horizon_hours)):
                     continue
+                if event["status"] == "live" and kickoff < now - timedelta(hours=8):
+                    continue
                 candidates.append((kickoff, event, row["observed_at"]))
             except (KeyError, TypeError, ValueError, json.JSONDecodeError):
                 continue
@@ -641,7 +643,7 @@ def sports_intelligence_events(
         results = []
         for _, event, observed_at in candidates[:limit]:
             quotes = list_market_quotes(
-                connection, event["event_id"], limit=5000, include_payload=False
+                connection, event["event_id"], limit=2000, include_payload=False
             )
             analysis = summarize_event_market_intelligence(
                 event, quotes, now=now, max_age_minutes=max_quote_age_minutes
@@ -678,7 +680,7 @@ def sports_event_intelligence(event_id: str, max_quote_age_minutes: int = 15):
         try:
             event = validate_event_payload(json.loads(observations[0]["payload_json"]))
             quotes = list_market_quotes(
-                connection, event_id, limit=5000, include_payload=False
+                connection, event_id, limit=2000, include_payload=False
             )
             result = summarize_event_market_intelligence(
                 event, quotes, max_age_minutes=max_quote_age_minutes
