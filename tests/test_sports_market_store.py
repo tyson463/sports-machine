@@ -556,6 +556,6 @@ def test_recent_event_observation_list_returns_latest_row_per_event(tmp_path):
         connection, "2026-12-08T00:00:00Z", limit=10,
     )
     assert len(events) == 1
-    assert events[0]["observed_at"] == "2026-12-08T17:00:00Z"
+    assert events[0]["observed_at"] == "2026-12-08T17:00:00+00:00"
     assert events[0]["event"]["event_id"] == "nba-game-1"
     connection.close()
