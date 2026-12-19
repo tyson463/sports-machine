@@ -228,7 +228,7 @@ def evaluate_football_totals_walk_forward(
             skipped["invalid_probabilities"] += 1
             continue
         probabilities = {key: value / total for key, value in probabilities.items()}
-        prior_over = sum(a + b > float(line) for _, a, b, _, _ in history)
+        prior_over = sum(score_a + score_b > float(line) for _, _, _, score_a, score_b in history)
         prior_count = len(history)
         base = {
             "over": (prior_over + 1) / (prior_count + 2),
