@@ -294,7 +294,8 @@ def evaluate_football_totals_walk_forward_many(
             "competition_id": competition, "start_time": row["start_time"],
             "participant_a": row["participant_a"], "participant_b": row["participant_b"],
         }
-        prepared.append((event, prior, history, goals))
+        # Snapshot the mutable cursor bucket now; later events append newer results.
+        prepared.append((event, list(prior), history, goals))
 
     reports = {}
     for line in normalized_lines:
