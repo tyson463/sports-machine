@@ -170,7 +170,9 @@ def test_event_market_intelligence_detail_and_upcoming_list(tmp_path, monkeypatc
 
     assert detail.status_code == 200
     assert detail.json()["event"]["event_id"] == "intel-api-1"
+    assert detail.json()["event"]["latest_observation_provider"] == "test-feed"
     assert detail.json()["markets"][0]["complete_bookmaker_count"] == 3
+    assert "test-feed" in detail.json()["markets"][0]["providers"]
     assert detail.json()["prediction"]["status"] == "unavailable_unvalidated"
     assert listing.status_code == 200
     assert listing.json()["total_events"] == 1
