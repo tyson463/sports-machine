@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from datetime import datetime, timedelta, timezone
 from football_dashboard import football_dashboard
 import hmac
 import json
@@ -18,6 +19,7 @@ from market_dependency import analyze_market_dependencies
 from multi_market_optimizer import generate_slip_proposals
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError, BASE_URL as ODDS_API_BASE_URL
 from market_movement import summarize_market_movement
+from sports_intelligence_service import summarize_event_market_intelligence
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
@@ -562,6 +564,129 @@ def sports_data_coverage():
     connection = connect_sports_market_db()
     try:
         return provider_coverage_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/sports/intelligence/events")
+def sports_intelligence_events(
+    sport: str = None,
+    competition_id: str = None,
+    horizon_hours: int = 72,
+    max_quote_age_minutes: int = 15,
+    limit: int = 50,
+):
+    if not isinstance(horizon_hours, int) or isinstance(horizon_hours, bool) or not 1 <= horizon_hours <= 336:
+        raise HTTPException(status_code=422, detail="horizon_hours must be between 1 and 336")
+    if not isinstance(max_quote_age_minutes, int) or isinstance(max_quote_age_minutes, bool) or not 1 <= max_quote_age_minutes <= 1440:
+        raise HTTPException(status_code=422, detail="max_quote_age_minutes must be between 1 and 1440")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    normalized_sport = sport.strip().lower() if isinstance(sport, str) and sport.strip() else None
+    normalized_competition = competition_id.strip().lower() if isinstance(competition_id, str) and competition_id.strip() else None
+    if normalized_sport and get_sport(normalized_sport) is None:
+        raise HTTPException(status_code=422, detail="unknown sport")
+    if normalized_competition and get_competition(normalized_competition) is None:
+        raise HTTPException(status_code=422, detail="unknown competition_id")
+    if normalized_competition and normalized_sport and get_competition(normalized_competition)["sport"] != normalized_sport:
+        raise HTTPException(status_code=422, detail="competition does not belong to requested sport")
+
+    now = datetime.now(timezone.utc)
+    observation_cutoff = (now - timedelta(hours=336)).isoformat()
+    where = ["observed_at >= ?"]
+    params = [observation_cutoff]
+    if normalized_sport:
+        where.append("sport = ?")
+        params.append(normalized_sport)
+    if normalized_competition:
+        where.append("competition_id = ?")
+        params.append(normalized_competition)
+    params.append(2000)
+
+    connection = connect_sports_market_db()
+    try:
+        rows = connection.execute(
+            f"""
+            SELECT event_id, competition_id, sport, observed_at, payload_json
+            FROM (
+                SELECT event_id, competition_id, sport, observed_at, payload_json,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY event_id
+                           ORDER BY observed_at DESC, id DESC
+                       ) AS observation_rank
+                FROM sport_event_observations
+                WHERE {" AND ".join(where)}
+            ) latest
+            WHERE observation_rank = 1
+            ORDER BY observed_at DESC
+            LIMIT ?
+            """,
+            tuple(params),
+        ).fetchall()
+
+        candidates = []
+        for row in rows:
+            try:
+                event = validate_event_payload(json.loads(row["payload_json"]))
+                if event["status"] not in {"scheduled", "live"}:
+                    continue
+                kickoff = datetime.fromisoformat(event["start_time"]).astimezone(timezone.utc)
+                if event["status"] == "scheduled" and not (now < kickoff <= now + timedelta(hours=horizon_hours)):
+                    continue
+                candidates.append((kickoff, event, row["observed_at"]))
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+                continue
+
+        candidates.sort(key=lambda item: item[0])
+        results = []
+        for _, event, observed_at in candidates[:limit]:
+            quotes = list_market_quotes(
+                connection, event["event_id"], limit=5000, include_payload=False
+            )
+            analysis = summarize_event_market_intelligence(
+                event, quotes, now=now, max_age_minutes=max_quote_age_minutes
+            )
+            analysis["event"]["latest_observation_at"] = observed_at
+            results.append(analysis)
+
+        return {
+            "generated_at": now.isoformat(),
+            "filters": {
+                "sport": normalized_sport,
+                "competition_id": normalized_competition,
+                "horizon_hours": horizon_hours,
+                "max_quote_age_minutes": max_quote_age_minutes,
+                "limit": limit,
+            },
+            "total_events": len(results),
+            "events": results,
+            "warning": "Market intelligence is descriptive; it is not an independently validated prediction service.",
+        }
+    finally:
+        connection.close()
+
+
+@app.get("/sports/intelligence/events/{event_id}")
+def sports_event_intelligence(event_id: str, max_quote_age_minutes: int = 15):
+    if not isinstance(max_quote_age_minutes, int) or isinstance(max_quote_age_minutes, bool) or not 1 <= max_quote_age_minutes <= 1440:
+        raise HTTPException(status_code=422, detail="max_quote_age_minutes must be between 1 and 1440")
+    connection = connect_sports_market_db()
+    try:
+        observations = list_event_observations(connection, event_id, limit=1)
+        if not observations:
+            raise HTTPException(status_code=404, detail="event not found")
+        try:
+            event = validate_event_payload(json.loads(observations[0]["payload_json"]))
+            quotes = list_market_quotes(
+                connection, event_id, limit=5000, include_payload=False
+            )
+            result = summarize_event_market_intelligence(
+                event, quotes, max_age_minutes=max_quote_age_minutes
+            )
+            result["event"]["latest_observation_at"] = observations[0]["observed_at"]
+            return result
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+            raise HTTPException(status_code=422, detail=str(error))
     finally:
         connection.close()
 
