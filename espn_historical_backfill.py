@@ -15,7 +15,7 @@ import time
 
 import httpx
 
-from event_identity import canonical_event_id
+from event_identity import canonical_event_id, _team_key
 from espn_score_api import BASE_URL, ESPN_LEAGUES, _scoreboard_events
 from sports_results_ingest import API_COMPETITION_KEYS, _parse_time
 from sport_market_registry import COMPETITIONS
@@ -30,6 +30,9 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
     scores = score_event.get("scores")
     if not home or not away or kickoff is None:
         return None
+    home_key, away_key = _team_key(home), _team_key(away)
+    if not home_key or not away_key or home_key == away_key:
+        return None
     if not isinstance(scores, list) or len(scores) != 2:
         return None
     try:
@@ -38,7 +41,13 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
         return None
     if home_score < 0 or away_score < 0 or not str(score_event.get("id") or "").strip():
         return None
-    event_id = canonical_event_id(sport, competition_id, home, away, kickoff.isoformat())
+    try:
+        event_id = canonical_event_id(sport, competition_id, home, away, kickoff.isoformat())
+    except (TypeError, ValueError):
+        # ESPN occasionally emits placeholder participant labels (for example,
+        # "FC") that normalize to an empty canonical identity. Skip that event
+        # rather than aborting the entire historical archive.
+        return None
     event = {
         "event_id": event_id,
         "competition_id": competition_id,
