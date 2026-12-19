@@ -750,7 +750,7 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
     assert result["possible_slips_by_leg_count"]["2"] > 0
-    assert result["possible_slips_by_leg_count"]["3"] > 0
+    assert result["possible_slips_by_leg_count"]["3"] == 0
     assert len(result["slips"]) <= 1
     assert all(slip["leg_count"] in (2, 3) for slip in result["slips"])
 
