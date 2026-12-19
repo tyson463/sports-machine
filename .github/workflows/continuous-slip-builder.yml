@@ -4,11 +4,6 @@ on:
   # Daily EAT midnight refresh: SportyBet and TheRundown, then slip generation.
   schedule:
     - cron: "5 21 * * *"
-  # A single controlled run when this workflow's own authorization wiring changes.
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/continuous-slip-builder.yml'
   # Manual runs remain available for controlled recovery and testing.
   workflow_dispatch:
     inputs:
@@ -47,7 +42,7 @@ concurrency:
 
 jobs:
   build-and-publish:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
