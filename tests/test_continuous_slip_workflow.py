@@ -11,6 +11,12 @@ def test_core_refresh_runs_kenya_sync_before_single_downstream_builder():
     builder_trigger = builder.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
     assert "- Kenya Bookmaker Market Sync" in builder_trigger
     assert "Sports Machine TheRundown Core-Sport Refresh" not in builder_trigger
+    rundown_step = builder.split(
+        "      - name: Refresh one TheRundown sport snapshot", 1
+    )[1].split("\n      - name:", 1)[0]
+    assert "github.event_name == 'schedule'" in rundown_step
+    assert "github.event_name == 'workflow_dispatch'" in rundown_step
+    assert "github.event_name == 'workflow_run'" not in rundown_step
 
     booking = builder.split(
         "      - name: Publish verified multi-sport booking codes", 1
