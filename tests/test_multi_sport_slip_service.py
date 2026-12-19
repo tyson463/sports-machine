@@ -909,7 +909,7 @@ def test_rejects_leg_odds_below_user_minimum_of_1_30(db):
     assert result["slips"] == []
 
 
-def test_market_candidate_gets_odds_free_elo_probability_but_stays_unvalidated(db):
+def test_market_candidate_gets_odds_free_elo_probability_and_exact_validated_scope(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     for index in range(20):
         if index < 10:
@@ -957,9 +957,10 @@ def test_market_candidate_gets_odds_free_elo_probability_but_stays_unvalidated(d
     assert candidate["model_price_edge"] == pytest.approx(
         candidate["model_probability"] * candidate["odds"] - 1.0
     )
-    assert candidate["model_validation_status"] == "not_validated"
-    assert candidate["slip_eligible"] is False
-    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
+    assert candidate["model_validation_status"] == "validated"
+    assert candidate["model_validation"]["sample_size"] == 369
+    assert candidate["slip_eligible"] is True
+    assert candidate["slip_exclusion_reasons"] == []
 
 
 def test_football_totals_candidate_gets_odds_free_poisson_probability_but_stays_unvalidated(db):
