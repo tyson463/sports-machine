@@ -229,14 +229,21 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
     }
 
 
-def evaluate_football_totals_walk_forward(
-    results, *, line=2.5, min_team_matches=5, min_competition_results=20
+def evaluate_football_totals_walk_forward_many(
+    results, *, lines=(0.5, 1.5, 2.5, 3.5, 4.5),
+    min_team_matches=5, min_competition_results=20,
 ):
-    """Evaluate football over/under totals chronologically without bookmaker odds."""
-    if isinstance(line, bool) or not isinstance(line, (int, float)) or not math.isfinite(float(line)):
-        raise ValueError("line must be a finite number")
-    if abs(float(line) - round(float(line))) < 1e-9:
-        raise ValueError("walk-forward totals evaluation requires a half-goal line to avoid pushes")
+    """Evaluate several football totals lines while sharing chronological preparation."""
+    normalized_lines = []
+    for line in lines:
+        if isinstance(line, bool) or not isinstance(line, (int, float)) or not math.isfinite(float(line)):
+            raise ValueError("line must be a finite number")
+        if abs(float(line) - round(float(line))) < 1e-9:
+            raise ValueError("walk-forward totals evaluation requires a half-goal line to avoid pushes")
+        normalized_lines.append(float(line))
+
+    # Event grouping, version conflict checks, chronological ordering, prior index,
+    # cursor advancement, and deduplicated histories are independent of the line.
     grouped = defaultdict(list)
     for row in results:
         try:
@@ -264,80 +271,99 @@ def evaluate_football_totals_walk_forward(
         if len(pairs) == 1 and valid:
             events.append(min(valid, key=lambda item: item[0]))
     events.sort(key=lambda item: item[0])
+
     prior_index = _index_prior_results(results)
     prior_cursors, accumulated_prior = Counter(), defaultdict(list)
-
-    model_scores, baseline_scores = [], []
-    paired_log_loss_improvements, paired_brier_improvements = [], []
-    skipped = Counter()
+    prepared = []
+    insufficient_prior_history = 0
     for kickoff, row in events:
         try:
             goals = int(row["score_a"]) + int(row["score_b"])
         except (KeyError, TypeError, ValueError):
-            skipped["invalid_score"] += 1
             continue
-        actual = "over" if goals > float(line) else "under"
-        sport = "football"
         competition = str(row["competition_id"]).strip().lower()
         prior = _prior_rows_for_event(
-            prior_index, prior_cursors, accumulated_prior, (sport, competition), kickoff
+            prior_index, prior_cursors, accumulated_prior, ("football", competition), kickoff
         )
         history = _deduplicate_results(prior, kickoff)
         if len(history) < min_competition_results:
-            skipped["insufficient_prior_history"] += 1
+            insufficient_prior_history += 1
             continue
         event = {
-            "event_id": str(row["event_id"]), "sport": sport,
+            "event_id": str(row["event_id"]), "sport": "football",
             "competition_id": competition, "start_time": row["start_time"],
             "participant_a": row["participant_a"], "participant_b": row["participant_b"],
         }
-        prediction = predict_football_total_goals(
-            event, prior, line=float(line), min_team_matches=min_team_matches,
-            min_competition_results=min_competition_results,
-        )
-        if prediction.get("status") != "prediction_available":
-            skipped[prediction.get("reason", "prediction_unavailable")] += 1
-            continue
-        probabilities = {
-            "over": float(prediction["probabilities"]["over"]),
-            "under": float(prediction["probabilities"]["under"]),
-        }
-        total = sum(probabilities.values())
-        if total <= 0 or any(not math.isfinite(value) or value < 0 for value in probabilities.values()):
-            skipped["invalid_probabilities"] += 1
-            continue
-        probabilities = {key: value / total for key, value in probabilities.items()}
-        prior_over = sum(score_a + score_b > float(line) for _, _, _, score_a, score_b in history)
-        prior_count = len(history)
-        base = {
-            "over": (prior_over + 1) / (prior_count + 2),
-            "under": (prior_count - prior_over + 1) / (prior_count + 2),
-        }
-        classes = ("over", "under")
-        model_score = _score(probabilities, actual, classes)
-        baseline_score = _score(base, actual, classes)
-        model_scores.append(model_score)
-        baseline_scores.append(baseline_score)
-        paired_log_loss_improvements.append(baseline_score[0] - model_score[0])
-        paired_brier_improvements.append(baseline_score[1] - model_score[1])
+        # Snapshot the mutable cursor bucket now; later events append newer results.
+        prepared.append((event, list(prior), history, goals))
 
-    model = _summarize(model_scores)
-    baseline = _summarize(baseline_scores)
-    return {
-        "status": "completed",
-        "method": "strict_chronological_walk_forward",
-        "market": "football_match_totals",
-        "line": float(line),
-        "odds_used": False,
-        "model_version": "football_poisson_totals_v1",
-        "model": model,
-        "historical_base_rate_baseline": baseline,
-        "log_loss_improvement": (
-            round(baseline["log_loss"] - model["log_loss"], 6)
-            if model["log_loss"] is not None and baseline["log_loss"] is not None else None
-        ),
-        "paired_log_loss_improvement_95ci": _paired_bootstrap_ci(paired_log_loss_improvements),
-        "paired_brier_improvement_95ci": _paired_bootstrap_ci(paired_brier_improvements),
-        "skipped": dict(skipped),
-        "warning": "Experimental independent totals baseline; not a betting recommendation.",
-    }
+    reports = {}
+    for line in normalized_lines:
+        model_scores, baseline_scores = [], []
+        paired_log_loss_improvements, paired_brier_improvements = [], []
+        skipped = Counter()
+        if insufficient_prior_history:
+            skipped["insufficient_prior_history"] = insufficient_prior_history
+        for event, prior, history, goals in prepared:
+            actual = "over" if goals > line else "under"
+            prediction = predict_football_total_goals(
+                event, prior, line=line, min_team_matches=min_team_matches,
+                min_competition_results=min_competition_results,
+            )
+            if prediction.get("status") != "prediction_available":
+                skipped[prediction.get("reason", "prediction_unavailable")] += 1
+                continue
+            probabilities = {
+                "over": float(prediction["probabilities"]["over"]),
+                "under": float(prediction["probabilities"]["under"]),
+            }
+            total = sum(probabilities.values())
+            if total <= 0 or any(not math.isfinite(value) or value < 0 for value in probabilities.values()):
+                skipped["invalid_probabilities"] += 1
+                continue
+            probabilities = {key: value / total for key, value in probabilities.items()}
+            prior_over = sum(score_a + score_b > line for _, _, _, score_a, score_b in history)
+            prior_count = len(history)
+            base = {
+                "over": (prior_over + 1) / (prior_count + 2),
+                "under": (prior_count - prior_over + 1) / (prior_count + 2),
+            }
+            classes = ("over", "under")
+            model_score = _score(probabilities, actual, classes)
+            baseline_score = _score(base, actual, classes)
+            model_scores.append(model_score)
+            baseline_scores.append(baseline_score)
+            paired_log_loss_improvements.append(baseline_score[0] - model_score[0])
+            paired_brier_improvements.append(baseline_score[1] - model_score[1])
+
+        model = _summarize(model_scores)
+        baseline = _summarize(baseline_scores)
+        reports[line] = {
+            "status": "completed",
+            "method": "strict_chronological_walk_forward",
+            "market": "football_match_totals",
+            "line": line,
+            "odds_used": False,
+            "model_version": "football_poisson_totals_v1",
+            "model": model,
+            "historical_base_rate_baseline": baseline,
+            "log_loss_improvement": (
+                round(baseline["log_loss"] - model["log_loss"], 6)
+                if model["log_loss"] is not None and baseline["log_loss"] is not None else None
+            ),
+            "paired_log_loss_improvement_95ci": _paired_bootstrap_ci(paired_log_loss_improvements),
+            "paired_brier_improvement_95ci": _paired_bootstrap_ci(paired_brier_improvements),
+            "skipped": dict(skipped),
+            "warning": "Experimental independent totals baseline; not a betting recommendation.",
+        }
+    return reports
+
+
+def evaluate_football_totals_walk_forward(
+    results, *, line=2.5, min_team_matches=5, min_competition_results=20
+):
+    """Evaluate one football totals line using the shared multi-line evaluator."""
+    return evaluate_football_totals_walk_forward_many(
+        results, lines=(line,), min_team_matches=min_team_matches,
+        min_competition_results=min_competition_results,
+    )[float(line)]
