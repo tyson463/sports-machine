@@ -61,6 +61,11 @@ def _unmatched_reason(score_event, local_events, competition_id):
     scores = score_event.get("scores")
     if not isinstance(scores, list) or len(scores) != 2:
         return "invalid_score_payload"
+    try:
+        int(scores[0]["score"])
+        int(scores[1]["score"])
+    except (KeyError, TypeError, ValueError, IndexError):
+        return "invalid_score_payload"
     home = str(score_event.get("home_team") or "").strip()
     away = str(score_event.get("away_team") or "").strip()
     if not home or not away:
