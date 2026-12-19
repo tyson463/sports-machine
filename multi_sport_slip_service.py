@@ -495,6 +495,8 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
     """
     if not candidates:
         return
+    for item in candidates:
+        item.setdefault("model_prediction_status", "unsupported_market_or_selection")
     supported = [
         item for item in candidates
         if item.get("market") in WINNER_MARKETS
