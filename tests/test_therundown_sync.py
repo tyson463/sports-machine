@@ -377,7 +377,7 @@ def test_sync_core_set_refreshes_core_sports_and_one_rotating_secondary_competit
     report = sync_core_set(sync_fn=fake_sync, now=NOW, usage_path=usage_path)
     assert [call.get("sport_id") for call in calls[:5]] == [4, 6, 38, 39, 13]
     assert calls[5]["run_number"] == CORE_ROTATION_COUNT
-    assert calls[5]["market_ids"] == ["1"]
+    assert calls[5]["market_ids"] == ["1", "2", "3"]
     assert calls[5]["max_events"] == 2
     assert calls[5]["usage_path"] == usage_path
     assert report["secondary_sport_id"] == 11
@@ -394,7 +394,7 @@ def test_sync_core_set_refreshes_core_sports_and_one_rotating_secondary_competit
     assert report["events_received"] == 7
     assert report["quotes_received"] == 42
     assert report["data_points_billed"] == 54
-    assert report["market_ids_used"] == ["1", "3"]
+    assert report["market_ids_used"] == ["1", "2", "3"]
     assert report["sports_considered"] == 4
     assert report["core_snapshot_count"] == 5
     assert len(report["snapshots"]) == 6
@@ -682,3 +682,16 @@ def test_production_core_refresh_only_runs_on_main_pushes():
     push = workflow.split("  push:", 1)[1].split("\n\npermissions:", 1)[0]
     assert "branches: [main]" in push
     assert "rotating secondary league" in workflow
+
+
+def test_market_subset_fallbacks_preserve_multiple_markets_without_forcing_football_1x2():
+    from therundown_sync import _market_subsets
+    assert _market_subsets("basketball", ["1", "2", "3"]) == [
+        ["1", "2", "3"], ["1", "3"], ["1"]
+    ]
+    assert _market_subsets("football", ["1", "2", "3"]) == [
+        ["1", "2", "3"], ["2", "3"], ["3"]
+    ]
+    assert _market_subsets("tennis", ["1", "2", "3"]) == [
+        ["1", "2", "3"], ["1", "3"], ["1"]
+    ]
