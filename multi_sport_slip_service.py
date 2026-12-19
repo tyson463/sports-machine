@@ -426,6 +426,7 @@ def _candidate(
     return {
         "candidate_id": candidate_id,
         "selection_key": chosen,
+        "model_selection_key": chosen,
         "event_id": event["event_id"],
         "sport": event["sport"],
         "sport_name": SPORTS[event["sport"]]["name"],
@@ -500,7 +501,7 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
     supported = [
         item for item in candidates
         if item.get("market") in WINNER_MARKETS
-        and item.get("selection_key") in {"a", "b", "draw"}
+        and item.get("model_selection_key", item.get("selection_key")) in {"a", "b", "draw"}
     ]
     if not supported:
         return
@@ -542,7 +543,7 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
             item["model_prediction_reason"] = prediction.get("reason")
             item["model_historical_events"] = prediction.get("historical_events", 0)
             continue
-        selection_key = item["selection_key"]
+        selection_key = item.get("model_selection_key", item.get("selection_key"))
         if item["market"] == "draw_no_bet":
             denominator = probabilities.get("participant_a", 0) + probabilities.get("participant_b", 0)
             model_probability = (
