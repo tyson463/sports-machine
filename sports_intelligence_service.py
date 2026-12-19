@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import math
 import statistics
 
+from event_identity import _team_key
 from market_movement import summarize_market_movement
 from sports_data_contracts import validate_event_payload
 
@@ -50,6 +51,55 @@ def _point(value):
     if not math.isfinite(numeric):
         return None
     return format(numeric, ".8g")
+
+
+def _selection_key(market, selection, event):
+    """Normalize provider-specific outcome labels to one event-relative key."""
+    raw = " ".join(str(selection or "").strip().casefold().split())
+    if market == "double_chance":
+        if raw in {"1x", "1 x", "home or draw"}:
+            return "1x"
+        if raw in {"12", "1 2", "home or away"}:
+            return "12"
+        if raw in {"x2", "x 2", "draw or away"}:
+            return "x2"
+    if market in {"1x2", "moneyline", "match_winner", "fight_winner", "draw_no_bet"}:
+        if raw in {"home", "home team", "1", "side a", "player a"}:
+            return "home"
+        if raw in {"away", "away team", "2", "side b", "player b"}:
+            return "away"
+        if raw in {"draw", "tie", "x"}:
+            return "draw"
+        if _team_key(selection) == _team_key(event["participant_a"]):
+            return "home"
+        if _team_key(selection) == _team_key(event["participant_b"]):
+            return "away"
+    if market in TOTAL_MARKETS:
+        if raw in {"over", "o"} or raw.startswith("over "):
+            return "over"
+        if raw in {"under", "u"} or raw.startswith("under "):
+            return "under"
+    if market == "both_teams_to_score":
+        if raw in {"yes", "y"}:
+            return "yes"
+        if raw in {"no", "n"}:
+            return "no"
+    return raw
+
+
+def _selection_label(key, quote, event):
+    return {
+        "home": event["participant_a"],
+        "away": event["participant_b"],
+        "draw": "Draw",
+        "over": "Over",
+        "under": "Under",
+        "yes": "Yes",
+        "no": "No",
+        "1x": "1X",
+        "12": "12",
+        "x2": "X2",
+    }.get(key, quote["selection"])
 
 
 def _safe_no_vig_market(market, point):
@@ -130,7 +180,7 @@ def summarize_event_market_intelligence(
     for quote in fresh:
         group_key = (quote["market"], quote["point"])
         bookmaker = quote["bookmaker"]
-        selection_key = quote["selection"].casefold()
+        selection_key = _selection_key(quote["market"], quote["selection"], normalized_event)
         previous = grouped[group_key][bookmaker].get(selection_key)
         if previous is None or quote["_captured"] > previous["_captured"]:
             grouped[group_key][bookmaker][selection_key] = quote
@@ -142,9 +192,16 @@ def summarize_event_market_intelligence(
         outcome_names = sorted({
             selection for outcomes in books.values() for selection in outcomes
         })
+        expected_counts = {
+            "1x2": 3, "double_chance": 3, "moneyline": 2,
+            "match_winner": 2, "fight_winner": 2,
+            "both_teams_to_score": 2, "draw_no_bet": 2,
+        }
+        expected_count = expected_counts.get(market)
+        market_shape_valid = expected_count is None or len(outcome_names) == expected_count
         complete_books = {}
         for bookmaker, outcomes in books.items():
-            if len(outcomes) != len(outcome_names) or len(outcome_names) < 2:
+            if not market_shape_valid or len(outcomes) != len(outcome_names) or len(outcome_names) < 2:
                 continue
             stamps = [quote["_captured"] for quote in outcomes.values()]
             if (max(stamps) - min(stamps)).total_seconds() > MAX_BOOKMAKER_SNAPSHOT_SPREAD_SECONDS:
@@ -181,7 +238,7 @@ def summarize_event_market_intelligence(
             odds_values = [quote["odds"] for quote in offers]
             median_odds = statistics.median(odds_values)
             outcome_summaries.append({
-                "selection": best["selection"],
+                "selection": _selection_label(selection, best, normalized_event),
                 "best_odds": round(best["odds"], 4),
                 "best_price_bookmaker": best["bookmaker"],
                 "bookmakers_offering": len(offers),
