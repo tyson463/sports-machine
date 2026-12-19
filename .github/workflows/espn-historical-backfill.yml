@@ -1,0 +1,106 @@
+name: ESPN Historical Results Backfill
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - espn_historical_backfill.py
+      - .github/workflows/espn-historical-backfill.yml
+      - tests/test_espn_historical_backfill.py
+  workflow_dispatch:
+    inputs:
+      days_back:
+        description: "Historical window to seed the independent results archive"
+        required: true
+        type: choice
+        options:
+          - "90"
+          - "180"
+          - "365"
+        default: "180"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: espn-historical-results-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Wake production API and wait until ready
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+        shell: bash
+        run: |
+          set -u
+          api="${SPORTS_MACHINE_API_URL%/}"
+          for attempt in $(seq 1 30); do
+            status="$(curl --silent --show-error --connect-timeout 8 --max-time 15 -o /dev/null -w "%{http_code}" "$api/docs" 2>/dev/null || true)"
+            if [ "$status" = "200" ]; then
+              echo "Production API is ready."
+              exit 0
+            fi
+            echo "Production API not ready (attempt $attempt/30, HTTP ${status:-none}); retrying."
+            sleep 5
+          done
+          echo "Production API did not become ready."
+          exit 1
+
+      - name: Backfill odds-free historical scores
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          ESPN_HISTORY_DAYS_BACK: ${{ inputs.days_back || '180' }}
+          ESPN_HISTORY_REPORT: espn_history_backfill_report.json
+        run: python espn_historical_backfill.py
+
+      - name: Write backfill summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("espn_history_backfill_report.json")
+          report = json.loads(path.read_text()) if path.exists() else {}
+          lines = [
+              "## ESPN historical results backfill",
+              f"- Status: {report.get('status', 'not_started')}",
+              f"- Competitions checked: {report.get('competitions_checked', 0)}",
+              f"- Scoreboard requests: {report.get('scoreboard_requests', 0)}",
+              f"- Completed score events observed: {report.get('completed_score_events', 0)}",
+              f"- Canonical events prepared: {report.get('events_prepared', 0)}",
+              f"- Results prepared: {report.get('results_prepared', 0)}",
+              f"- Events inserted: {report.get('events_inserted', 0)}",
+              f"- Results inserted: {report.get('results_inserted', 0)}",
+              f"- Provider errors: {len(report.get('provider_errors', []))}",
+              "- Odds and market quotes used: no",
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as handle:
+              handle.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload historical backfill report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-historical-results-backfill
+          path: espn_history_backfill_report.json
+          if-no-files-found: warn
+          retention-days: 30
