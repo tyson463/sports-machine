@@ -78,6 +78,35 @@ class IndependentSportsPredictorTests(unittest.TestCase):
         self.assertEqual(result["status"], "prediction_available")
         self.assertLess(result["historical_events"], len(self.results))
 
+
+    def test_tied_scores_are_excluded_from_non_football_elo_history(self):
+        tied = dict(self.results[0], event_id="tied-invalid", score_a=100, score_b=100)
+        baseline = predict_event(self.event, self.results)
+        with_tie = predict_event(self.event, self.results + [tied])
+        self.assertEqual(baseline["historical_events"], with_tie["historical_events"])
+        self.assertEqual(baseline["probabilities"], with_tie["probabilities"])
+
+    def test_football_draw_probability_is_smoothed_above_zero(self):
+        event = dict(self.event, sport="football", competition_id="eng_premier_league")
+        history = []
+        start = self.kickoff - timedelta(days=30)
+        for index in range(30):
+            history.append({
+                "event_id": f"football-{index}",
+                "sport": "football",
+                "competition_id": "eng_premier_league",
+                "start_time": (start + timedelta(days=index)).isoformat(),
+                "participant_a": "Team A" if index % 2 == 0 else "Team B",
+                "participant_b": "Team B" if index % 2 == 0 else "Team A",
+                "score_a": 2 if index % 2 == 0 else 0,
+                "score_b": 0 if index % 2 == 0 else 1,
+            })
+        # Both participants need at least five valid appearances; all results
+        # are decisive, so an unsmoothed estimate would assign draw probability 0.
+        result = predict_event(event, history)
+        self.assertEqual(result["status"], "prediction_available")
+        self.assertGreater(result["probabilities"]["draw"], 0.0)
+
     def test_batch_reports_each_event(self):
         rows = predict_upcoming_events([self.event], self.results)
         self.assertEqual(len(rows), 1)
