@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from espn_score_api import _scoreboard_events, fetch_espn_scores
 
 
@@ -111,3 +113,8 @@ def test_fetch_espn_scores_supports_seven_day_result_backfill():
     )
     assert len(client.calls) == 8
     assert result["provider"] == "espn"
+
+
+def test_fetch_espn_scores_rejects_backfill_horizons_over_seven_days():
+    with pytest.raises(ValueError, match="between 1 and 7"):
+        fetch_espn_scores(sport_key="basketball_nba", days_from=8)
