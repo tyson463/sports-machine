@@ -83,23 +83,72 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Ingest completed results before prediction and slip generation
+      - name: Backfill validated competition history and ingest latest results before predictions
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+          ESPN_HISTORY_DAYS_BACK: "365"
         shell: bash
         run: |
           set -euo pipefail
           if [ -z "${SPORTS_MACHINE_INGEST_TOKEN}" ]; then
-            echo "SPORTS_MACHINE_INGEST_TOKEN is missing; refusing to build predictions without a verified result-ingestion step."
+            echo "SPORTS_MACHINE_INGEST_TOKEN is missing; refusing to build predictions without verified result history."
             exit 1
           fi
+          python - <<'PY'
+          import json
+          import os
+          from urllib.request import Request, urlopen
+          base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
+          request = Request(
+              base + "/sports/data/results/coverage",
+              headers={"Authorization": "Bearer " + os.environ["SPORTS_MACHINE_INGEST_TOKEN"],
+                       "Accept": "application/json", "Cache-Control": "no-cache"},
+          )
+          with urlopen(request, timeout=60) as response:
+              coverage = json.loads(response.read().decode("utf-8"))
+          approved = [
+              "esp_la_liga", "ned_eredivisie", "por_primeira_liga",
+              "sau_pro_league", "sco_premiership", "nba", "wnba", "nfl",
+          ]
+          counts = {}
+          for row in coverage.get("by_sport_competition_provider", []):
+              if row.get("provider") == "espn":
+                  key = str(row.get("competition_id") or "")
+                  counts[key] = max(counts.get(key, 0), int(row.get("event_count") or 0))
+          missing = [key for key in approved if counts.get(key, 0) < 50]
+          with open("history_backfill_targets.txt", "w", encoding="utf-8") as handle:
+              handle.write("\n".join(missing) + ("\n" if missing else ""))
+          print(json.dumps({
+              "current_archive_events": coverage.get("event_count"),
+              "approved_competition_counts": {key: counts.get(key, 0) for key in approved},
+              "backfill_targets": missing,
+          }, indent=2))
+          PY
+          while IFS= read -r competition; do
+            [ -z "$competition" ] && continue
+            report="history_backfill_${competition}.json"
+            echo "Backfilling validated competition history: $competition"
+            ESPN_HISTORY_REPORT="$report" python espn_historical_backfill.py \
+              --days-back "$ESPN_HISTORY_DAYS_BACK" --competition-id "$competition" | tee "$report"
+            python - "$report" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text())
+          if report.get("status") not in {"completed", "partial"}:
+              raise SystemExit("Historical backfill failed for " + str(report.get("competition_filter")))
+          if int(report.get("results_prepared") or 0) < 20:
+              raise SystemExit("Historical backfill did not produce enough results for " + str(report.get("competition_filter")))
+          PY
+          done < history_backfill_targets.txt
+          echo "Refreshing recent completed results after historical backfill."
           python sports_results_ingest.py | tee sports_results_ingest_report.json
           python - <<'PY'
           import json
           from pathlib import Path
           report = json.loads(Path("sports_results_ingest_report.json").read_text())
-          print("Results ingestion:", json.dumps({
+          print("Recent results ingestion:", json.dumps({
               "status": report.get("status"),
               "candidate_events": report.get("candidate_events", 0),
               "competitions_checked": report.get("competitions_checked", 0),
@@ -110,7 +159,7 @@ jobs:
               "provider_errors": len(report.get("provider_errors", [])),
           }, sort_keys=True))
           if report.get("status") not in {"completed", "partial"}:
-              raise SystemExit("Completed-results ingestion did not finish successfully.")
+              raise SystemExit("Recent completed-results ingestion did not finish successfully.")
           if report.get("scoreboards_fetched", 0) < 1:
               raise SystemExit("No ESPN scoreboards were fetched; prediction generation is blocked.")
           PY
@@ -121,23 +170,28 @@ jobs:
           base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
           request = Request(
               base + "/sports/data/results/coverage",
-              headers={
-                  "Authorization": "Bearer " + os.environ["SPORTS_MACHINE_INGEST_TOKEN"],
-                  "Accept": "application/json",
-                  "Cache-Control": "no-cache",
-              },
+              headers={"Authorization": "Bearer " + os.environ["SPORTS_MACHINE_INGEST_TOKEN"],
+                       "Accept": "application/json", "Cache-Control": "no-cache"},
           )
           with urlopen(request, timeout=60) as response:
               coverage = json.loads(response.read().decode("utf-8"))
-          event_count = int(coverage.get("event_count") or 0)
-          competitions = coverage.get("by_sport_competition_provider") or []
-          print("Verified production result archive:", json.dumps({
-              "event_count": event_count,
-              "observation_count": coverage.get("observation_count"),
-              "competition_provider_rows": len(competitions),
-          }, sort_keys=True))
-          if event_count < 20:
-              raise SystemExit("Production result archive is too small to run independent predictions safely.")
+          counts = {}
+          for row in coverage.get("by_sport_competition_provider", []):
+              if row.get("provider") == "espn":
+                  key = str(row.get("competition_id") or "")
+                  counts[key] = max(counts.get(key, 0), int(row.get("event_count") or 0))
+          approved = [
+              "esp_la_liga", "ned_eredivisie", "por_primeira_liga",
+              "sau_pro_league", "sco_premiership", "nba", "wnba", "nfl",
+          ]
+          ready = [key for key in approved if counts.get(key, 0) >= 50]
+          print(json.dumps({
+              "archive_event_count": coverage.get("event_count"),
+              "validated_scopes_with_history": {key: counts.get(key, 0) for key in approved},
+              "ready_scopes": ready,
+          }, indent=2))
+          if not ready:
+              raise SystemExit("No validated competition has sufficient production history; prediction generation is blocked.")
           PY
 
       - name: Check Telegram credentials
