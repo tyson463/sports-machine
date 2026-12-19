@@ -73,9 +73,8 @@ def test_result_observation_orients_scores_to_local_participant_order():
 
 
 def test_result_matching_rejects_ambiguous_or_unfinished_events():
-    local = _local_event()
-    duplicate = dict(local)
-    duplicate["event_id"] = "another-event-id"
+    local = _local_event(event_id="manual-event-1")
+    duplicate = _local_event(event_id="manual-event-2")
     assert match_score_event(_score_event(), [local, duplicate], "nba", "basketball") is None
     unfinished = dict(_score_event(), completed=False)
     assert match_score_event(unfinished, [local], "nba", "basketball") is None
