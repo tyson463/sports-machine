@@ -169,6 +169,7 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
     }
     events_by_id = {}
     results_by_provider_id = {}
+    last_api_keepalive = time.monotonic()
     try:
         for competition_id, sport_key in sorted(API_COMPETITION_KEYS.items()):
             if sport_key not in ESPN_LEAGUES or competition_id not in COMPETITIONS:
@@ -205,6 +206,19 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
                             previous["score_a"], previous["score_b"]
                         ) == (result["score_a"], result["score_b"]):
                             results_by_provider_id[result_key] = result
+                if time.monotonic() - last_api_keepalive >= 240:
+                    try:
+                        keepalive = client.get(base + "/docs", timeout=20.0)
+                        if getattr(keepalive, "status_code", 200) == 200:
+                            last_api_keepalive = time.monotonic()
+                        else:
+                            report.setdefault("api_keepalive_errors", []).append(
+                                "HTTP " + str(keepalive.status_code) + " at " + day.isoformat()
+                            )
+                    except httpx.RequestError as error:
+                        report.setdefault("api_keepalive_errors", []).append(
+                            type(error).__name__ + " at " + day.isoformat()
+                        )
                 if pause_seconds:
                     time.sleep(pause_seconds)
 
@@ -213,27 +227,24 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
         report["events_prepared"] = len(events)
         report["results_prepared"] = len(results)
 
+        _ensure_api_ready(client, base)
         for start in range(0, len(events), 200):
-            response = client.post(
-                f"{base}/sports/data/ingest/events",
-                json={"events": events[start:start + 200]},
-                headers=headers,
-                timeout=45.0,
+            receipt = _post_batch_with_retry(
+                client,
+                base + "/sports/data/ingest/events",
+                {"events": events[start:start + 200]},
+                headers,
             )
-            response.raise_for_status()
-            receipt = response.json()
             report["events_inserted"] += int(receipt.get("inserted", 0) or 0)
             report["events_replayed"] += int(receipt.get("replayed", 0) or 0)
 
         for start in range(0, len(results), 200):
-            response = client.post(
-                f"{base}/sports/data/ingest/results",
-                json={"results": results[start:start + 200]},
-                headers=headers,
-                timeout=45.0,
+            receipt = _post_batch_with_retry(
+                client,
+                base + "/sports/data/ingest/results",
+                {"results": results[start:start + 200]},
+                headers,
             )
-            response.raise_for_status()
-            receipt = response.json()
             report["results_inserted"] += int(receipt.get("inserted", 0) or 0)
             report["results_replayed"] += int(receipt.get("replayed", 0) or 0)
 
