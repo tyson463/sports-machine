@@ -768,3 +768,37 @@ def test_three_raw_bookmakers_require_complete_outcomes_from_each(db):
     assert sample["complete_bookmaker_count"] == 2
     assert sample["complete_bookmakers"] == ["book_a", "book_b"]
     assert result["candidate_pool"] == []
+
+
+def test_lower_probability_side_is_retained_when_it_has_the_only_positive_price_edge(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    event_id = "underdog-value-side"
+    observed = now.isoformat()
+    record_event(db, {
+        "event_id": event_id, "competition_id": "nba", "sport": "basketball",
+        "start_time": (now + timedelta(hours=5)).isoformat(),
+        "home_or_player_a": "Favourite", "away_or_player_b": "Underdog",
+        "status": "scheduled", "provider": "test", "source_observed_at": observed,
+    })
+    prices = {
+        "book_a": [("Favourite", 1.70), ("Underdog", 2.20)],
+        "book_b": [("Favourite", 1.65), ("Underdog", 2.80)],
+        "book_c": [("Favourite", 1.65), ("Underdog", 2.80)],
+    }
+    for bookmaker, selections in prices.items():
+        for selection, odds in selections:
+            record_market_quote(db, {
+                "event_id": event_id, "competition_id": "nba",
+                "sport": "basketball", "market": "moneyline",
+                "selection": selection, "odds": odds, "provider": "test",
+                "bookmaker": bookmaker, "captured_at": observed,
+            })
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+    underdog = next(
+        item for item in result["candidate_pool"]
+        if item["selection"] == "Underdog"
+    )
+    assert underdog["market_consensus_probability"] >= 0.40
+    assert underdog["market_price_edge"] >= 0.02
+    assert underdog["slip_eligible"] is True
