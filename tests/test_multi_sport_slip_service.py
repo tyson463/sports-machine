@@ -1014,3 +1014,53 @@ def test_football_totals_candidate_gets_odds_free_poisson_probability_but_stays_
     assert candidate["model_validation_status"] == "not_validated"
     assert candidate["slip_eligible"] is False
     assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
+
+
+def test_independent_model_can_surface_away_side_below_market_consensus_floor(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(20):
+        if index < 10:
+            participant_a, participant_b = "Home FC", f"Opponent {index}"
+            score_a, score_b = 0, 2
+        else:
+            participant_a, participant_b = f"Opponent {index}", "Away FC"
+            score_a, score_b = 0, 2
+        start = now - timedelta(days=20 - index)
+        record_event_result(db, {
+            "event_id": f"football-winner-history-{index}",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "provider": "espn",
+            "provider_event_id": f"espn-winner-{index}",
+            "start_time": start.isoformat(),
+            "participant_a": participant_a,
+            "participant_b": participant_b,
+            "score_a": score_a,
+            "score_b": score_b,
+            "outcome": "b",
+            "match_method": "canonical_event_id",
+            "observed_at": start.isoformat(),
+            "source_url": "https://espn.example/scores",
+        })
+
+    seed(
+        db, now, event_id="epl-model-away-value", sport="football",
+        competition="eng_premier_league", a="Home FC", b="Away FC",
+        market="1x2",
+        outcomes=[("Home FC", 1.50, None), ("Draw", 2.50, None), ("Away FC", 2.80, None)],
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    away = next(
+        item for item in result["candidate_pool"]
+        if item["event_id"] == "epl-model-away-value"
+        and item["selection"] == "Away FC"
+    )
+
+    assert away["market_consensus_probability"] < 0.40
+    assert away["model_prediction_status"] == "prediction_available"
+    assert away["probability_source"] == "independent_model"
+    assert away["model_probability"] > 0.35
+    assert away["model_price_edge"] > 0.02
+    assert away["slip_eligible"] is False
+    assert "no_validated_independent_model" in away["slip_exclusion_reasons"]
