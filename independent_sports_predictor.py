@@ -80,20 +80,14 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
     if min_team_matches < 1:
         raise ValueError("min_team_matches must be positive")
 
-    history = [
-        row for row in _deduplicate_results(results, kickoff)
-        if row[0] < kickoff
+    # Filter raw rows before de-duplication so no other sport or competition
+    # can enter this rating pool.
+    scoped_results = [
+        row for row in results
+        if str(row.get("sport") or "").strip().lower() == sport
+        and str(row.get("competition_id") or "").strip().lower() == competition
     ]
-    # Never blend separate sports or competitions into one rating pool.
-    history = [
-        row for row in history
-        if any(
-            str(item.get("event_id") or "") == key[0]
-            and str(item.get("sport") or "").lower() == sport
-            and str(item.get("competition_id") or "").lower() == competition
-            for item in results
-        )
-    ]
+    history = _deduplicate_results(scoped_results, kickoff)
     ratings = defaultdict(lambda: DEFAULT_RATING)
     appearances = defaultdict(int)
     draws = 0
