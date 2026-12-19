@@ -55,7 +55,7 @@ def test_event_intelligence_capture_pages_all_available_events():
     workflow = Path(".github/workflows/continuous-slip-builder.yml").read_text()
     step = workflow.split(
         "      - name: Capture event-level market intelligence", 1
-    )[1].split("\\n      - name:", 1)[0]
+    )[1].split("\n      - name:", 1)[0]
     assert "page_size = 100" in step
     assert '"offset": offset' in step
     assert "while pages < 20" in step
