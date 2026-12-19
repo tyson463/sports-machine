@@ -1,0 +1,33 @@
+name: Production Independent Prediction Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/production-independent-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch live production validation report
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error --location \
+            --connect-timeout 15 --max-time 180 \
+            "https://sports-machine-production.onrender.com/sports/predictions/validation" \
+            -o production-validation.json
+          python -m json.tool production-validation.json
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-independent-validation
+          path: production-validation.json
+          if-no-files-found: warn
+          retention-days: 7
