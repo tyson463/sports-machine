@@ -148,3 +148,14 @@ def test_build_batch_joins_both_bookmakers_for_one_fixture():
     assert batch["report"]["markets_prepared"] == [
         "1x2", "both_teams_to_score", "totals"
     ]
+
+
+def test_default_kenya_fixture_cap_covers_current_provider_feed():
+    from kenya_bookmaker_sync import MAX_FIXTURES
+    assert MAX_FIXTURES >= 36
+
+
+def test_scheduled_kenya_sync_uses_expanded_fixture_cap():
+    from pathlib import Path
+    workflow = Path(".github/workflows/kenya-bookmaker-market-sync.yml").read_text()
+    assert 'KENYA_BOOKMAKER_MAX_FIXTURES: "40"' in workflow
