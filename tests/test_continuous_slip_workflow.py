@@ -36,3 +36,16 @@ def test_continuous_builder_captures_event_intelligence_without_blocking_slips()
     assert workflow.index("Capture event-level market intelligence") > workflow.index(
         "Capture production quote-provider diagnostics for generated fixtures"
     )
+
+
+def test_builder_runs_only_after_core_then_kenya_refresh():
+    kenya = Path(".github/workflows/kenya-bookmaker-market-sync.yml").read_text()
+    assert 'cron: "7,37 * * * *"' in kenya
+    assert "- Sports Machine TheRundown Core-Sport Refresh" in kenya
+
+    builder = Path(".github/workflows/continuous-slip-builder.yml").read_text()
+    trigger = builder.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
+    assert "- Kenya Bookmaker Market Sync" in trigger
+    assert "  push:" not in builder.split("\npermissions:", 1)[0]
+    job = builder.split("  build-and-publish:", 1)[1].split("\n    runs-on:", 1)[0]
+    assert "github.event.workflow_run.event == 'workflow_run'" in job
