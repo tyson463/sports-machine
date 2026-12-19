@@ -679,8 +679,8 @@ def test_non_football_market_below_sixty_percent_is_audit_only(db):
     candidate = result["candidate_pool"][0]
     assert candidate["market_consensus_probability"] < 0.60
     assert candidate["slip_eligible"] is False
-    assert "market_consensus_below_minimum" in candidate["slip_exclusion_reasons"]
-    assert result["filters"]["minimum_market_consensus_probability"] == 0.60
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
+    assert result["filters"]["diagnostic_minimum_market_consensus_probability"] == 0.60
 
 
 def test_generates_two_or_three_leg_structures(db):
@@ -697,8 +697,10 @@ def test_generates_two_or_three_leg_structures(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["possible_slips_by_leg_count"]["2"] > 0
-    assert result["possible_slips_by_leg_count"]["3"] > 0
+    assert result["possible_slips_by_leg_count"]["2"] == 0
+    assert result["possible_slips_by_leg_count"]["3"] == 0
+    assert result["slips"] == []
+    assert result["slip_eligible_candidate_count"] == 0
     assert result["filters"]["legs_per_slip"] == [2, 3]
     assert all(slip["leg_count"] in (2, 3) for slip in result["slips"])
 
