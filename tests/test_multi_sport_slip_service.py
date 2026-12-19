@@ -256,6 +256,9 @@ def test_verified_kenya_pair_uses_two_independent_bookmaker_feeds(db):
     assert candidate["bookmaker_count"] == 2
     assert candidate["market_consensus_probability"] >= 0.68
     assert candidate["market_price_edge"] >= 0.02
+    assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_single_independent_book"
+    assert len(candidate["price_reference_bookmakers"]) == 1
+    assert candidate["best_price_bookmaker"].casefold() not in candidate["price_reference_bookmakers"]
     assert candidate["slip_eligible"] is True
 
 
