@@ -449,3 +449,45 @@ def test_event_intelligence_rejects_incomplete_three_way_result_market():
     market = result["markets"][0]
     assert market["complete_bookmaker_count"] == 0
     assert all(item["market_implied_consensus_probability"] is None for item in market["outcomes"])
+
+
+def test_event_intelligence_reference_edge_uses_only_complete_books_and_excludes_best_book():
+    quotes = _three_market_intel_books()
+    quotes.append(_market_intel_quote("Book D", "Arsenal", 2.30))
+    result = summarize_event_market_intelligence(
+        _market_intel_event(), quotes, now=MARKET_INTEL_NOW,
+    )
+    market = result["markets"][0]
+    home = next(item for item in market["outcomes"] if item["selection"] == "Arsenal")
+
+    assert market["bookmaker_count"] == 4
+    assert market["complete_bookmaker_count"] == 3
+    assert home["best_odds"] == 2.30
+    assert home["best_price_bookmaker"] == "Book D"
+    assert home["best_price_is_from_complete_market"] is False
+    assert home["complete_bookmakers_offering"] == 3
+    assert home["best_complete_odds"] == 2.10
+    assert home["best_complete_price_bookmaker"] == "Book C"
+    assert home["market_reference_bookmakers"] == ["Book A", "Book B"]
+    assert home["market_reference_bookmaker_count"] == 2
+    assert home["market_reference_edge_method"] == (
+        "leave_best_complete_price_bookmaker_out_no_vig_consensus"
+    )
+    assert home["market_reference_edge_percent"] == pytest.approx(2.75, abs=0.02)
+
+
+def test_event_intelligence_does_not_publish_reference_edge_for_overlapping_markets():
+    quotes = []
+    for bookmaker, prices in {
+        "Book A": {"1X": 1.3, "12": 1.3, "X2": 1.7},
+        "Book B": {"1X": 1.31, "12": 1.29, "X2": 1.68},
+    }.items():
+        for selection, odds in prices.items():
+            quotes.append(_market_intel_quote(bookmaker, selection, odds, market="double_chance"))
+    result = summarize_event_market_intelligence(
+        _market_intel_event(), quotes, now=MARKET_INTEL_NOW,
+    )
+    assert all(
+        outcome["market_reference_edge_percent"] is None
+        for outcome in result["markets"][0]["outcomes"]
+    )
