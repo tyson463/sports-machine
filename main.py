@@ -39,6 +39,10 @@ from sports_market_store import (
     list_slip_snapshots,
     get_slip_snapshot,
     apply_daily_slip_cap,
+    record_event_result,
+    list_event_results,
+    result_coverage_report,
+    list_recent_event_observations,
 )
 from espn_score_api import fetch_espn_scores, ESPN_LEAGUES
 from espn_slip_settlement import settle_from_espn_feed
@@ -555,6 +559,138 @@ def sports_event_market_movement(
             return summarize_market_movement(quotes)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error))
+    finally:
+        connection.close()
+
+
+@app.get("/sports/data/results/candidates")
+def sports_result_candidates(
+    days_back: int = 3,
+    limit: int = 1000,
+    authorization: str = Header(default=""),
+):
+    """Return recent past fixtures for authenticated final-score matching."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = authorization.partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if scheme.lower() != "bearer" or not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+    if not isinstance(days_back, int) or isinstance(days_back, bool) or not 1 <= days_back <= 3:
+        raise HTTPException(status_code=422, detail="days_back must be between 1 and 3")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 2000:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 2000")
+
+    now = datetime.now(timezone.utc)
+    cutoff = (now - timedelta(days=14)).isoformat()
+    connection = connect_sports_market_db()
+    try:
+        observations = list_recent_event_observations(connection, cutoff, limit=5000)
+        candidates = []
+        earliest = now - timedelta(days=days_back)
+        for item in observations:
+            event = item.get("event") or {}
+            raw_start = event.get("start_time")
+            try:
+                start = datetime.fromisoformat(str(raw_start).replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                continue
+            if start.tzinfo is None or start.utcoffset() is None:
+                continue
+            start = start.astimezone(timezone.utc)
+            if earliest <= start <= now:
+                candidates.append(item)
+        candidates.sort(key=lambda item: item.get("event", {}).get("start_time", ""), reverse=True)
+        selected = candidates[:limit]
+        return {
+            "status": "ready",
+            "generated_at": now.isoformat(),
+            "days_back": days_back,
+            "total_events": len(candidates),
+            "returned_events": len(selected),
+            "events": selected,
+        }
+    finally:
+        connection.close()
+
+
+@app.post("/sports/data/ingest/results")
+def ingest_sports_event_results(
+    payload: dict,
+    authorization: str = Header(default=""),
+):
+    """Authenticated, bounded, idempotent ingestion of source-attributed final scores."""
+    expected_token = os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "")
+    scheme, _, supplied_token = authorization.partition(" ")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Result ingestion is not configured.")
+    if scheme.lower() != "bearer" or not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
+
+    results = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(results, list) or not results:
+        raise HTTPException(status_code=422, detail="'results' must be a non-empty list.")
+    if len(results) > 250:
+        raise HTTPException(status_code=413, detail="A result batch may contain at most 250 results.")
+
+    connection = connect_sports_market_db()
+    inserted = replayed = 0
+    try:
+        for result in results:
+            if not isinstance(result, dict):
+                raise ValueError("each result must be an object")
+            matching_event = connection.execute(
+                """SELECT 1 FROM sport_event_observations
+                WHERE event_id = ? AND competition_id = ? AND sport = ?
+                LIMIT 1""",
+                (
+                    str(result.get("event_id", "")),
+                    str(result.get("competition_id", "")),
+                    str(result.get("sport", "")),
+                ),
+            ).fetchone()
+            if matching_event is None:
+                raise ValueError("result must reference a known event with matching competition and sport")
+            outcome = record_event_result(connection, result, commit=False)
+            if outcome["inserted"]:
+                inserted += 1
+            else:
+                replayed += 1
+        connection.commit()
+    except (KeyError, TypeError, ValueError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error))
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    return {
+        "status": "ingested",
+        "received": len(results),
+        "inserted": inserted,
+        "replayed": replayed,
+    }
+
+
+@app.get("/sports/data/results/coverage")
+def sports_event_results_coverage():
+    connection = connect_sports_market_db()
+    try:
+        return result_coverage_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/sports/data/results/{event_id}")
+def sports_event_results(event_id: str, limit: int = 20):
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    connection = connect_sports_market_db()
+    try:
+        results = list_event_results(connection, event_id, limit=limit)
+        return {"event_id": event_id, "result_count": len(results), "results": results}
     finally:
         connection.close()
 
