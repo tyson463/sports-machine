@@ -866,8 +866,6 @@ def build_multi_sport_slips(
                 model_version, item["sport"], item["competition_id"], item["market"]
             )
         if not model_validation:
-            if item["sport"] == "football" and item["market"] == "1x2":
-                exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
             exclusion_reasons.append("no_validated_independent_model")
         else:
             item["model_validation_status"] = "validated"
@@ -893,6 +891,13 @@ def build_multi_sport_slips(
                 break
             evaluated += 1
             if len({item["event_id"] for item in legs}) != size:
+                continue
+            # Keep football 1X2 from dominating multi-leg slips: at most one
+            # outright winner leg per slip, and only in exact validated scopes.
+            if sum(
+                1 for item in legs
+                if item["sport"] == "football" and item["market"] == "1x2"
+            ) > 1:
                 continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
@@ -1033,8 +1038,8 @@ def build_multi_sport_slips(
             "minimum_bookmakers_per_event": min_bookmakers,
             "verified_kenya_pair_rule": "two complete bookmaker snapshots accepted only when BetPawa Kenya and SportyBet Kenya are supplied by distinct betpawa and sportybet provider feeds",
             "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
-            "football_1x2_automatic_slips_enabled": False,
-            "football_1x2_policy": "audit_only; not eligible for automatic slip construction",
+            "football_1x2_automatic_slips_enabled": True,
+            "football_1x2_policy": "exact validated competition scopes only; at most one 1X2 leg per slip",
             "sport_specific_minimum_bookmakers": {
                 "verified_kenya_betpawa_sportybet_pair": 2,
                 "default": min_bookmakers,
