@@ -7,7 +7,7 @@ fixture to exist and never reads odds or market quotes.
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
@@ -28,7 +28,7 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
     away = str(score_event.get("away_team") or "").strip()
     kickoff = _parse_time(score_event.get("commence_time"))
     scores = score_event.get("scores")
-    if not home or not away or _parse_time(score_event.get("commence_time")) is None:
+    if not home or not away or kickoff is None:
         return None
     if not isinstance(scores, list) or len(scores) != 2:
         return None
@@ -48,7 +48,7 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
         "start_time": kickoff.isoformat(),
         "status": "finished",
         "provider": "espn_historical",
-        "source_observed_at": observed_at,
+        "source_observed_at": kickoff.isoformat(),
     }
     outcome = "a" if home_score > away_score else "b" if home_score < away_score else "draw"
     result = {
