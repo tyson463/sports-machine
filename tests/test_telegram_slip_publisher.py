@@ -788,3 +788,16 @@ def test_legacy_persisted_cooldowns_are_ignored_and_not_rewritten(tmp_path):
     })
     assert not new_path.exists()
 
+
+
+def test_validated_independent_model_gate_rejects_market_consensus_only_slips():
+    from telegram_slip_publisher import _has_validated_independent_model
+
+    slip = sample_slip()
+    assert _has_validated_independent_model(slip) is False
+
+    for leg in slip["legs"]:
+        leg["probability_source"] = "mean_no_vig_bookmaker_consensus"
+        leg["model_probability"] = 0.75
+        leg["model_version"] = "independent_elo_v1"
+    assert _has_validated_independent_model(slip) is False
