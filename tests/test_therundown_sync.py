@@ -379,7 +379,7 @@ def test_sync_core_set_refreshes_core_sports_and_one_rotating_secondary_competit
     assert calls[5]["run_number"] == CORE_ROTATION_COUNT
     assert calls[5]["market_ids"] == ["1"]
     assert calls[5]["max_events"] == 2
-    assert calls[5]["usage_path"] == str(usage_path)
+    assert calls[5]["usage_path"] == usage_path
     assert report["secondary_sport_id"] == 11
     assert report["secondary_competition_id"] == "eng_premier_league"
     assert report["secondary_rotation_index_before"] == 0
@@ -405,14 +405,17 @@ def test_sync_core_set_refreshes_core_sports_and_one_rotating_secondary_competit
 
 
 
-def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
+def test_sync_core_set_reports_quota_block_without_claiming_ingestion(tmp_path):
     calls = []
 
     def fake_sync(**kwargs):
         calls.append(kwargs)
+        sport_id = kwargs.get("sport_id")
+        if sport_id is None:
+            sport_id = SPORT_ROTATION[kwargs["run_number"]][0]
         return {
             "status": "quota_budget_reached",
-            "sport_id": kwargs["sport_id"],
+            "sport_id": sport_id,
             "sports_checked": 1,
             "requests_made": 2,
             "data_points_billed": 0,
