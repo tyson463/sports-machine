@@ -74,6 +74,7 @@ jobs:
                       "skipped": item.get("skipped", {}),
                       "by_sport": item.get("by_sport", {}),
                       "football_totals_over_2_5": item.get("football_totals_over_2_5"),
+                      "football_totals_by_line": item.get("football_totals_by_line"),
                   }
               except Exception as error:
                   report["errors"].append({
