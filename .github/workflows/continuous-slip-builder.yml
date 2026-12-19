@@ -137,7 +137,9 @@ jobs:
 
       - name: Refresh one TheRundown sport snapshot within free-plan limits
         id: therundown_sync
-        if: github.event_name == 'workflow_dispatch'
+        # Refresh the broad multi-sport feed on the daily scheduled run and on demand.
+        # Do not run it for every 30-minute Kenya bookmaker workflow_run: protect free quota.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
           THERUNDOWN_MARKET_IDS: "1,2,3"
