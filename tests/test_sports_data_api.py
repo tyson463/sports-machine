@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi.testclient import TestClient
 
 import main
@@ -117,3 +119,84 @@ def test_market_movement_api_compares_same_bookmaker_and_line(tmp_path, monkeypa
     assert movement["observation_count"] == 2
     assert movement["bookmaker"] == "book-a"
     assert movement["point"] == "-3.5"
+
+
+def _seed_market_intelligence_event(path, *, stale=False):
+    now = datetime.now(timezone.utc)
+    captured = now - timedelta(minutes=20 if stale else 1)
+    connection = connect(path)
+    record_event(connection, {
+        "event_id": "intel-api-1",
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+        "start_time": (now + timedelta(hours=24)).isoformat(),
+        "participant_a": "Arsenal",
+        "participant_b": "Liverpool",
+        "status": "scheduled",
+        "provider": "test-feed",
+        "source_observed_at": now.isoformat(),
+    })
+    prices = {
+        "Book A": {"Arsenal": 2.0, "Draw": 3.5, "Liverpool": 4.0},
+        "Book B": {"Arsenal": 1.95, "Draw": 3.6, "Liverpool": 4.1},
+        "Book C": {"Arsenal": 2.1, "Draw": 3.4, "Liverpool": 3.9},
+    }
+    for bookmaker, outcomes in prices.items():
+        for selection, odds in outcomes.items():
+            record_market_quote(connection, {
+                "event_id": "intel-api-1",
+                "competition_id": "eng_premier_league",
+                "sport": "football",
+                "market": "1x2",
+                "selection": selection,
+                "odds": odds,
+                "provider": bookmaker.casefold().replace(" ", "_"),
+                "bookmaker": bookmaker,
+                "captured_at": captured.isoformat(),
+            })
+    connection.close()
+
+
+def test_event_market_intelligence_detail_and_upcoming_list(tmp_path, monkeypatch):
+    path = tmp_path / "market-intelligence.sqlite3"
+    _seed_market_intelligence_event(path)
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+
+    detail = client.get("/sports/intelligence/events/intel-api-1")
+    listing = client.get(
+        "/sports/intelligence/events",
+        params={"sport": "football", "horizon_hours": 48, "limit": 10},
+    )
+
+    assert detail.status_code == 200
+    assert detail.json()["event"]["event_id"] == "intel-api-1"
+    assert detail.json()["event"]["latest_observation_provider"] == "test-feed"
+    assert detail.json()["markets"][0]["complete_bookmaker_count"] == 3
+    assert "book_a" in detail.json()["markets"][0]["providers"]
+    assert detail.json()["prediction"]["status"] == "unavailable_unvalidated"
+    assert listing.status_code == 200
+    assert listing.json()["total_events"] == 1
+    assert listing.json()["events"][0]["event"]["event_id"] == "intel-api-1"
+
+
+def test_event_market_intelligence_excludes_stale_prices(tmp_path, monkeypatch):
+    path = tmp_path / "market-intelligence-stale.sqlite3"
+    _seed_market_intelligence_event(path, stale=True)
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+
+    response = client.get("/sports/intelligence/events/intel-api-1")
+    assert response.status_code == 200
+    assert response.json()["analysis_status"] == "insufficient_fresh_market_data"
+    assert response.json()["data_quality"]["stale_quote_count"] == 9
+    assert response.json()["markets"] == []
+
+
+def test_event_market_intelligence_rejects_invalid_filters():
+    assert client.get("/sports/intelligence/events?sport=not-a-sport").status_code == 422
+    assert client.get(
+        "/sports/intelligence/events",
+        params={"sport": "basketball", "competition_id": "eng_premier_league"},
+    ).status_code == 422
+    assert client.get(
+        "/sports/intelligence/events?max_quote_age_minutes=0"
+    ).status_code == 422

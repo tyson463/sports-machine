@@ -24,7 +24,7 @@ SPORTYBET_PROVIDER = "sportybet"
 BETPAWA_PROVIDER = "betpawa"
 SPORTYBET_BOOKMAKER = "SportyBet Kenya"
 BETPAWA_BOOKMAKER = "BetPawa Kenya"
-MAX_FIXTURES = 15
+MAX_FIXTURES = 40
 
 
 def _kickoff_from_sportybet(event):
