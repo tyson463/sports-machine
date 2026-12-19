@@ -318,3 +318,69 @@ def test_slip_api_defaults_enforce_fifteen_minute_quote_freshness():
         main.premium_automatic_slips,
     ):
         assert inspect.signature(endpoint).parameters["max_quote_age_minutes"].default == 15
+
+
+def test_internal_and_public_full_slip_feed_blocks_unvalidated_model_outputs(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "internal-test-token")
+    monkeypatch.setenv("REQUIRE_VALIDATED_MODEL_FOR_PUBLICATION", "true")
+    database_path = tmp_path / "validated-model-gate.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+    monkeypatch.setattr(main, "apply_daily_slip_cap", lambda connection, result, target: result)
+    unvalidated = {
+        "generated_at": "2026-12-19T12:00:00+00:00",
+        "status": "proposed",
+        "eligible_slip_count": 1,
+        "candidate_count": 2,
+        "slips": [{
+            "slip_number": 1,
+            "leg_count": 2,
+            "legs": [
+                {"sport": "basketball", "competition_id": "nba", "market": "moneyline",
+                 "selection": "Team A", "odds": 1.8, "probability_source": "mean_no_vig_bookmaker_consensus"},
+                {"sport": "basketball", "competition_id": "nba", "market": "moneyline",
+                 "selection": "Team C", "odds": 1.8, "probability_source": "mean_no_vig_bookmaker_consensus"},
+            ],
+        }],
+        "candidate_pool": [],
+        "filters": {},
+    }
+    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: unvalidated)
+
+    result = main.build_automatic_multi_sport_slip_proposals(
+        preview=False,
+        authorization="Bearer internal-test-token",
+    )
+
+    assert result["status"] == "no_validated_independent_model"
+    assert result["slips"] == []
+    assert result["eligible_slip_count"] == 0
+    assert result["model_validation_gate"] == {
+        "required": True,
+        "validated_slips": 0,
+        "rejected_unvalidated_slips": 1,
+        "status": "blocked_no_validated_independent_model",
+    }
+    snapshot = main.get_multi_sport_slip_snapshot(result["archive"]["snapshot_id"])
+    assert snapshot["payload"]["slips"] == []
+
+
+def test_slip_model_gate_accepts_only_registry_validated_independent_probabilities(monkeypatch):
+    monkeypatch.setattr(main, "get_validated_market_model", lambda *args: {"status": "validated"})
+    slip = {
+        "legs": [{
+            "probability_source": "independent_model",
+            "model_probability": 0.72,
+            "model_version": "independent_elo_v1",
+            "sport": "basketball",
+            "competition_id": "nba",
+            "market": "moneyline",
+        }, {
+            "probability_source": "independent_model",
+            "model_probability": 0.68,
+            "model_version": "independent_elo_v1",
+            "sport": "basketball",
+            "competition_id": "nba",
+            "market": "moneyline",
+        }],
+    }
+    assert main._slip_has_validated_independent_model(slip) is True
