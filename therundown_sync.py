@@ -614,7 +614,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                             chosen_estimate = estimate
                             event_count = open_events
                             if scheduled_event_ids is not None:
-                                selected_event_ids = scheduled_event_ids[:candidate_limit]
+                                selected_event_ids = scheduled_event_ids[:open_events]
                             break
                     if chosen_subset is not None:
                         break
