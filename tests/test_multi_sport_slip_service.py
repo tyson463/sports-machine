@@ -113,7 +113,7 @@ def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
     assert result["candidate_pool"] == []
 
 
-def test_unqualified_second_sport_does_not_block_single_sport_two_leg_slip(db):
+def test_consensus_only_candidates_cannot_create_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     for event_id in ("nba-qualified-1", "nba-qualified-2"):
         seed(
@@ -138,7 +138,7 @@ def test_unqualified_second_sport_does_not_block_single_sport_two_leg_slip(db):
     assert all("no_validated_independent_model" in item["slip_exclusion_reasons"] for item in result["candidate_pool"])
 
 
-def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
+def test_two_distinct_consensus_only_fixtures_cannot_produce_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -493,7 +493,8 @@ def test_price_edge_uses_two_other_books_not_the_best_price_book(db):
     assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_no_vig_consensus"
     assert candidate["price_reference_bookmakers"] == ["reference_book_1", "reference_book_2"]
     assert candidate["market_price_edge"] >= 0.02
-    assert candidate["slip_eligible"] is True
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 def test_allowed_market_filter_limits_candidate_pool_to_booker_supported_markets(db):
@@ -722,7 +723,9 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
 
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
-    assert result["possible_slips_by_leg_count"]["2"] == 1
+    assert result["possible_slips_by_leg_count"]["2"] == 0
+    assert result["slips"] == []
+    assert result["slip_eligible_candidate_count"] == 0
     assert result["possible_slips_by_leg_count"]["3"] == 0
 
 
@@ -861,7 +864,8 @@ def test_high_confidence_market_side_is_not_hidden_by_higher_edge_audit_side(db)
     assert candidate["selection"] == "Home or Draw"
     assert candidate["market_consensus_probability"] >= 0.68
     assert candidate["market_price_edge"] >= 0.02
-    assert candidate["slip_eligible"] is True
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 
