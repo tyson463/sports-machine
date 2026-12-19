@@ -84,6 +84,13 @@ def _norm(value):
     return " ".join(str(value or "").strip().casefold().split())
 
 
+def _model_price_edge_meets_floor(value):
+    """Require a positive, conservative model-implied return at the offered price."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(float(value)) and float(value) >= MIN_PRICE_EDGE
+
+
 def _football_1x2_count(legs):
     """Count football 1X2 legs after independent-model eligibility filtering."""
     return sum(
@@ -882,12 +889,15 @@ def build_multi_sport_slips(
         else:
             item["model_validation_status"] = "validated"
             item["model_validation"] = model_validation
-            # Bookmaker prices determine the available payout only. A
-            # positive model-vs-bookmaker edge is not a prediction-quality
-            # requirement and must never suppress an otherwise validated pick.
+            # Validation establishes that the model has historical skill; it
+            # does not make every offered price worthwhile. Require at least a
+            # 2% model-implied edge at the best observed price before a leg can
+            # enter a customer slip. Market consensus remains diagnostic only.
             model_floor = 0.35
             if float(model_probability) < model_floor:
                 exclusion_reasons.append("independent_model_probability_below_minimum")
+            if not _model_price_edge_meets_floor(item.get("model_price_edge")):
+                exclusion_reasons.append("independent_model_price_edge_below_minimum")
         item["market_diagnostic_only"] = True
         item["slip_eligible"] = not exclusion_reasons
         item["slip_exclusion_reasons"] = exclusion_reasons
@@ -1062,7 +1072,7 @@ def build_multi_sport_slips(
             "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_lower_combined_odds",
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
-            "minimum_independent_model_price_edge": None,
+            "minimum_independent_model_price_edge": MIN_PRICE_EDGE,
             "minimum_independent_model_expected_value_margin": None,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
             "combined_odds_tiers": {
@@ -1083,8 +1093,9 @@ def build_multi_sport_slips(
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
         },
         "warning": (
-            "Bookmaker consensus and price edges are diagnostic only. No slip is generated unless every leg has "
-            "a validated independent model probability and clears the model-confidence floor. "
+            "Bookmaker consensus is diagnostic only. No slip is generated unless every leg has "
+            "a validated independent model probability, clears the model-confidence floor, and has at "
+            "least the configured positive independent-model price edge. "
             "Combined probabilities multiply independent marginals under an unverified cross-event "
             "independence assumption. Every proposal requires human review; no bets are placed."
         ),

@@ -563,6 +563,7 @@ def main():
         "slips_rejected_invalid_timing": 0,
         "slips_skipped_duplicate": 0,
         "slips_skipped_fansport_unavailable": 0,
+        "slips_skipped_booking_attempt_disabled": 0,
         "booking_errors": [],
         "booking_code_attempts": 0,
         "booking_attempts_stopped_ambiguous": 0,
@@ -765,7 +766,10 @@ def main():
                     elif booking is None:
                         booking = {"verified": False, "error": "Booking-code lookup was not enabled for this run; this slip is research only."}
                     if require_code and not (booking.get("verified") and booking.get("code")):
-                        report["slips_skipped_fansport_unavailable"] += 1
+                        if not attempt_booking_code:
+                            report["slips_skipped_booking_attempt_disabled"] += 1
+                        else:
+                            report["slips_skipped_fansport_unavailable"] += 1
                         continue
                     if cache_entry and _booking_is_verified(booking):
                         cache_entry["delivery_status"] = "pending"
@@ -828,10 +832,15 @@ def main():
                         break
                 if report["messages_sent"]:
                     report.update(status="sent", message="Telegram confirmed each two- or three-leg slip message.")
+                elif report["slips_skipped_booking_attempt_disabled"]:
+                    report.update(
+                        status="booking_code_attempt_not_authorized",
+                        message="No Telegram slip was published because booking-code creation was not authorized for this run. No booking provider was contacted.",
+                    )
                 elif report["slips_skipped_fansport_unavailable"]:
                     report.update(
                         status="no_verified_booking_code",
-                        message="No Telegram slip was published because no configured booking-code provider returned a verified code.",
+                        message="Booking-code creation was attempted, but no configured provider returned a verified code.",
                     )
                 else:
                     report.update(status="no_publishable_slips", message="No eligible slip was published.")

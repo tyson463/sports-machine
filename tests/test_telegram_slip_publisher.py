@@ -513,6 +513,37 @@ def test_mixed_sport_publication_skips_booking_lookup_when_disabled(tmp_path, mo
 
 
 
+def test_required_booking_code_reports_not_authorized_when_attempts_are_disabled(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    now = datetime.now(timezone.utc)
+    slip = sample_slip()
+    for i, leg in enumerate(slip["legs"], 1):
+        leg["event_id"] = f"event-{i}"
+        leg["price_checked_at"] = (now - timedelta(minutes=1)).isoformat()
+        leg["kickoff"] = (now + timedelta(hours=i)).isoformat()
+    (tmp_path / "automatic_multi_sport_slips.json").write_text(
+        json.dumps({"generated_at": now.isoformat(), "slips": [slip]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "@test-channel")
+    monkeypatch.setenv("REQUIRE_VERIFIED_BOOKING_CODE", "true")
+    monkeypatch.setenv("ATTEMPT_BOOKING_CODE", "false")
+    monkeypatch.delenv("FANSPORT_MBC_API_KEY", raising=False)
+    monkeypatch.delenv("MYBETCODE_API_KEY", raising=False)
+    sent = []
+    monkeypatch.setattr(publisher, "_send", lambda *args: sent.append(args) or 404)
+
+    report = publisher.main()
+
+    assert report["status"] == "booking_code_attempt_not_authorized"
+    assert report["booking_code_attempts"] == 0
+    assert report["slips_skipped_booking_attempt_disabled"] == 1
+    assert report["slips_skipped_fansport_unavailable"] == 0
+    assert "No booking provider was contacted" in report["message"]
+    assert sent == []
+
+
 def test_legacy_publication_ledger_migrates_only_with_complete_fingerprints(tmp_path):
     path = tmp_path / "telegram_published_slips.json"
     path.write_text(json.dumps({
