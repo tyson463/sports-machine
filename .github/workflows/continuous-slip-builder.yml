@@ -290,6 +290,8 @@ jobs:
               raise SystemExit("Fresh TheRundown observations were not stored in production.")
           PY
 
+# The production route persists a daily snapshot even when preview=true. Generate once,
+# then derive the compact preview locally so a second API call cannot consume the same fixtures.
       - name: Generate full authenticated multi-sport slips from production prediction engine
         continue-on-error: true
         env:
@@ -728,6 +730,7 @@ jobs:
           echo "enabled=false" >> "$GITHUB_OUTPUT"
           echo "BetPawa automated booking is disabled: published operator terms prohibit automated scripts and bots."
 
+# Publish the complete authenticated output. The legacy daily queue is not populated by this builder.
       - name: Publish verified multi-sport booking codes after successful core refresh or manual authorization
         id: multisport_booking_publish
         if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run'))
