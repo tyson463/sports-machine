@@ -42,8 +42,8 @@ permissions:
 # Serialize only the short ledger-writing jobs so one pipeline cannot overwrite another.
 concurrency:
   # One publisher at a time protects the shared Telegram duplicate ledger.
-  # Only the core refresh triggers workflow_run publishing, so provider syncs cannot
-  # replace the one pending authorized run.
+  # Both production refreshes can trigger analysis; only the core refresh can
+  # attempt booking-code generation. Serialize ledger writes across both runs.
   group: sports-machine-pipeline-ledger
   cancel-in-progress: false
 
