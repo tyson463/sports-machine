@@ -751,6 +751,8 @@ def build_multi_sport_slips(
                 model_version, item["sport"], item["competition_id"], item["market"]
             )
         if not model_validation:
+            if item["sport"] == "football" and item["market"] == "1x2":
+                exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
             exclusion_reasons.append("no_validated_independent_model")
         else:
             item["model_validation_status"] = "validated"
