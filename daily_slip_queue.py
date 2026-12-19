@@ -32,8 +32,8 @@ def _parse_time(value):
 
 def _fingerprint(slip):
     legs = slip.get("legs")
-    if not isinstance(legs, list) or len(legs) != 3 or slip.get("leg_count") != 3:
-        raise ValueError("Only exact three-leg slips can enter the daily queue.")
+    if not isinstance(legs, list) or len(legs) not in (2, 3) or slip.get("leg_count") != len(legs):
+        raise ValueError("Only two- or three-leg slips can enter the daily queue.")
     fixture_ids = []
     event_ids = []
     for leg in legs:
@@ -48,8 +48,8 @@ def _fingerprint(slip):
             leg.get("participant_b"),
             leg.get("kickoff"),
         ))
-    if len(set(event_ids)) != 3 or len(set(fixture_ids)) != 3:
-        raise ValueError("A queued slip must contain three distinct fixtures.")
+    if len(set(event_ids)) != len(legs) or len(set(fixture_ids)) != len(legs):
+        raise ValueError("A queued slip must contain distinct fixtures.")
     encoded = json.dumps(sorted(fixture_ids), separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -94,7 +94,7 @@ def _ledger_states(path):
 
 def _valid_future_slip(slip, now):
     legs = slip.get("legs") if isinstance(slip, dict) else None
-    if not isinstance(legs, list) or len(legs) != 3:
+    if not isinstance(legs, list) or len(legs) not in (2, 3):
         return False
     kickoffs = [_parse_time(leg.get("kickoff")) for leg in legs if isinstance(leg, dict)]
     if len(kickoffs) != 3:
