@@ -77,9 +77,9 @@ def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     assert result["candidate_count"] == 6
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
-    retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
-    assert retired["slip_eligible"] is False
-    assert "football_1x2_retired_from_automatic_slips" in retired["slip_exclusion_reasons"]
+    unvalidated = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
+    assert unvalidated["slip_eligible"] is False
+    assert "no_validated_independent_model" in unvalidated["slip_exclusion_reasons"]
     # Raw candidates may pass market-only diagnostics; the publication gate still requires a validated independent model.
 
 
