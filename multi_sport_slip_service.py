@@ -352,6 +352,7 @@ def _candidate(
             )
         if selected:
             selected.pop("selection_key", None)
+            selected["_market_outcome_candidates"] = evaluated
             return [selected]
         return []
     if chosen_outcome not in consensus:
@@ -370,7 +371,7 @@ def _candidate(
         default=(median_odds, ""),
     )
     odds, best_bookmaker = best_price
-    if probability < MIN_MARKET_PROBABILITY or not MIN_LEG_ODDS <= odds <= MAX_LEG_ODDS:
+    if not MIN_LEG_ODDS <= odds <= MAX_LEG_ODDS:
         return None
     # Compare the best price with a reference probability that excludes
     # the bookmaker offering that price, avoiding self-referential pricing.
@@ -496,17 +497,31 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
     """
     if not candidates:
         return
+    # _candidate historically returned only the best consensus-priced side.
+    # Expand its retained alternatives so the independent model scores every
+    # available side before any customer-facing selection is made.
+    expanded = []
     for item in candidates:
+        alternatives = item.pop("_market_outcome_candidates", None)
+        if isinstance(alternatives, list) and alternatives:
+            expanded.extend(alternatives)
+        else:
+            expanded.append(item)
+    unique = {}
+    for item in expanded:
+        item.pop("selection_key", None)
         item.setdefault("model_prediction_status", "unsupported_market_or_selection")
+        unique[item.get("candidate_id")] = item
+    candidates[:] = list(unique.values())
     supported = [
         item for item in candidates
         if (
-            item.get("market") in WINNER_MARKETS
-            and item.get("model_selection_key", item.get("selection_key")) in {"a", "b", "draw"}
+            item.get("market") in WINNER_MARKETS | DOUBLE_CHANCE_MARKETS
+            and item.get("model_selection_key") in {"a", "b", "draw", "1X", "12", "X2"}
         ) or (
             item.get("sport") == "football"
             and item.get("market") in {"totals", "game_totals", "match_totals"}
-            and item.get("model_selection_key", item.get("selection_key")) in {"over", "under"}
+            and item.get("model_selection_key") in {"over", "under"}
             and isinstance(item.get("point"), (int, float))
             and not isinstance(item.get("point"), bool)
         )
@@ -567,6 +582,12 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
                 else probabilities.get("participant_b", 0) / denominator if selection_key == "b"
                 else None
             ) if denominator > 0 else None
+        elif item["market"] in DOUBLE_CHANCE_MARKETS:
+            model_probability = {
+                "1X": probabilities.get("participant_a", 0) + probabilities.get("draw", 0),
+                "12": probabilities.get("participant_a", 0) + probabilities.get("participant_b", 0),
+                "X2": probabilities.get("draw", 0) + probabilities.get("participant_b", 0),
+            }.get(selection_key)
         else:
             model_probability = {
                 "a": probabilities.get("participant_a"),
