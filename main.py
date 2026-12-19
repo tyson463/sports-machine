@@ -20,6 +20,7 @@ from multi_market_optimizer import generate_slip_proposals
 from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequestError, BASE_URL as ODDS_API_BASE_URL
 from market_movement import summarize_market_movement
 from sports_intelligence_service import summarize_event_market_intelligence
+from independent_sports_predictor import predict_upcoming_events
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
@@ -41,6 +42,7 @@ from sports_market_store import (
     apply_daily_slip_cap,
     record_event_result,
     list_event_results,
+    list_event_results_for_competitions,
     result_coverage_report,
     list_recent_event_observations,
 )
@@ -700,6 +702,81 @@ def sports_data_coverage():
     connection = connect_sports_market_db()
     try:
         return provider_coverage_report(connection)
+    finally:
+        connection.close()
+
+
+@app.get("/sports/predictions/upcoming")
+def sports_independent_predictions(
+    sport: str = None,
+    competition_id: str = None,
+    horizon_hours: int = 72,
+    limit: int = 100,
+):
+    """Predict upcoming event outcomes from prior results, without reading odds."""
+    if not isinstance(horizon_hours, int) or isinstance(horizon_hours, bool) or not 1 <= horizon_hours <= 336:
+        raise HTTPException(status_code=422, detail="horizon_hours must be between 1 and 336")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
+    normalized_sport = sport.strip().lower() if isinstance(sport, str) and sport.strip() else None
+    normalized_competition = competition_id.strip().lower() if isinstance(competition_id, str) and competition_id.strip() else None
+    if normalized_sport and get_sport(normalized_sport) is None:
+        raise HTTPException(status_code=422, detail="unknown sport")
+    if normalized_competition and get_competition(normalized_competition) is None:
+        raise HTTPException(status_code=422, detail="unknown competition_id")
+    if normalized_competition and normalized_sport and get_competition(normalized_competition)["sport"] != normalized_sport:
+        raise HTTPException(status_code=422, detail="competition does not belong to requested sport")
+
+    now = datetime.now(timezone.utc)
+    observation_cutoff = (now - timedelta(hours=336)).isoformat()
+    connection = connect_sports_market_db()
+    try:
+        observations = list_recent_event_observations(connection, observation_cutoff, limit=5000)
+        upcoming = []
+        horizon_end = now + timedelta(hours=horizon_hours)
+        for item in observations:
+            event = item.get("event") or {}
+            if event.get("status") != "scheduled":
+                continue
+            if normalized_sport and event.get("sport") != normalized_sport:
+                continue
+            if normalized_competition and event.get("competition_id") != normalized_competition:
+                continue
+            try:
+                kickoff = datetime.fromisoformat(str(event.get("start_time")).replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                continue
+            if kickoff.tzinfo is None or kickoff.utcoffset() is None:
+                continue
+            kickoff = kickoff.astimezone(timezone.utc)
+            if now < kickoff <= horizon_end:
+                upcoming.append(event)
+        upcoming.sort(key=lambda event: event.get("start_time", ""))
+        upcoming = upcoming[:limit]
+        prediction_competitions = {
+            (str(event.get("sport") or "").strip().lower(),
+             str(event.get("competition_id") or "").strip().lower())
+            for event in upcoming
+        }
+        results = list_event_results_for_competitions(
+            connection, prediction_competitions, limit_per_competition=5000
+        )
+        predictions = predict_upcoming_events(upcoming, results)
+        available = sum(1 for item in predictions if item["prediction"]["status"] == "prediction_available")
+        return {
+            "status": "completed",
+            "model_version": "independent_elo_v1",
+            "prediction_source": "historical_results_only",
+            "bookmaker_odds_used": False,
+            "market_quotes_used": False,
+            "horizon_hours": horizon_hours,
+            "events_found": len(upcoming),
+            "predictions_available": available,
+            "insufficient_history": len(predictions) - available,
+            "results_loaded": len(results),
+            "predictions": predictions,
+            "warning": "Experimental Elo baseline; not validated for betting decisions. Market price comparison is a separate downstream step.",
+        }
     finally:
         connection.close()
 
