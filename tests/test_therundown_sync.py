@@ -679,6 +679,6 @@ def test_secondary_rotation_advances_after_quota_block(tmp_path):
 def test_production_core_refresh_only_runs_on_main_pushes():
     from pathlib import Path
     workflow = Path(".github/workflows/therundown-core-refresh.yml").read_text()
-    push = workflow.split("  push:", 1)[1].split("\\n\npermissions:", 1)[0]
+    push = workflow.split("  push:", 1)[1].split("\n\npermissions:", 1)[0]
     assert "branches: [main]" in push
     assert "rotating secondary league" in workflow
