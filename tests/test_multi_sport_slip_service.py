@@ -804,4 +804,5 @@ def test_lower_probability_side_is_retained_when_it_has_the_better_price_edge(db
     )
     assert underdog["market_consensus_probability"] >= 0.30
     assert underdog["market_price_edge"] >= 0.02
-    assert underdog["slip_eligible"] is True
+    assert underdog["slip_eligible"] is False
+    assert "market_consensus_below_minimum" in underdog["slip_exclusion_reasons"]
