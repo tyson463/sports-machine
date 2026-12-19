@@ -216,7 +216,8 @@ def _market_groups(connection, now, max_age_minutes, selected_sports):
 
 
 def _candidate(
-    event, market, point, bookmaker_quotes, now, min_bookmakers, *, reference_1x2=None
+    event, market, point, bookmaker_quotes, now, min_bookmakers, *, reference_1x2=None,
+    chosen_outcome=None,
 ):
     if market in DOUBLE_CHANCE_MARKETS:
         required = {"1X", "12", "X2"}
@@ -304,7 +305,55 @@ def _candidate(
         name: statistics.mean(book[name] for book in by_book.values())
         for name in sorted(required)
     }
-    chosen = max(consensus, key=consensus.get)
+    if chosen_outcome is None:
+        # Evaluate every side independently. A less-likely outcome can still
+        # be the only side with a genuinely superior available price.
+        evaluated = [
+            _candidate(
+                event, market, point, bookmaker_quotes, now, min_bookmakers,
+                reference_1x2=reference_1x2, chosen_outcome=name,
+            )
+            for name in sorted(consensus)
+        ]
+        evaluated = [item for item in evaluated if item is not None]
+        positive_edges = [
+            item for item in evaluated
+            if item["market_price_edge"] >= MIN_PRICE_EDGE
+        ]
+        # Prefer the strongest value outcome that can actually clear the
+        # market's production confidence floor. Otherwise retain the strongest
+        # value side for diagnostics, even when it will remain audit-only.
+        probability_floor = (
+            max(MIN_SLIP_MARKET_PROBABILITY, MIN_FOOTBALL_MARKET_PROBABILITY)
+            if event["sport"] == "football"
+            else MIN_SLIP_MARKET_PROBABILITY
+        )
+        slip_eligible_edges = [
+            item for item in positive_edges
+            if item["market_consensus_probability"] >= probability_floor
+        ]
+        selection_pool = slip_eligible_edges or positive_edges
+        if selection_pool:
+            selected = max(
+                selection_pool,
+                key=lambda item: (
+                    item["market_price_edge"],
+                    item["market_consensus_probability"],
+                ),
+            )
+        else:
+            best_name = max(consensus, key=consensus.get)
+            selected = next(
+                (item for item in evaluated if item["selection_key"] == best_name),
+                None,
+            )
+        if selected:
+            selected.pop("selection_key", None)
+            return [selected]
+        return []
+    if chosen_outcome not in consensus:
+        return None
+    chosen = chosen_outcome
     probability = consensus[chosen]
     median_odds = statistics.median(prices[chosen])
     best_price = max(
@@ -328,14 +377,20 @@ def _candidate(
         bookmaker: values for bookmaker, values in by_book.items()
         if bookmaker != _norm(best_bookmaker)
     }
-    if len(reference_books) >= 2:
+    if reference_books:
         price_reference_probability = statistics.mean(
             values[chosen] for values in reference_books.values()
         )
-        price_edge_method = "leave_best_price_bookmaker_out_no_vig_consensus"
+        price_edge_method = (
+            "leave_best_price_bookmaker_out_no_vig_consensus"
+            if len(reference_books) >= 2
+            else "leave_best_price_bookmaker_out_single_independent_book"
+        )
     else:
-        price_reference_probability = probability
-        price_edge_method = "full_no_vig_consensus_two_book_verified_pair"
+        # A candidate without an independent reference may remain visible for
+        # diagnostics, but it must never claim a price-shopping edge.
+        price_reference_probability = 0.0
+        price_edge_method = "no_independent_price_reference"
     market_price_edge = price_reference_probability * odds - 1.0
     if probability >= 0.70:
         market_consensus_band = "HIGH"
@@ -367,6 +422,7 @@ def _candidate(
     candidate_id = hashlib.sha256("|".join(identity).encode()).hexdigest()[:24]
     return {
         "candidate_id": candidate_id,
+        "selection_key": chosen,
         "event_id": event["event_id"],
         "sport": event["sport"],
         "sport_name": SPORTS[event["sport"]]["name"],
@@ -435,8 +491,8 @@ def build_multi_sport_slips(
         raise ValueError("max_quote_age_minutes must be a positive integer")
     if not isinstance(horizon_hours, int) or isinstance(horizon_hours, bool) or horizon_hours < 1:
         raise ValueError("horizon_hours must be a positive integer")
-    if not isinstance(min_bookmakers, int) or isinstance(min_bookmakers, bool) or min_bookmakers < 1:
-        raise ValueError("min_bookmakers must be at least 1")
+    if not isinstance(min_bookmakers, int) or isinstance(min_bookmakers, bool) or min_bookmakers < MIN_BOOKMAKERS:
+        raise ValueError(f"min_bookmakers must be at least {MIN_BOOKMAKERS}; the verified Kenya pair is the only two-book exception")
     if (not math.isfinite(float(min_combined_odds)) or not math.isfinite(float(max_combined_odds))
             or min_combined_odds <= 1 or max_combined_odds < min_combined_odds):
         raise ValueError("combined odds bounds are invalid")
@@ -646,13 +702,13 @@ def build_multi_sport_slips(
                 },
             })
         reference_1x2 = grouped.get((event_id, sport, "1x2", ""), {}) if market in DOUBLE_CHANCE_MARKETS else None
-        candidate = _candidate(
+        group_candidates = _candidate(
             event, market, point, books, now, sport_minimum,
             reference_1x2=reference_1x2,
         )
-        if candidate:
+        if group_candidates:
             diagnostic["groups_producing_candidate"] += 1
-            raw_candidates.append(candidate)
+            raw_candidates.extend(group_candidates)
         else:
             diagnostic["groups_rejected_or_incomplete"] += 1
 
