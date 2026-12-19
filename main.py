@@ -42,6 +42,7 @@ from sports_market_store import (
     apply_daily_slip_cap,
     record_event_result,
     list_event_results,
+    list_event_results_for_competitions,
     result_coverage_report,
     list_recent_event_observations,
 )
@@ -752,7 +753,14 @@ def sports_independent_predictions(
                 upcoming.append(event)
         upcoming.sort(key=lambda event: event.get("start_time", ""))
         upcoming = upcoming[:limit]
-        results = list_event_results(connection, limit=5000)
+        prediction_competitions = {
+            (str(event.get("sport") or "").strip().lower(),
+             str(event.get("competition_id") or "").strip().lower())
+            for event in upcoming
+        }
+        results = list_event_results_for_competitions(
+            connection, prediction_competitions, limit_per_competition=5000
+        )
         predictions = predict_upcoming_events(upcoming, results)
         available = sum(1 for item in predictions if item["prediction"]["status"] == "prediction_available")
         return {
