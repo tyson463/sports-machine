@@ -7,7 +7,7 @@ fixture to exist and never reads odds or market quotes.
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
@@ -28,7 +28,7 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
     away = str(score_event.get("away_team") or "").strip()
     kickoff = _parse_time(score_event.get("commence_time"))
     scores = score_event.get("scores")
-    if not home or not away or _parse_time(score_event.get("commence_time")) is None:
+    if not home or not away or kickoff is None:
         return None
     if not isinstance(scores, list) or len(scores) != 2:
         return None
@@ -48,7 +48,7 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
         "start_time": kickoff.isoformat(),
         "status": "finished",
         "provider": "espn_historical",
-        "source_observed_at": observed_at,
+        "source_observed_at": kickoff.isoformat(),
     }
     outcome = "a" if home_score > away_score else "b" if home_score < away_score else "draw"
     result = {
@@ -96,6 +96,43 @@ def _fetch_day(client, sport_key, day):
     return [], "", str(last_error or "No ESPN league mapping")
 
 
+def _ensure_api_ready(client, base):
+    """Wake the Render service immediately before writing historical batches."""
+    last_error = None
+    for attempt in range(8):
+        try:
+            response = client.get(base + "/docs", timeout=20.0)
+            if getattr(response, "status_code", 200) == 200:
+                return
+            last_error = RuntimeError("production API readiness returned HTTP " + str(response.status_code))
+        except httpx.RequestError as error:
+            last_error = error
+        if attempt < 7:
+            time.sleep(min(5 * (attempt + 1), 20))
+    raise RuntimeError("production API did not wake before historical ingestion: " + str(last_error))
+
+
+def _post_batch_with_retry(client, url, payload, headers):
+    """Retry transient Render wake-ups and gateway failures without dropping a batch."""
+    last_error = None
+    for attempt in range(8):
+        try:
+            response = client.post(url, json=payload, headers=headers, timeout=60.0)
+            status = getattr(response, "status_code", 200)
+            if status in {408, 425, 429, 500, 502, 503, 504} and attempt < 7:
+                time.sleep(min(2 ** attempt, 30))
+                continue
+            response.raise_for_status()
+            return response.json()
+        except httpx.RequestError as error:
+            last_error = error
+            if attempt < 7:
+                time.sleep(min(2 ** attempt, 30))
+                continue
+            raise
+    raise RuntimeError("production ingestion batch failed after retries: " + str(last_error))
+
+
 def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pause_seconds=0.10):
     if not api_url or not token:
         raise ValueError("SPORTS_MACHINE_API_URL and SPORTS_MACHINE_INGEST_TOKEN are required")
@@ -132,6 +169,7 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
     }
     events_by_id = {}
     results_by_provider_id = {}
+    last_api_keepalive = time.monotonic()
     try:
         for competition_id, sport_key in sorted(API_COMPETITION_KEYS.items()):
             if sport_key not in ESPN_LEAGUES or competition_id not in COMPETITIONS:
@@ -168,6 +206,19 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
                             previous["score_a"], previous["score_b"]
                         ) == (result["score_a"], result["score_b"]):
                             results_by_provider_id[result_key] = result
+                if time.monotonic() - last_api_keepalive >= 240:
+                    try:
+                        keepalive = client.get(base + "/docs", timeout=20.0)
+                        if getattr(keepalive, "status_code", 200) == 200:
+                            last_api_keepalive = time.monotonic()
+                        else:
+                            report.setdefault("api_keepalive_errors", []).append(
+                                "HTTP " + str(keepalive.status_code) + " at " + day.isoformat()
+                            )
+                    except httpx.RequestError as error:
+                        report.setdefault("api_keepalive_errors", []).append(
+                            type(error).__name__ + " at " + day.isoformat()
+                        )
                 if pause_seconds:
                     time.sleep(pause_seconds)
 
@@ -176,27 +227,24 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
         report["events_prepared"] = len(events)
         report["results_prepared"] = len(results)
 
+        _ensure_api_ready(client, base)
         for start in range(0, len(events), 200):
-            response = client.post(
-                f"{base}/sports/data/ingest/events",
-                json={"events": events[start:start + 200]},
-                headers=headers,
-                timeout=45.0,
+            receipt = _post_batch_with_retry(
+                client,
+                base + "/sports/data/ingest/events",
+                {"events": events[start:start + 200]},
+                headers,
             )
-            response.raise_for_status()
-            receipt = response.json()
             report["events_inserted"] += int(receipt.get("inserted", 0) or 0)
             report["events_replayed"] += int(receipt.get("replayed", 0) or 0)
 
         for start in range(0, len(results), 200):
-            response = client.post(
-                f"{base}/sports/data/ingest/results",
-                json={"results": results[start:start + 200]},
-                headers=headers,
-                timeout=45.0,
+            receipt = _post_batch_with_retry(
+                client,
+                base + "/sports/data/ingest/results",
+                {"results": results[start:start + 200]},
+                headers,
             )
-            response.raise_for_status()
-            receipt = response.json()
             report["results_inserted"] += int(receipt.get("inserted", 0) or 0)
             report["results_replayed"] += int(receipt.get("replayed", 0) or 0)
 
