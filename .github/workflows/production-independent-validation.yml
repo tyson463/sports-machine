@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows:
       - "ESPN Historical Results Backfill"
-      - "ESPN EuroLeague Historical Backfill"
+      - "ESPN 365-Day Historical Backfill"
     types: [completed]
     branches: [main]
   workflow_dispatch:
