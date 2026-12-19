@@ -898,9 +898,9 @@ def build_multi_sport_slips(
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
             probability = math.prod(item["model_probability"] for item in legs)
-            # Do not apply a bookmaker-price-derived expected-value gate here.
-            # Eligibility is based on independent validation and model confidence;
-            # odds are retained for payout display and the requested slip range.
+            # Retain the arithmetic as a transparent diagnostic only. It does
+            # not participate in eligibility, ranking, or outcome selection.
+            diagnostic_expected_value = probability * combined_odds - 1.0
             slip_sports = sorted({item["sport"] for item in legs})
             if len(selected_sports) > 1 and len({item["sport"] for item in slip_candidates}) > 1 and len(slip_sports) < 2:
                 continue
@@ -940,7 +940,7 @@ def build_multi_sport_slips(
                 "leg_count": size,
                 "combined_odds": round(combined_odds, 4),
                 "estimated_probability": round(probability, 6),
-                "estimated_expected_value": round(estimated_expected_value, 6),
+                "estimated_expected_value_diagnostic_only": round(diagnostic_expected_value, 6),
                 "probability_method": "validated_independent_model_product_assuming_cross_event_independence",
                 "probability_status": "validated_independent_marginals; joint independence assumption remains unvalidated",
                 "legs": list(legs),
