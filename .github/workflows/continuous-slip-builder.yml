@@ -23,11 +23,9 @@ on:
         type: boolean
         default: false
   workflow_run:
-    # Successful production-main provider refreshes trigger analysis.
-    # Booking-code generation remains restricted to the core odds refresh below.
-    # Feature-branch provider tests must never trigger a booking attempt.
+    # The Kenya sync runs after the core refresh and on its own schedule.
+    # Build once after the paired provider refresh, not once per provider.
     workflows:
-      - Sports Machine TheRundown Core-Sport Refresh
       - Kenya Bookmaker Market Sync
     types:
       - completed
@@ -42,8 +40,8 @@ permissions:
 # Serialize only the short ledger-writing jobs so one pipeline cannot overwrite another.
 concurrency:
   # One publisher at a time protects the shared Telegram duplicate ledger.
-  # Both production refreshes can trigger analysis; only the core refresh can
-  # attempt booking-code generation. Serialize ledger writes across both runs.
+  # The paired Kenya refresh is the single downstream analysis trigger.
+  # Serialize ledger writes and booking attempts.
   group: sports-machine-pipeline-ledger
   cancel-in-progress: false
 
@@ -463,7 +461,7 @@ jobs:
 
       - name: Publish verified multi-sport booking codes after successful core refresh or manual authorization
         id: multisport_booking_publish
-        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh'))
+        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run'))
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -479,7 +477,7 @@ jobs:
           ARGBET_API_KEY: ${{ secrets.ARGBET_API_KEY }}
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Sports Machine TheRundown Core-Sport Refresh') }}
+          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run') }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
