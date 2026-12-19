@@ -154,3 +154,30 @@ def test_kenya_bookmaker_football_aliases_share_canonical_fixture_ids():
             "2026-12-19T14:07:00+00:00",
         )
         assert first == second, (canonical, bookmaker)
+
+
+def test_cross_provider_german_and_nhl_team_names_share_fixture_ids():
+    pairs = [
+        ("Augsburg", "FC Augsburg"),
+        ("Paderborn", "SC Paderborn 07"),
+        ("Elversberg", "SV 07 Elversberg"),
+        ("Hamburg", "Hamburg SV"),
+        ("Hoffenheim", "TSG Hoffenheim"),
+        ("Bayer Leverkusen", "Bayer 04 Leverkusen"),
+        ("Cologne", "1. FC Köln"),
+        ("Union Berlin", "1. FC Union Berlin"),
+        ("Mainz", "1. FSV Mainz 05"),
+        ("Monchengladbach", "Borussia M´gladbach"),
+        ("Columbus Blue Jackets", "CLB Blue Jackets"),
+        ("Utah Mammoth", "UTA Mammoth"),
+    ]
+    for canonical, provider_name in pairs:
+        first = canonical_event_id(
+            "football" if "Blue Jackets" not in canonical and "Mammoth" not in canonical else "ice_hockey",
+            "alias_test", canonical, "Opponent", "2026-12-19T14:30:00+00:00",
+        )
+        second = canonical_event_id(
+            "football" if "Blue Jackets" not in canonical and "Mammoth" not in canonical else "ice_hockey",
+            "alias_test", provider_name, "Opponent", "2026-12-19T14:37:00+00:00",
+        )
+        assert first == second, (canonical, provider_name)
