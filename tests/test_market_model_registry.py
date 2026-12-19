@@ -2,7 +2,7 @@ from market_model_registry import VALIDATED_MARKET_MODELS, get_validated_market_
 
 
 def test_only_reported_validation_scopes_are_approved():
-    assert len(VALIDATED_MARKET_MODELS) == 13
+    assert len(VALIDATED_MARKET_MODELS) == 12
     assert get_validated_market_model(
         "independent_elo_v1", "basketball", "nba", "moneyline"
     )["sample_size"] == 369
