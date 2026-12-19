@@ -87,7 +87,7 @@ uvicorn main:app --reload
 
 The event-intelligence endpoints are descriptive market analysis, not a prediction engine. They report the latest event source, fresh/stale quote counts, complete bookmaker snapshots, best available prices, best-price advantage versus the median, and recent movement by bookmaker. No-vig probabilities are shown only when the outcome structure is safely normalizable and at least two complete bookmakers are available.
 
-Overlapping double-chance markets, push-prone integer totals, incomplete outcome sets, stale quotes, and unsupported settlement structures are not presented as calibrated probabilities. The response always identifies the prediction status as unavailable/unvalidated until a model is registered and passes chronological out-of-sample validation.
+Overlapping double-chance markets, push-prone integer totals, incomplete outcome sets, stale quotes, and unsupported settlement structures are not presented as calibrated probabilities. The API keeps the best raw quote distinct from the best price among complete bookmaker snapshots; its leave-one-book-out reference edge is explicitly market-derived, not an independent forecast. The response always identifies the prediction status as unavailable/unvalidated until a model is registered and passes chronological out-of-sample validation.
 
 Example:
 
