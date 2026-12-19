@@ -390,7 +390,7 @@ def test_sync_core_set_refreshes_core_sports_and_one_rotating_secondary_competit
     assert report["sport"] == "basketball,football,ice_hockey,tennis"
     assert report["competitions_considered"] == 6
     assert report["registered_competitions_available"] == len(SPORT_ROTATION)
-    assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga"
+    assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga,Premier League"
     assert report["events_received"] == 7
     assert report["quotes_received"] == 42
     assert report["data_points_billed"] == 54
