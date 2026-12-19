@@ -14,7 +14,7 @@ import statistics
 
 from event_identity import _team_key
 from market_model_registry import get_validated_market_model
-from independent_sports_predictor import predict_event
+from independent_sports_predictor import predict_event, predict_football_total_goals
 from sports_market_store import list_event_results_for_competitions
 
 from sport_market_registry import SPORTS, COMPETITIONS
@@ -488,26 +488,32 @@ def _candidate(
 
 
 def _attach_independent_model_probabilities(connection, candidates, event_map):
-    """Attach odds-free historical Elo probabilities to supported winner candidates.
+    """Attach odds-free historical predictions to supported market candidates.
 
-    These predictions remain experimental until the exact sport/competition/market
-    is admitted to the reviewed validation registry. Bookmaker prices are used
-    only afterwards to calculate the candidate's model price edge.
+    Winner markets use competition-specific Elo. Football match totals use the
+    historical-goals Poisson baseline. Every prediction remains experimental
+    until its exact model/sport/competition/market scope is registry-validated.
     """
     if not candidates:
         return
     for item in candidates:
-        item.setdefault("model_prediction_status", f"unsupported_market_or_selection:{item.get('market')}:{item.get('selection_key')}")
+        item.setdefault("model_prediction_status", "unsupported_market_or_selection")
     supported = [
         item for item in candidates
-        if item.get("market") in WINNER_MARKETS
-        and item.get("model_selection_key", item.get("selection_key")) in {"a", "b", "draw"}
+        if (
+            item.get("market") in WINNER_MARKETS
+            and item.get("model_selection_key", item.get("selection_key")) in {"a", "b", "draw"}
+        ) or (
+            item.get("sport") == "football"
+            and item.get("market") in {"totals", "game_totals", "match_totals"}
+            and item.get("model_selection_key", item.get("selection_key")) in {"over", "under"}
+            and isinstance(item.get("point"), (int, float))
+            and not isinstance(item.get("point"), bool)
+        )
     ]
     if not supported:
         return
-    competitions = {
-        (item["sport"], item["competition_id"]) for item in supported
-    }
+    competitions = {(item["sport"], item["competition_id"]) for item in supported}
     try:
         history = list_event_results_for_competitions(
             connection, competitions, limit_per_competition=5000
@@ -521,20 +527,25 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
     for item in supported:
         event = event_map.get((item["event_id"], item["sport"], item["competition_id"]))
         if event is None:
+            item["model_prediction_status"] = "event_identity_missing"
             continue
-        key = (item["event_id"], item["sport"], item["competition_id"])
+        key = (item["event_id"], item["sport"], item["competition_id"], item["market"], item.get("point"))
         if key not in predictions:
-            prediction = predict_event(
-                {
-                    "event_id": event["event_id"],
-                    "sport": event["sport"],
-                    "competition_id": event["competition_id"],
-                    "start_time": event["start_time"],
-                    "participant_a": event.get("participant_a") or event.get("home_or_player_a"),
-                    "participant_b": event.get("participant_b") or event.get("away_or_player_b"),
-                },
-                by_competition.get((item["sport"], item["competition_id"]), []),
-            )
+            prediction_event = {
+                "event_id": event["event_id"],
+                "sport": event["sport"],
+                "competition_id": event["competition_id"],
+                "start_time": event["start_time"],
+                "participant_a": event.get("participant_a") or event.get("home_or_player_a"),
+                "participant_b": event.get("participant_b") or event.get("away_or_player_b"),
+            }
+            scoped_history = by_competition.get((item["sport"], item["competition_id"]), [])
+            if item["sport"] == "football" and item["market"] in {"totals", "game_totals", "match_totals"}:
+                prediction = predict_football_total_goals(
+                    prediction_event, scoped_history, line=float(item["point"])
+                )
+            else:
+                prediction = predict_event(prediction_event, scoped_history)
             predictions[key] = prediction
         prediction = predictions[key]
         probabilities = prediction.get("probabilities") if isinstance(prediction, dict) else None
@@ -544,7 +555,12 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
             item["model_historical_events"] = prediction.get("historical_events", 0)
             continue
         selection_key = item.get("model_selection_key", item.get("selection_key"))
-        if item["market"] == "draw_no_bet":
+        if item["sport"] == "football" and item["market"] in {"totals", "game_totals", "match_totals"}:
+            winning = probabilities.get(selection_key)
+            losing = probabilities.get("under" if selection_key == "over" else "over")
+            denominator = (winning or 0) + (losing or 0)
+            model_probability = winning / denominator if denominator > 0 else None
+        elif item["market"] == "draw_no_bet":
             denominator = probabilities.get("participant_a", 0) + probabilities.get("participant_b", 0)
             model_probability = (
                 probabilities.get("participant_a", 0) / denominator if selection_key == "a"
@@ -572,6 +588,7 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
         item["model_historical_events"] = prediction.get("historical_events", 0)
         item["model_price_edge"] = round(float(model_probability) * item["odds"] - 1.0, 6)
         item["model_validation_status"] = "not_validated"
+
 
 def build_multi_sport_slips(
     connection, *, now=None, max_quote_age_minutes=MAX_QUOTE_AGE_MINUTES,
