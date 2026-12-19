@@ -216,7 +216,8 @@ def _market_groups(connection, now, max_age_minutes, selected_sports):
 
 
 def _candidate(
-    event, market, point, bookmaker_quotes, now, min_bookmakers, *, reference_1x2=None
+    event, market, point, bookmaker_quotes, now, min_bookmakers, *, reference_1x2=None,
+    chosen_outcome=None,
 ):
     if market in DOUBLE_CHANCE_MARKETS:
         required = {"1X", "12", "X2"}
@@ -304,7 +305,33 @@ def _candidate(
         name: statistics.mean(book[name] for book in by_book.values())
         for name in sorted(required)
     }
-    chosen = max(consensus, key=consensus.get)
+    if chosen_outcome is None:
+        # Evaluate every side independently. A less-likely outcome can still
+        # be the only side with a genuinely superior available price.
+        evaluated = [
+            _candidate(
+                event, market, point, bookmaker_quotes, now, min_bookmakers,
+                reference_1x2=reference_1x2, chosen_outcome=name,
+            )
+            for name in sorted(consensus)
+        ]
+        evaluated = [item for item in evaluated if item is not None]
+        positive_edges = [
+            item for item in evaluated
+            if item["market_price_edge"] >= MIN_PRICE_EDGE
+        ]
+        # Preserve one best-consensus audit row when no side clears the
+        # price-shopping threshold; never manufacture an eligible selection.
+        if positive_edges:
+            return positive_edges
+        best_name = max(consensus, key=consensus.get)
+        return [
+            item for item in evaluated
+            if item["selection_key"] == best_name
+        ]
+    if chosen_outcome not in consensus:
+        return None
+    chosen = chosen_outcome
     probability = consensus[chosen]
     median_odds = statistics.median(prices[chosen])
     best_price = max(
@@ -367,6 +394,7 @@ def _candidate(
     candidate_id = hashlib.sha256("|".join(identity).encode()).hexdigest()[:24]
     return {
         "candidate_id": candidate_id,
+        "selection_key": chosen,
         "event_id": event["event_id"],
         "sport": event["sport"],
         "sport_name": SPORTS[event["sport"]]["name"],
@@ -646,13 +674,13 @@ def build_multi_sport_slips(
                 },
             })
         reference_1x2 = grouped.get((event_id, sport, "1x2", ""), {}) if market in DOUBLE_CHANCE_MARKETS else None
-        candidate = _candidate(
+        group_candidates = _candidate(
             event, market, point, books, now, sport_minimum,
             reference_1x2=reference_1x2,
         )
-        if candidate:
+        if group_candidates:
             diagnostic["groups_producing_candidate"] += 1
-            raw_candidates.append(candidate)
+            raw_candidates.extend(group_candidates)
         else:
             diagnostic["groups_rejected_or_incomplete"] += 1
 
