@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
+import time
 
 import httpx
 
@@ -232,13 +233,31 @@ def ingest_results(*, api_url, token, days_back=3, now=None, client=None, score_
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     base = api_url.rstrip("/")
     try:
-        response = client.get(
-            f"{base}/sports/data/results/candidates",
-            params={"days_back": days_back, "limit": 2000},
-            headers=headers,
-            timeout=30.0,
-        )
-        response.raise_for_status()
+        response = None
+        last_error = None
+        for attempt in range(8):
+            try:
+                response = client.get(
+                    f"{base}/sports/data/results/candidates",
+                    params={"days_back": days_back, "limit": 2000},
+                    headers=headers,
+                    timeout=30.0,
+                )
+                if response.status_code in {404, 502, 503, 504}:
+                    last_error = RuntimeError(f"result candidate API not ready: HTTP {response.status_code}")
+                    if attempt < 7:
+                        time.sleep(15)
+                        continue
+                response.raise_for_status()
+                break
+            except httpx.RequestError as error:
+                last_error = error
+                if attempt < 7:
+                    time.sleep(15)
+                    continue
+                raise
+        if response is None:
+            raise RuntimeError(f"result candidate API unavailable: {last_error}")
         candidates_payload = response.json()
         local_events = candidates_payload.get("events")
         if not isinstance(local_events, list):
