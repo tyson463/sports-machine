@@ -18,7 +18,7 @@ jobs:
   fetch-report:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - name: Fetch live production validation report
         run: |
@@ -28,11 +28,81 @@ jobs:
             "https://sports-machine-production.onrender.com/sports/predictions/validation" \
             -o production-validation.json
           python -m json.tool production-validation.json
+
+      - name: Capture competition-scoped walk-forward metrics
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import time
+          from urllib.parse import urlencode
+          from urllib.request import urlopen
+
+          base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
+          with urlopen(base + "/sports/data/results/coverage", timeout=60) as response:
+              coverage = json.load(response)
+          rows = coverage.get("by_sport_competition_provider", [])
+          competitions = sorted({
+              str(row.get("competition_id") or "").strip()
+              for row in rows
+              if isinstance(row, dict) and row.get("competition_id")
+          })
+          report = {
+              "status": "completed",
+              "method": "strict_chronological_walk_forward_per_competition",
+              "odds_used": False,
+              "competitions_found": len(competitions),
+              "reports": {},
+              "errors": [],
+          }
+          for competition_id in competitions:
+              url = base + "/sports/predictions/validation?" + urlencode({
+                  "competition_id": competition_id,
+                  "limit_per_competition": 5000,
+              })
+              try:
+                  with urlopen(url, timeout=120) as response:
+                      item = json.load(response)
+                  report["reports"][competition_id] = {
+                      "sport_filter": item.get("sport_filter"),
+                      "competition_filter": item.get("competition_filter"),
+                      "competitions_loaded": item.get("competitions_loaded"),
+                      "results_loaded": item.get("results_loaded"),
+                      "events_considered": item.get("events_considered"),
+                      "skipped": item.get("skipped", {}),
+                      "by_sport": item.get("by_sport", {}),
+                      "football_totals_over_2_5": item.get("football_totals_over_2_5"),
+                  }
+              except Exception as error:
+                  report["errors"].append({
+                      "competition_id": competition_id,
+                      "error": type(error).__name__ + ": " + str(error)[:240],
+                  })
+              time.sleep(0.1)
+          if report["errors"]:
+              report["status"] = "partial"
+          with open("competition-validation.json", "w", encoding="utf-8") as handle:
+              json.dump(report, handle, indent=2, sort_keys=True)
+          print(json.dumps({
+              "status": report["status"],
+              "competitions_found": report["competitions_found"],
+              "reports_completed": len(report["reports"]),
+              "errors": len(report["errors"]),
+              "sample_sizes": {
+                  key: value.get("results_loaded")
+                  for key, value in report["reports"].items()
+              },
+          }, indent=2))
+          PY
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: production-independent-validation
-          path: production-validation.json
+          path: |
+            production-validation.json
+            competition-validation.json
           if-no-files-found: warn
           retention-days: 7
