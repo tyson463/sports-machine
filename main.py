@@ -22,7 +22,7 @@ from market_movement import summarize_market_movement
 from sports_intelligence_service import summarize_event_market_intelligence
 from independent_sports_predictor import predict_upcoming_events
 from independent_prediction_validation import (
-    evaluate_walk_forward, evaluate_football_totals_walk_forward,
+    evaluate_walk_forward, evaluate_football_totals_walk_forward_many,
 )
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
@@ -817,10 +817,13 @@ def sports_independent_prediction_validation(
             connection, competitions, limit_per_competition=limit_per_competition
         ) if competitions else []
         report = evaluate_walk_forward(results)
-        totals_by_line = {}
-        for line in (0.5, 1.5, 2.5, 3.5, 4.5):
-            key = "over_" + str(line).replace(".", "_")
-            totals_by_line[key] = evaluate_football_totals_walk_forward(results, line=line)
+        evaluated_totals = evaluate_football_totals_walk_forward_many(
+            results, lines=(0.5, 1.5, 2.5, 3.5, 4.5)
+        )
+        totals_by_line = {
+            "over_" + str(line).replace(".", "_"): evaluated_totals[line]
+            for line in (0.5, 1.5, 2.5, 3.5, 4.5)
+        }
         report["football_totals_by_line"] = totals_by_line
         # Preserve the original response field for existing clients.
         report["football_totals_over_2_5"] = totals_by_line["over_2_5"]
