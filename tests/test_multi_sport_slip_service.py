@@ -1063,3 +1063,63 @@ def test_independent_model_can_surface_away_side_below_market_consensus_floor(db
     assert away["model_price_edge"] > 0.02
     assert away["slip_eligible"] is False
     assert "no_validated_independent_model" in away["slip_exclusion_reasons"]
+
+
+def test_only_best_validated_model_side_per_fixture_enters_slip_combinations(db, monkeypatch):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(20):
+        if index < 10:
+            participant_a, participant_b = "Boston Celtics", f"Opponent {index}"
+            score_a, score_b = (110, 90) if index < 5 else (90, 110)
+        else:
+            participant_a, participant_b = f"Opponent {index}", "New York Knicks"
+            score_a, score_b = (90, 110) if index < 15 else (110, 90)
+        start = now - timedelta(days=20 - index)
+        record_event_result(db, {
+            "event_id": f"balanced-history-{index}",
+            "competition_id": "nba",
+            "sport": "basketball",
+            "provider": "espn",
+            "provider_event_id": f"espn-balanced-{index}",
+            "start_time": start.isoformat(),
+            "participant_a": participant_a,
+            "participant_b": participant_b,
+            "score_a": score_a,
+            "score_b": score_b,
+            "outcome": "a" if score_a > score_b else "b",
+            "match_method": "canonical_event_id",
+            "observed_at": start.isoformat(),
+            "source_url": "https://espn.example/scores",
+        })
+
+    for event_id in ("nba-two-market-sides-1", "nba-two-market-sides-2"):
+        seed(
+            db, now, event_id=event_id, sport="basketball", competition="nba",
+            a="Boston Celtics", b="New York Knicks", market="moneyline",
+            outcomes=[("Boston Celtics", 3.0, None), ("New York Knicks", 3.0, None)],
+        )
+
+    monkeypatch.setattr(
+        slip_service,
+        "get_validated_market_model",
+        lambda model_version, sport, competition_id, market: {
+            "model_version": model_version,
+            "status": "validated",
+            "sport": sport,
+            "competition_id": competition_id,
+            "market": market,
+            "validation_report_id": "test-validation-report",
+            "sample_size": 100,
+            "validated_at": "2026-12-01T00:00:00+00:00",
+        },
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+
+    assert result["slip_eligible_candidate_count"] == 4
+    assert result["slip_eligible_event_count"] == 2
+    assert result["possible_slips_by_leg_count"]["2"] == 1
+    assert result["eligible_slip_count"] == 1
+    assert result["slips"][0]["leg_count"] == 2
+    assert len({leg["event_id"] for leg in result["slips"][0]["legs"]}) == 2
+    assert result["slips"][0]["positive_price_edge_legs"] == 2
