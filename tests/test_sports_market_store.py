@@ -298,3 +298,124 @@ def test_daily_slip_cap_validates_target_and_timestamp(tmp_path):
             apply_daily_slip_cap(connection, {"slips": []})
     finally:
         connection.close()
+
+
+from sports_intelligence_service import summarize_event_market_intelligence
+
+
+MARKET_INTEL_NOW = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+
+
+def _market_intel_event():
+    return {
+        "event_id": "fixture:market-intel-1",
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+        "start_time": "2026-12-20T15:00:00Z",
+        "participant_a": "Arsenal",
+        "participant_b": "Liverpool",
+        "status": "scheduled",
+        "provider": "test",
+        "source_observed_at": "2026-12-19T11:59:00Z",
+    }
+
+
+def _market_intel_quote(book, selection, odds, captured="2026-12-19T11:59:00Z", market="1x2", point=None):
+    return {
+        "event_id": "fixture:market-intel-1",
+        "competition_id": "eng_premier_league",
+        "sport": "football",
+        "market": market,
+        "selection": selection,
+        "odds": odds,
+        "provider": book.casefold().replace(" ", "_"),
+        "bookmaker": book,
+        "point": point,
+        "captured_at": captured,
+    }
+
+
+def _three_market_intel_books():
+    quotes = []
+    prices = {
+        "Book A": {"Arsenal": 2.00, "Draw": 3.50, "Liverpool": 4.00},
+        "Book B": {"Arsenal": 1.95, "Draw": 3.60, "Liverpool": 4.10},
+        "Book C": {"Arsenal": 2.10, "Draw": 3.40, "Liverpool": 3.90},
+    }
+    for book, outcomes in prices.items():
+        for selection, odds in outcomes.items():
+            quotes.append(_market_intel_quote(book, selection, odds))
+    return quotes
+
+
+def test_event_intelligence_summarizes_complete_bookmaker_prices_without_prediction_claims():
+    result = summarize_event_market_intelligence(
+        _market_intel_event(), _three_market_intel_books(),
+        now=MARKET_INTEL_NOW, max_age_minutes=15,
+    )
+    assert result["analysis_status"] == "market_data_available"
+    assert result["data_quality"]["fresh_quote_count"] == 9
+    market = result["markets"][0]
+    assert market["status"] == "multi_bookmaker_complete"
+    assert market["bookmaker_count"] == 3
+    assert market["complete_bookmaker_count"] == 3
+    home = next(item for item in market["outcomes"] if item["selection"] == "Arsenal")
+    assert home["best_odds"] == 2.1
+    assert home["best_price_bookmaker"] == "Book C"
+    assert 0 < home["market_implied_consensus_probability"] < 1
+    assert result["prediction"]["status"] == "unavailable_unvalidated"
+
+
+def test_event_intelligence_excludes_incomplete_book_snapshots_from_consensus():
+    quotes = [
+        quote for quote in _three_market_intel_books()
+        if not (quote["bookmaker"] == "Book C" and quote["selection"] == "Draw")
+    ]
+    result = summarize_event_market_intelligence(_market_intel_event(), quotes, now=MARKET_INTEL_NOW)
+    market = result["markets"][0]
+    assert market["bookmaker_count"] == 3
+    assert market["complete_bookmaker_count"] == 2
+    assert market["status"] == "two_bookmaker_complete"
+    assert all(item["market_implied_consensus_probability"] is not None for item in market["outcomes"])
+
+
+def test_event_intelligence_reports_stale_quotes_without_using_them():
+    quotes = [
+        _market_intel_quote("Book A", "Arsenal", 2.0, "2026-12-19T11:40:00Z"),
+        _market_intel_quote("Book A", "Draw", 3.5, "2026-12-19T11:40:00Z"),
+        _market_intel_quote("Book A", "Liverpool", 4.0, "2026-12-19T11:40:00Z"),
+    ]
+    result = summarize_event_market_intelligence(_market_intel_event(), quotes, now=MARKET_INTEL_NOW)
+    assert result["analysis_status"] == "insufficient_fresh_market_data"
+    assert result["data_quality"]["fresh_quote_count"] == 0
+    assert result["data_quality"]["stale_quote_count"] == 3
+    assert result["markets"] == []
+
+
+def test_event_intelligence_does_not_normalize_overlapping_double_chance_prices():
+    quotes = []
+    for book in ("Book A", "Book B"):
+        for selection, odds in (("1X", 1.25), ("12", 1.30), ("X2", 1.75)):
+            quotes.append(_market_intel_quote(book, selection, odds, market="double_chance"))
+    result = summarize_event_market_intelligence(_market_intel_event(), quotes, now=MARKET_INTEL_NOW)
+    market = result["markets"][0]
+    assert market["complete_bookmaker_count"] == 2
+    assert all(item["market_implied_consensus_probability"] is None for item in market["outcomes"])
+
+
+def test_event_intelligence_uses_all_fresh_snapshots_for_market_movement():
+    quotes = []
+    for book, old, new in (
+        ("Book A", (2.10, 3.50, 4.00), (2.00, 3.60, 4.10)),
+        ("Book B", (2.05, 3.45, 4.05), (1.98, 3.55, 4.15)),
+    ):
+        for selection, old_odds, new_odds in zip(("Arsenal", "Draw", "Liverpool"), old, new):
+            quotes.append(_market_intel_quote(book, selection, old_odds, "2026-12-19T11:45:00Z"))
+            quotes.append(_market_intel_quote(book, selection, new_odds, "2026-12-19T11:59:00Z"))
+    result = summarize_event_market_intelligence(_market_intel_event(), quotes, now=MARKET_INTEL_NOW)
+    movement = [
+        item for item in result["markets"][0]["price_movement"]
+        if item["selection"] == "Arsenal"
+    ]
+    assert len(movement) == 2
+    assert all(item["direction"] == "SHORTENING" for item in movement)
