@@ -14,6 +14,8 @@ import statistics
 
 from event_identity import _team_key
 from market_model_registry import get_validated_market_model
+from independent_sports_predictor import predict_event
+from sports_market_store import list_event_results_for_competitions
 
 from sport_market_registry import SPORTS, COMPETITIONS
 
@@ -483,6 +485,91 @@ def _candidate(
         "model_validation": "not_claimed",
     }
 
+
+def _attach_independent_model_probabilities(connection, candidates, event_map):
+    """Attach odds-free historical Elo probabilities to supported winner candidates.
+
+    These predictions remain experimental until the exact sport/competition/market
+    is admitted to the reviewed validation registry. Bookmaker prices are used
+    only afterwards to calculate the candidate's model price edge.
+    """
+    if not candidates:
+        return
+    supported = [
+        item for item in candidates
+        if item.get("market") in WINNER_MARKETS
+        and item.get("selection_key") in {"a", "b", "draw"}
+    ]
+    if not supported:
+        return
+    competitions = {
+        (item["sport"], item["competition_id"]) for item in supported
+    }
+    try:
+        history = list_event_results_for_competitions(
+            connection, competitions, limit_per_competition=5000
+        )
+    except (AttributeError, ValueError):
+        return
+    by_competition = defaultdict(list)
+    for result in history:
+        by_competition[(result.get("sport"), result.get("competition_id"))].append(result)
+    predictions = {}
+    for item in supported:
+        event = event_map.get((item["event_id"], item["sport"], item["competition_id"]))
+        if event is None:
+            continue
+        key = (item["event_id"], item["sport"], item["competition_id"])
+        if key not in predictions:
+            prediction = predict_event(
+                {
+                    "event_id": event["event_id"],
+                    "sport": event["sport"],
+                    "competition_id": event["competition_id"],
+                    "start_time": event["start_time"],
+                    "participant_a": event.get("participant_a") or event.get("home_or_player_a"),
+                    "participant_b": event.get("participant_b") or event.get("away_or_player_b"),
+                },
+                by_competition.get((item["sport"], item["competition_id"]), []),
+            )
+            predictions[key] = prediction
+        prediction = predictions[key]
+        probabilities = prediction.get("probabilities") if isinstance(prediction, dict) else None
+        if prediction.get("status") != "prediction_available" or not isinstance(probabilities, dict):
+            item["model_prediction_status"] = prediction.get("status", "unavailable")
+            item["model_prediction_reason"] = prediction.get("reason")
+            item["model_historical_events"] = prediction.get("historical_events", 0)
+            continue
+        selection_key = item["selection_key"]
+        if item["market"] == "draw_no_bet":
+            denominator = probabilities.get("participant_a", 0) + probabilities.get("participant_b", 0)
+            model_probability = (
+                probabilities.get("participant_a", 0) / denominator if selection_key == "a"
+                else probabilities.get("participant_b", 0) / denominator if selection_key == "b"
+                else None
+            ) if denominator > 0 else None
+        else:
+            model_probability = {
+                "a": probabilities.get("participant_a"),
+                "b": probabilities.get("participant_b"),
+                "draw": probabilities.get("draw"),
+            }.get(selection_key)
+        if (
+            isinstance(model_probability, bool)
+            or not isinstance(model_probability, (int, float))
+            or not math.isfinite(float(model_probability))
+            or not 0 < float(model_probability) < 1
+        ):
+            item["model_prediction_status"] = "selection_probability_unavailable"
+            continue
+        item["model_probability"] = round(float(model_probability), 6)
+        item["model_version"] = prediction["model_version"]
+        item["probability_source"] = "independent_model"
+        item["model_prediction_status"] = "prediction_available"
+        item["model_historical_events"] = prediction.get("historical_events", 0)
+        item["model_price_edge"] = round(float(model_probability) * item["odds"] - 1.0, 6)
+        item["model_validation_status"] = "not_validated"
+
 def build_multi_sport_slips(
     connection, *, now=None, max_quote_age_minutes=MAX_QUOTE_AGE_MINUTES,
     horizon_hours=MAX_EVENT_HORIZON_HOURS, min_bookmakers=MIN_BOOKMAKERS,
@@ -733,6 +820,9 @@ def build_multi_sport_slips(
     # bookmaker breadth, minimum consensus, a price-shopping edge, and no
     # retired football 1X2 outright. This is a stricter market filter, not a
     # replacement for an independently validated prediction model.
+    # Attach odds-free historical predictions before applying publication gates.
+    _attach_independent_model_probabilities(connection, candidates, event_map)
+
     slip_candidates = []
     for item in candidates:
         exclusion_reasons = []
