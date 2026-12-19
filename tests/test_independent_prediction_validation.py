@@ -1,4 +1,9 @@
-from independent_prediction_validation import evaluate_walk_forward
+from datetime import datetime, timedelta, timezone
+
+from independent_prediction_validation import (
+    evaluate_walk_forward, evaluate_football_totals_walk_forward,
+)
+from independent_sports_predictor import predict_football_total_goals
 
 
 def _rows(sport="basketball", competition="nba", count=28):
@@ -38,3 +43,48 @@ def test_walk_forward_scores_football_as_three_way():
     assert report["by_sport"]["football"]["outcome_classes"] == [
         "participant_a", "draw", "participant_b"
     ]
+
+
+
+def _football_rows(count=32):
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    rows = []
+    for index in range(count):
+        score_a, score_b = ((2, 1) if index % 3 else (0, 1))
+        rows.append({
+            "event_id": f"football-{index}", "sport": "football",
+            "competition_id": "eng_premier_league",
+            "start_time": (start + timedelta(days=index)).isoformat(),
+            "participant_a": "Home FC", "participant_b": "Away FC",
+            "score_a": score_a, "score_b": score_b,
+        })
+    return rows
+
+
+def test_football_totals_prediction_is_odds_independent():
+    rows = _football_rows()
+    event = {
+        "event_id": "future-football", "sport": "football",
+        "competition_id": "eng_premier_league",
+        "start_time": "2026-11-10T12:00:00Z",
+        "participant_a": "Home FC", "participant_b": "Away FC",
+    }
+    first = predict_football_total_goals(event, rows, line=2.5)
+    changed = predict_football_total_goals(
+        event, [dict(row, odds=1.01, bookmaker="Book X") for row in rows], line=2.5
+    )
+    assert first["status"] == "prediction_available"
+    assert first["probabilities"] == changed["probabilities"]
+    assert first["probabilities"]["over"] + first["probabilities"]["under"] == 1.0
+    assert first["probabilities"]["push"] == 0.0
+
+
+def test_football_totals_walk_forward_compares_with_base_rate():
+    report = evaluate_football_totals_walk_forward(
+        _football_rows(), line=2.5, min_team_matches=5, min_competition_results=20
+    )
+    assert report["status"] == "completed"
+    assert report["odds_used"] is False
+    assert report["model_version"] == "football_poisson_totals_v1"
+    assert report["model"]["samples"] > 0
+    assert report["historical_base_rate_baseline"]["samples"] == report["model"]["samples"]
