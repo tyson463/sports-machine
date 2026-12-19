@@ -209,22 +209,22 @@ def summarize_event_market_intelligence(
             complete_books[bookmaker] = outcomes
 
         consensus = {}
+        book_probabilities = {}
         if (
             len(complete_books) >= 2
             and market not in NON_EXCLUSIVE_MARKETS
             and _safe_no_vig_market(market, point)
         ):
-            book_probabilities = []
-            for outcomes in complete_books.values():
+            for bookmaker, outcomes in complete_books.items():
                 inverse = {name: 1 / quote["odds"] for name, quote in outcomes.items()}
                 total = sum(inverse.values())
                 if total > 0:
-                    book_probabilities.append({
+                    book_probabilities[bookmaker] = {
                         name: value / total for name, value in inverse.items()
-                    })
+                    }
             if len(book_probabilities) >= 2:
                 consensus = {
-                    name: statistics.mean(book[name] for book in book_probabilities)
+                    name: statistics.mean(book[name] for book in book_probabilities.values())
                     for name in outcome_names
                 }
 
@@ -237,19 +237,65 @@ def summarize_event_market_intelligence(
             best = max(offers, key=lambda quote: quote["odds"])
             odds_values = [quote["odds"] for quote in offers]
             median_odds = statistics.median(odds_values)
+
+            # Slip selection uses only complete bookmaker snapshots. Keep the
+            # best complete price separate from the best raw quote so the
+            # intelligence view cannot compare an incomplete price with a
+            # probability calculated from complete markets.
+            complete_offers = [
+                outcomes[selection] for outcomes in complete_books.values()
+                if selection in outcomes
+            ]
+            best_complete = (
+                max(complete_offers, key=lambda quote: quote["odds"])
+                if complete_offers else None
+            )
+            reference_books = (
+                {
+                    bookmaker: probabilities
+                    for bookmaker, probabilities in book_probabilities.items()
+                    if bookmaker != best_complete["bookmaker"]
+                }
+                if best_complete is not None and selection in consensus else {}
+            )
+            reference_probability = (
+                statistics.mean(probabilities[selection] for probabilities in reference_books.values())
+                if reference_books else None
+            )
+            reference_edge_percent = (
+                (reference_probability * best_complete["odds"] - 1) * 100
+                if reference_probability is not None else None
+            )
+            if len(reference_books) >= 2:
+                reference_method = "leave_best_complete_price_bookmaker_out_no_vig_consensus"
+            elif len(reference_books) == 1:
+                reference_method = "leave_best_complete_price_bookmaker_out_single_book"
+            else:
+                reference_method = "unavailable"
+
             outcome_summaries.append({
                 "selection": _selection_label(selection, best, normalized_event),
                 "best_odds": round(best["odds"], 4),
                 "best_price_bookmaker": best["bookmaker"],
                 "best_price_provider": best.get("provider"),
+                "best_price_is_from_complete_market": best["bookmaker"] in complete_books,
                 "bookmakers_offering": len(offers),
                 "median_odds": round(median_odds, 4),
                 "best_price_vs_median_percent": round(
                     (best["odds"] / median_odds - 1) * 100, 3
                 ) if median_odds > 0 else None,
+                "complete_bookmakers_offering": len(complete_offers),
+                "best_complete_odds": round(best_complete["odds"], 4) if best_complete else None,
+                "best_complete_price_bookmaker": best_complete["bookmaker"] if best_complete else None,
+                "best_complete_price_provider": best_complete.get("provider") if best_complete else None,
                 "market_implied_consensus_probability": round(
                     consensus[selection], 6
                 ) if selection in consensus else None,
+                "market_reference_probability": round(reference_probability, 6) if reference_probability is not None else None,
+                "market_reference_edge_percent": round(reference_edge_percent, 3) if reference_edge_percent is not None else None,
+                "market_reference_bookmakers": sorted(reference_books),
+                "market_reference_bookmaker_count": len(reference_books),
+                "market_reference_edge_method": reference_method,
             })
 
         # Keep every fresh observation for movement analysis; the per-book
