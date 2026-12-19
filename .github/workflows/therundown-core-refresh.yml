@@ -1,7 +1,7 @@
 name: Sports Machine TheRundown Core-Sport Refresh
 
 on:
-  # Quota-guarded core snapshots every 15 minutes; each sync preflights free-plan usage.
+  # Five core snapshots plus one rotating secondary competition every 15 minutes; all snapshots preflight free-plan usage.
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
@@ -21,6 +21,7 @@ on:
   # Verify canonical IDs after adapter normalization deploy.
   # Recheck shared canonical IDs with the widened fixture matcher.
   push:
+    branches: [main]
     paths:
       - ".github/workflows/therundown-core-refresh.yml"
       - "therundown_sync.py"
