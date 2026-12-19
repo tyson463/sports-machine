@@ -607,9 +607,9 @@ def sports_intelligence_events(
     try:
         rows = connection.execute(
             f"""
-            SELECT event_id, competition_id, sport, observed_at, payload_json
+            SELECT event_id, competition_id, sport, provider, observed_at, payload_json
             FROM (
-                SELECT event_id, competition_id, sport, observed_at, payload_json,
+                SELECT event_id, competition_id, sport, provider, observed_at, payload_json,
                        ROW_NUMBER() OVER (
                            PARTITION BY event_id
                            ORDER BY observed_at DESC, id DESC
@@ -635,13 +635,13 @@ def sports_intelligence_events(
                     continue
                 if event["status"] == "live" and kickoff < now - timedelta(hours=8):
                     continue
-                candidates.append((kickoff, event, row["observed_at"]))
+                candidates.append((kickoff, event, row["observed_at"], row["provider"]))
             except (KeyError, TypeError, ValueError, json.JSONDecodeError):
                 continue
 
         candidates.sort(key=lambda item: item[0])
         results = []
-        for _, event, observed_at in candidates[:limit]:
+        for _, event, observed_at, observation_provider in candidates[:limit]:
             quotes = list_market_quotes(
                 connection, event["event_id"], limit=2000, include_payload=False
             )
@@ -649,6 +649,7 @@ def sports_intelligence_events(
                 event, quotes, now=now, max_age_minutes=max_quote_age_minutes
             )
             analysis["event"]["latest_observation_at"] = observed_at
+            analysis["event"]["latest_observation_provider"] = observation_provider
             results.append(analysis)
 
         return {
@@ -686,6 +687,7 @@ def sports_event_intelligence(event_id: str, max_quote_age_minutes: int = 15):
                 event, quotes, max_age_minutes=max_quote_age_minutes
             )
             result["event"]["latest_observation_at"] = observations[0]["observed_at"]
+            result["event"]["latest_observation_provider"] = observations[0]["provider"]
             return result
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
             raise HTTPException(status_code=422, detail=str(error))
