@@ -68,6 +68,8 @@ def _register_model(monkeypatch):
         "validation_report_id": "report-001",
         "sample_size": 500,
         "validated_at": NOW.isoformat(),
+        "confidence_interval_95": [0.01, 0.05],
+        "odds_used": False,
     })
 
 
