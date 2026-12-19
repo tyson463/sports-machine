@@ -23,12 +23,14 @@ on:
         type: boolean
         default: false
   workflow_run:
-    # TheRundown core refresh is the single cadence owner for proposal generation.
-    # Other provider refreshes feed shared storage but must not start competing publishers.
+    # Only production-main refreshes may trigger publishing/booking.
+    # Feature-branch provider tests must never trigger a booking attempt.
     workflows:
       - Sports Machine TheRundown Core-Sport Refresh
     types:
       - completed
+    branches:
+      - main
 
 permissions:
   contents: write
