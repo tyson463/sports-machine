@@ -57,6 +57,37 @@ def _parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
+def _deduplicate_local_events(local_events):
+    """Collapse repeated provider observations of the same canonical fixture.
+
+    The candidate endpoint is observation-backed, so one real fixture may appear
+    once per odds provider. Those rows share event_id and fixture identity; they
+    must count as one match. Distinct event IDs are never collapsed, preserving
+    ambiguity protection for genuine same-team rematches/doubleheaders.
+    """
+    grouped = {}
+    for item in local_events:
+        if not isinstance(item, dict):
+            continue
+        event = item.get("event") or {}
+        event_id = str(item.get("event_id") or event.get("event_id") or "").strip()
+        if not event_id:
+            grouped.setdefault(("missing", id(item)), item)
+            continue
+        identity = (
+            str(item.get("competition_id") or event.get("competition_id") or ""),
+            str(item.get("sport") or event.get("sport") or ""),
+            _team_key(event.get("participant_a", "")),
+            _team_key(event.get("participant_b", "")),
+            _parse_time(event.get("start_time")),
+        )
+        key = (event_id, identity)
+        previous = grouped.get(key)
+        if previous is None or str(item.get("observed_at") or "") > str(previous.get("observed_at") or ""):
+            grouped[key] = item
+    return list(grouped.values())
+
+
 def _unmatched_reason(score_event, local_events, competition_id):
     scores = score_event.get("scores")
     if not isinstance(scores, list) or len(scores) != 2:
@@ -73,6 +104,7 @@ def _unmatched_reason(score_event, local_events, competition_id):
     kickoff = _parse_time(score_event.get("commence_time"))
     if kickoff is None:
         return "missing_kickoff"
+    local_events = _deduplicate_local_events(local_events)
     pair = {_team_key(home), _team_key(away)}
     same_pair = []
     for item in local_events:
@@ -114,6 +146,7 @@ def match_score_event(score_event, local_events, competition_id, sport):
     if home_score < 0 or away_score < 0:
         return None
 
+    local_events = _deduplicate_local_events(local_events)
     canonical_ids = set()
     for first, second in ((home, away), (away, home)):
         try:
