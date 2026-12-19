@@ -132,10 +132,10 @@ def test_unqualified_second_sport_does_not_block_single_sport_two_leg_slip(db):
     result = build_multi_sport_slips(db, now=now)
 
     assert result["sports_with_candidates"] == 2
-    assert result["slip_eligible_candidate_count"] == 2
-    assert result["eligible_slip_count"] == 1
-    assert result["slips"][0]["sports"] == ["basketball"]
-    assert result["slips"][0]["leg_count"] == 2
+    assert result["slip_eligible_candidate_count"] == 0
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
+    assert all("no_validated_independent_model" in item["slip_exclusion_reasons"] for item in result["candidate_pool"])
 
 
 def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
@@ -151,7 +151,9 @@ def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
 
     assert result["candidate_count"] == 2
     assert result["filters"]["legs_per_slip"] == [2, 3]
-    assert result["possible_slips_by_leg_count"]["2"] == 1
+    assert result["possible_slips_by_leg_count"]["2"] == 0
+    assert result["slips"] == []
+    assert result["slip_eligible_candidate_count"] == 0
 
 
 def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
@@ -259,7 +261,8 @@ def test_verified_kenya_pair_uses_two_independent_bookmaker_feeds(db):
     assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_single_independent_book"
     assert len(candidate["price_reference_bookmakers"]) == 1
     assert candidate["best_price_bookmaker"].casefold() not in candidate["price_reference_bookmakers"]
-    assert candidate["slip_eligible"] is True
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 def test_arbitrary_two_bookmaker_football_feed_still_requires_three_books(db):
@@ -454,9 +457,9 @@ def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
     assert candidate["median_market_odds"] == 1.7
     assert candidate["best_price_bookmaker"] in {"book_a", "book_b", "book_c"}
     assert isinstance(candidate["market_price_edge"], float)
-    assert candidate["price_value_signal"] in {"POSITIVE_PRICE_EDGE", "NO_CLEAR_PRICE_EDGE"}
+    assert candidate["price_value_signal"] in {"POSITIVE_CONSENSUS_DIAGNOSTIC_ONLY", "NO_CLEAR_CONSENSUS_EDGE"}
     assert candidate["slip_eligible"] is False
-    assert "no_minimum_two_percent_price_shopping_edge" in candidate["slip_exclusion_reasons"]
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 def test_price_edge_uses_two_other_books_not_the_best_price_book(db):
