@@ -1347,7 +1347,6 @@ def get_multi_sport_slip_snapshot(snapshot_id: str):
         connection.close()
 
 
-@app.get("/slips/automatic")
 def _slip_has_validated_independent_model(slip):
     """Require every leg to carry a registry-approved independent probability."""
     legs = slip.get("legs") if isinstance(slip, dict) else None
@@ -1373,12 +1372,13 @@ def _slip_has_validated_independent_model(slip):
     return True
 
 
+@app.get("/slips/automatic")
 def build_automatic_multi_sport_slip_proposals(
     max_quote_age_minutes: int = 15,
     horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
-    max_combined_odds: float = 3.00,
+    max_combined_odds: float = 20.00,
     sports: str = None,
     markets: str = None,
     preview: bool = True,
@@ -1489,7 +1489,7 @@ def build_automatic_football_slip_proposals(
     horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
-    max_combined_odds: float = 3.00,
+    max_combined_odds: float = 20.00,
 ):
     """Return legacy football 1X2 diagnostics; automatic publication is retired."""
     connection = connect_sports_market_db()
@@ -1904,7 +1904,7 @@ def premium_automatic_slips(
     horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
-    max_combined_odds: float = 3.00,
+    max_combined_odds: float = 20.00,
     sports: str = None,
     authorization: str = Header(default=""),
 ):
