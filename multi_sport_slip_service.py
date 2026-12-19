@@ -1,8 +1,8 @@
-"""Multi-sport slip proposals from fresh, multi-bookmaker market snapshots.
+"""Multi-sport market diagnostics and independently validated slip proposals.
 
-This is a conservative market-consensus selector, not an independently validated
-prediction model. It supports winner and over/under markets across registered
-sports, never invents probabilities, and never places bets.
+Bookmaker consensus is retained for market diagnostics only. A customer slip can
+be assembled only when every leg carries a validated independent model probability.
+No bets are placed.
 """
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -13,6 +13,7 @@ import math
 import statistics
 
 from event_identity import _team_key
+from market_model_registry import get_validated_market_model
 
 from sport_market_registry import SPORTS, COMPETITIONS
 
@@ -440,10 +441,15 @@ def _candidate(
         "median_market_odds": round(median_odds, 4),
         "best_price_bookmaker": best_bookmaker,
         "market_price_edge": round(market_price_edge, 6),
+        "market_consensus_price_edge": round(market_price_edge, 6),
+        "model_probability": None,
+        "model_price_edge": None,
+        "model_version": None,
+        "model_validation_status": "not_claimed",
         "price_reference_probability": round(price_reference_probability, 6),
         "price_edge_method": price_edge_method,
         "price_reference_bookmakers": sorted(reference_books),
-        "price_value_signal": "POSITIVE_PRICE_EDGE" if market_price_edge >= 0.02 else "NO_CLEAR_PRICE_EDGE",
+        "price_value_signal": "POSITIVE_CONSENSUS_DIAGNOSTIC_ONLY" if market_price_edge >= 0.02 else "NO_CLEAR_CONSENSUS_EDGE",
         "market_consensus_band": market_consensus_band,
         "price_checked_at": max(price_timestamps[chosen]).isoformat(),
         "match_intensity_score": (
@@ -730,14 +736,34 @@ def build_multi_sport_slips(
     slip_candidates = []
     for item in candidates:
         exclusion_reasons = []
-        if item["sport"] == "football" and item["market"] == "1x2":
-            exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
-        if item["market_consensus_probability"] < MIN_SLIP_MARKET_PROBABILITY:
-            exclusion_reasons.append("market_consensus_below_minimum")
-        if item["sport"] == "football" and item["market_consensus_probability"] < MIN_FOOTBALL_MARKET_PROBABILITY:
-            exclusion_reasons.append("football_alternative_below_strict_consensus_floor")
-        if item["market_price_edge"] < MIN_PRICE_EDGE:
-            exclusion_reasons.append("no_minimum_two_percent_price_shopping_edge")
+        model_probability = item.get("model_probability")
+        model_version = item.get("model_version")
+        model_validation = None
+        if (
+            item.get("probability_source") == "independent_model"
+            and isinstance(model_version, str) and model_version
+            and isinstance(model_probability, (int, float))
+            and not isinstance(model_probability, bool)
+            and math.isfinite(float(model_probability))
+            and 0 < float(model_probability) < 1
+        ):
+            model_validation = get_validated_market_model(
+                model_version, item["sport"], item["competition_id"], item["market"]
+            )
+        if not model_validation:
+            if item["sport"] == "football" and item["market"] == "1x2":
+                exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
+            exclusion_reasons.append("no_validated_independent_model")
+        else:
+            item["model_validation_status"] = "validated"
+            item["model_validation"] = model_validation
+            model_price_edge = item.get("model_price_edge")
+            if not isinstance(model_price_edge, (int, float)) or model_price_edge < MIN_PRICE_EDGE:
+                exclusion_reasons.append("no_minimum_two_percent_independent_model_edge")
+            model_floor = 0.35
+            if float(model_probability) < model_floor:
+                exclusion_reasons.append("independent_model_probability_below_minimum")
+        item["market_diagnostic_only"] = True
         item["slip_eligible"] = not exclusion_reasons
         item["slip_exclusion_reasons"] = exclusion_reasons
         if not exclusion_reasons:
@@ -756,10 +782,9 @@ def build_multi_sport_slips(
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
-            probability = math.prod(item["market_consensus_probability"] for item in legs)
+            probability = math.prod(item["model_probability"] for item in legs)
             estimated_expected_value = probability * combined_odds - 1.0
-            # Require a small positive margin over break-even using the
-            # consensus-derived cross-event probability proxy.
+            # Combined value is computed only from validated independent model marginals.
             if estimated_expected_value < MIN_SLIP_EXPECTED_VALUE:
                 continue
             slip_sports = sorted({item["sport"] for item in legs})
@@ -780,7 +805,7 @@ def build_multi_sport_slips(
             else:
                 market_estimate_band = "LOWER"
             positive_price_edges = sum(
-                leg.get("price_value_signal") == "POSITIVE_PRICE_EDGE" for leg in legs
+                leg.get("price_value_signal") == "POSITIVE_MODEL_PRICE_EDGE" for leg in legs
             )
             assessed_intensity = [
                 leg["match_intensity_score"] for leg in legs
@@ -802,8 +827,8 @@ def build_multi_sport_slips(
                 "combined_odds": round(combined_odds, 4),
                 "estimated_probability": round(probability, 6),
                 "estimated_expected_value": round(estimated_expected_value, 6),
-                "probability_method": "market_consensus_product_assuming_independence",
-                "probability_status": "unvalidated_market_consensus_proxy",
+                "probability_method": "validated_independent_model_product_assuming_cross_event_independence",
+                "probability_status": "validated_independent_marginals; joint independence assumption remains unvalidated",
                 "legs": list(legs),
                 "sports": slip_sports,
                 "status": "proposed",
@@ -828,9 +853,9 @@ def build_multi_sport_slips(
         eligible.sort(key=lambda item: (
             -len(set(item["sports"]) - used_sports),
             -len(item["sports"]),
-            -min(leg["market_consensus_probability"] for leg in item["legs"]),
-            -statistics.mean(leg["market_consensus_probability"] for leg in item["legs"]),
-            -min(leg["market_price_edge"] for leg in item["legs"]),
+            -min(leg["model_probability"] for leg in item["legs"]),
+            -statistics.mean(leg["model_probability"] for leg in item["legs"]),
+            -min(leg["model_price_edge"] for leg in item["legs"]),
             item["combined_odds"],
             [leg["event_id"] for leg in item["legs"]],
         ))
@@ -904,12 +929,13 @@ def build_multi_sport_slips(
             },
             "maximum_quote_age_minutes": max_quote_age_minutes,
             "event_horizon_hours": horizon_hours,
-            "minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
-            "selection_ranking": "sport_diversity_then_weakest_leg_consensus_probability_then_mean_leg_probability_then_minimum_leg_price_edge_then_lower_combined_odds",
+            "diagnostic_minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
+            "minimum_independent_model_probability": 0.35,
+            "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_minimum_model_price_edge_then_lower_combined_odds",
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
-            "minimum_price_shopping_edge": MIN_PRICE_EDGE,
-            "minimum_consensus_expected_value_margin": MIN_SLIP_EXPECTED_VALUE,
+            "minimum_independent_model_price_edge": MIN_PRICE_EDGE,
+            "minimum_independent_model_expected_value_margin": MIN_SLIP_EXPECTED_VALUE,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
             "combined_odds_tiers": {
                 "LOWER_ODDS": [2.50, 3.49],
@@ -917,7 +943,8 @@ def build_multi_sport_slips(
                 "HIGH_ODDS": [6.00, 9.99],
                 "VERY_HIGH_ODDS": [10.00, MAX_COMBINED_ODDS],
             },
-            "price_value_signal": "best_bookmaker_price compared with mean no-vig bookmaker consensus; not an independently validated model edge",
+            "market_consensus_usage": "diagnostic_only; never used as the slip probability or expected-value input",
+            "price_value_signal": "independent model probability compared with best available bookmaker price",
             "match_intensity": "only scored when explicit evidence fields are present; otherwise NOT_ASSESSED",
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
@@ -928,9 +955,9 @@ def build_multi_sport_slips(
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
         },
         "warning": (
-            "This is multi-bookmaker market consensus, not an independently validated prediction. "
-            "Combined probabilities multiply marginal estimates under an unverified independence "
-            "assumption. Sports without fresh mapped provider data cannot contribute selections. "
-            "Every proposal requires human review; no bets are placed."
+            "Bookmaker consensus is diagnostic only. No slip is generated unless every leg has "
+            "a validated independent model probability and a positive model-derived price edge. "
+            "Combined probabilities multiply independent marginals under an unverified cross-event "
+            "independence assumption. Every proposal requires human review; no bets are placed."
         ),
     }

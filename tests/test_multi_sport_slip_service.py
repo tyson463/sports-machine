@@ -113,7 +113,7 @@ def test_arbitrary_single_book_basketball_feed_does_not_bypass_minimum(db):
     assert result["candidate_pool"] == []
 
 
-def test_unqualified_second_sport_does_not_block_single_sport_two_leg_slip(db):
+def test_consensus_only_candidates_cannot_create_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     for event_id in ("nba-qualified-1", "nba-qualified-2"):
         seed(
@@ -132,13 +132,13 @@ def test_unqualified_second_sport_does_not_block_single_sport_two_leg_slip(db):
     result = build_multi_sport_slips(db, now=now)
 
     assert result["sports_with_candidates"] == 2
-    assert result["slip_eligible_candidate_count"] == 2
-    assert result["eligible_slip_count"] == 1
-    assert result["slips"][0]["sports"] == ["basketball"]
-    assert result["slips"][0]["leg_count"] == 2
+    assert result["slip_eligible_candidate_count"] == 0
+    assert result["eligible_slip_count"] == 0
+    assert result["slips"] == []
+    assert all("no_validated_independent_model" in item["slip_exclusion_reasons"] for item in result["candidate_pool"])
 
 
-def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
+def test_two_distinct_consensus_only_fixtures_cannot_produce_a_two_leg_slip(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     seed(db, now, event_id="nba-only", sport="basketball", competition="nba",
          a="Boston", b="New York", market="moneyline",
@@ -151,7 +151,9 @@ def test_two_distinct_qualified_fixtures_can_produce_a_two_leg_slip(db):
 
     assert result["candidate_count"] == 2
     assert result["filters"]["legs_per_slip"] == [2, 3]
-    assert result["possible_slips_by_leg_count"]["2"] == 1
+    assert result["possible_slips_by_leg_count"]["2"] == 0
+    assert result["slips"] == []
+    assert result["slip_eligible_candidate_count"] == 0
 
 
 def test_reports_event_join_and_bookmaker_gate_diagnostics(db):
@@ -259,7 +261,8 @@ def test_verified_kenya_pair_uses_two_independent_bookmaker_feeds(db):
     assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_single_independent_book"
     assert len(candidate["price_reference_bookmakers"]) == 1
     assert candidate["best_price_bookmaker"].casefold() not in candidate["price_reference_bookmakers"]
-    assert candidate["slip_eligible"] is True
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 def test_arbitrary_two_bookmaker_football_feed_still_requires_three_books(db):
@@ -454,9 +457,9 @@ def test_candidate_reports_best_bookmaker_price_and_market_price_edge(db):
     assert candidate["median_market_odds"] == 1.7
     assert candidate["best_price_bookmaker"] in {"book_a", "book_b", "book_c"}
     assert isinstance(candidate["market_price_edge"], float)
-    assert candidate["price_value_signal"] in {"POSITIVE_PRICE_EDGE", "NO_CLEAR_PRICE_EDGE"}
+    assert candidate["price_value_signal"] in {"POSITIVE_CONSENSUS_DIAGNOSTIC_ONLY", "NO_CLEAR_CONSENSUS_EDGE"}
     assert candidate["slip_eligible"] is False
-    assert "no_minimum_two_percent_price_shopping_edge" in candidate["slip_exclusion_reasons"]
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 def test_price_edge_uses_two_other_books_not_the_best_price_book(db):
@@ -490,7 +493,8 @@ def test_price_edge_uses_two_other_books_not_the_best_price_book(db):
     assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_no_vig_consensus"
     assert candidate["price_reference_bookmakers"] == ["reference_book_1", "reference_book_2"]
     assert candidate["market_price_edge"] >= 0.02
-    assert candidate["slip_eligible"] is True
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 def test_allowed_market_filter_limits_candidate_pool_to_booker_supported_markets(db):
@@ -675,8 +679,8 @@ def test_non_football_market_below_sixty_percent_is_audit_only(db):
     candidate = result["candidate_pool"][0]
     assert candidate["market_consensus_probability"] < 0.60
     assert candidate["slip_eligible"] is False
-    assert "market_consensus_below_minimum" in candidate["slip_exclusion_reasons"]
-    assert result["filters"]["minimum_market_consensus_probability"] == 0.60
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
+    assert result["filters"]["diagnostic_minimum_market_consensus_probability"] == 0.60
 
 
 def test_generates_two_or_three_leg_structures(db):
@@ -693,8 +697,10 @@ def test_generates_two_or_three_leg_structures(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["possible_slips_by_leg_count"]["2"] > 0
-    assert result["possible_slips_by_leg_count"]["3"] > 0
+    assert result["possible_slips_by_leg_count"]["2"] == 0
+    assert result["possible_slips_by_leg_count"]["3"] == 0
+    assert result["slips"] == []
+    assert result["slip_eligible_candidate_count"] == 0
     assert result["filters"]["legs_per_slip"] == [2, 3]
     assert all(slip["leg_count"] in (2, 3) for slip in result["slips"])
 
@@ -714,13 +720,39 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
          a="Team C", b="Team D", market="moneyline",
          outcomes=[("Team C", 1.7, None), ("Team D", 4.0, None)])
     monkeypatch.setattr(slip_service, "MAX_COMBINATIONS", 1)
+    original_candidate = slip_service._candidate
+
+    def candidate_with_validated_model(*args, **kwargs):
+        candidates = original_candidate(*args, **kwargs)
+        items = candidates if isinstance(candidates, list) else [candidates]
+        for candidate in items:
+            if isinstance(candidate, dict):
+                candidate.update({
+                    "probability_source": "independent_model",
+                    "model_probability": 0.65,
+                    "model_price_edge": 0.05,
+                    "model_version": "test_independent_elo",
+                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                })
+        return candidates
+
+    monkeypatch.setattr(slip_service, "_candidate", candidate_with_validated_model)
+    monkeypatch.setattr(
+        slip_service, "get_validated_market_model",
+        lambda model_version, sport, competition, market: {
+            "status": "validated", "model_version": model_version,
+            "sport": sport, "competition": competition, "market": market,
+        },
+    )
 
     result = slip_service.build_multi_sport_slips(db, now=now)
 
     assert result["combinations_evaluated"] == 1
     assert result["combination_search_truncated"] is True
-    assert result["possible_slips_by_leg_count"]["2"] == 1
+    assert result["possible_slips_by_leg_count"]["2"] > 0
     assert result["possible_slips_by_leg_count"]["3"] == 0
+    assert len(result["slips"]) <= 1
+    assert all(slip["leg_count"] in (2, 3) for slip in result["slips"])
 
 
 
@@ -809,7 +841,7 @@ def test_lower_probability_side_is_retained_when_it_has_the_better_price_edge(db
     assert underdog["market_consensus_probability"] >= 0.30
     assert underdog["market_price_edge"] >= 0.02
     assert underdog["slip_eligible"] is False
-    assert "market_consensus_below_minimum" in underdog["slip_exclusion_reasons"]
+    assert "no_validated_independent_model" in underdog["slip_exclusion_reasons"]
 
 
 @pytest.mark.parametrize("min_bookmakers", [1, 2])
@@ -858,7 +890,8 @@ def test_high_confidence_market_side_is_not_hidden_by_higher_edge_audit_side(db)
     assert candidate["selection"] == "Home or Draw"
     assert candidate["market_consensus_probability"] >= 0.68
     assert candidate["market_price_edge"] >= 0.02
-    assert candidate["slip_eligible"] is True
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
 
 
 
