@@ -3,6 +3,11 @@ name: Build and publish Sports Machine container
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - ".github/workflows/**"
+      - "tests/**"
+      - "telegram_slip_publisher.py"
+      - "espn_historical_backfill.py"
   workflow_dispatch:
 
 permissions:
