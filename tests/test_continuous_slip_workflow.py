@@ -48,7 +48,8 @@ def test_builder_runs_only_after_core_then_kenya_refresh():
     assert "- Kenya Bookmaker Market Sync" in trigger
     assert "  push:" not in builder.split("\npermissions:", 1)[0]
     job = builder.split("  build-and-publish:", 1)[1].split("\n    runs-on:", 1)[0]
-    assert "github.event.workflow_run.event == 'workflow_run'" in job
+    assert "github.event.workflow_run.conclusion == 'success'" in job
+    assert "github.event.workflow_run.event == 'workflow_run'" not in job
 
 
 def test_event_intelligence_capture_pages_all_available_events():
