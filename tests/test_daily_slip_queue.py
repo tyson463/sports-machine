@@ -5,14 +5,15 @@ import json
 from daily_slip_queue import prepare_daily_queue, mark_queue_item
 
 
-def _slip(offset=0):
+def _slip(offset=0, leg_count=3):
     kickoff = datetime(2026, 12, 10, 15 + offset, 0, tzinfo=ZoneInfo("Africa/Nairobi")).astimezone(timezone.utc)
     legs = []
-    for index, (home, away) in enumerate([
+    fixtures = [
         ("Alpha FC", "Beta FC"),
         ("Gamma FC", "Delta FC"),
         ("Epsilon FC", "Zeta FC"),
-    ]):
+    ]
+    for index, (home, away) in enumerate(fixtures[:leg_count]):
         legs.append({
             "event_id": f"event-{offset}-{index}",
             "sport": "football",
@@ -26,7 +27,7 @@ def _slip(offset=0):
             "selection": "Home",
             "odds": 1.5,
         })
-    return {"leg_count": 3, "slip_number": offset + 1, "legs": legs}
+    return {"leg_count": len(legs), "slip_number": offset + 1, "legs": legs}
 
 
 def _write(path, value):
@@ -128,3 +129,20 @@ def test_daily_queue_carries_pending_future_slips_across_midnight(tmp_path, monk
     assert len(next_day["items"]) == 1
     assert next_day["items"][0]["fingerprint"] == fingerprint
     assert next_day["items"][0]["status"] == "pending"
+
+
+def test_daily_queue_accepts_two_leg_slips_and_rejects_single_legs(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    two_leg = _slip(0, leg_count=2)
+    one_leg = _slip(1, leg_count=1)
+    _write(source, {"generated_at": "two-leg-run", "slips": [two_leg, one_leg]})
+
+    state = prepare_daily_queue(source, queue, ledger)
+
+    assert len(state["items"]) == 1
+    assert state["items"][0]["slip"]["leg_count"] == 2
+    assert state["queue_rejected_count"] == 1
