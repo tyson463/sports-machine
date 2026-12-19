@@ -172,6 +172,10 @@ def test_betpawa_team_aliases_cover_verified_provider_variants():
         ("Celta", "RC Celta de Vigo"),
         ("Osasuna", "CA Osasuna"),
         ("Freiburg", "SC Freiburg"),
+        ("Hoffenheim", "TSG Hoffenheim"),
+        ("Genoa", "Genoa CFC"),
+        ("Napoli", "SSC Napoli"),
+        ("Atalanta", "Atalanta BC"),
     ]
     for provider_name, bookmaker_name in pairs:
         assert adapter._team_key(provider_name) == adapter._team_key(bookmaker_name)
