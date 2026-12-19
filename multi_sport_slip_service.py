@@ -367,14 +367,20 @@ def _candidate(
         bookmaker: values for bookmaker, values in by_book.items()
         if bookmaker != _norm(best_bookmaker)
     }
-    if len(reference_books) >= 2:
+    if reference_books:
         price_reference_probability = statistics.mean(
             values[chosen] for values in reference_books.values()
         )
-        price_edge_method = "leave_best_price_bookmaker_out_no_vig_consensus"
+        price_edge_method = (
+            "leave_best_price_bookmaker_out_no_vig_consensus"
+            if len(reference_books) >= 2
+            else "leave_best_price_bookmaker_out_single_independent_book"
+        )
     else:
-        price_reference_probability = probability
-        price_edge_method = "full_no_vig_consensus_two_book_verified_pair"
+        # A candidate without an independent reference may remain visible for
+        # diagnostics, but it must never claim a price-shopping edge.
+        price_reference_probability = 0.0
+        price_edge_method = "no_independent_price_reference"
     market_price_edge = price_reference_probability * odds - 1.0
     if probability >= 0.70:
         market_consensus_band = "HIGH"
