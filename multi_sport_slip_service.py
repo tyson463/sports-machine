@@ -320,20 +320,26 @@ def _candidate(
             item for item in evaluated
             if item["market_price_edge"] >= MIN_PRICE_EDGE
         ]
-        # Preserve one best-consensus audit row when no side clears the
-        # price-shopping threshold; never manufacture an eligible selection.
+        # One market group contributes its strongest independently priced
+        # outcome. If no side clears the edge floor, retain the top-consensus
+        # side for diagnostics only.
         if positive_edges:
-            for item in positive_edges:
-                item.pop("selection_key", None)
-            return positive_edges
-        best_name = max(consensus, key=consensus.get)
-        fallback = next(
-            (item for item in evaluated if item["selection_key"] == best_name),
-            None,
-        )
-        if fallback:
-            fallback.pop("selection_key", None)
-            return [fallback]
+            selected = max(
+                positive_edges,
+                key=lambda item: (
+                    item["market_price_edge"],
+                    item["market_consensus_probability"],
+                ),
+            )
+        else:
+            best_name = max(consensus, key=consensus.get)
+            selected = next(
+                (item for item in evaluated if item["selection_key"] == best_name),
+                None,
+            )
+        if selected:
+            selected.pop("selection_key", None)
+            return [selected]
         return []
     if chosen_outcome not in consensus:
         return None
