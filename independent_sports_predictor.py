@@ -93,6 +93,11 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
     draws = 0
     completed = 0
     for _, a, b, score_a, score_b in history:
+        # A tied final score is a valid football draw, but not a valid
+        # match-winner observation for sports whose regulation result must
+        # resolve to one participant (e.g. basketball and tennis).
+        if score_a == score_b and sport != "football":
+            continue
         expected_a = _expected(ratings[a], ratings[b])
         if score_a > score_b:
             actual_a = 1.0
@@ -129,7 +134,7 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
         }
 
     expected_a = _expected(ratings[team_a], ratings[team_b])
-    draw_rate = draws / completed
+    draw_rate = (draws + 1.0) / (completed + 2.0)
     # Empirical draw frequency is competition-specific and based only on
     # prior results. No draw probability is fabricated for no-draw sports.
     draw_probability = draw_rate if sport == "football" else 0.0
