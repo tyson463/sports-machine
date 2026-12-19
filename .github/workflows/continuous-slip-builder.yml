@@ -449,6 +449,7 @@ jobs:
                   "max_quote_age_minutes": 15,
                   "limit": page_size,
                   "offset": offset,
+                  **({"as_of": first_page["generated_at"]} if first_page else {}),
               })
               request = Request(
                   f"{api}/sports/intelligence/events?{query}",
