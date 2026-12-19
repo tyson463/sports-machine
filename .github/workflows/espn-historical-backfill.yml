@@ -1,6 +1,12 @@
 name: ESPN Historical Results Backfill
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - espn_historical_backfill.py
+      - .github/workflows/espn-historical-backfill.yml
+      - tests/test_espn_historical_backfill.py
   workflow_dispatch:
     inputs:
       days_back:
@@ -61,7 +67,7 @@ jobs:
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-          ESPN_HISTORY_DAYS_BACK: ${{ inputs.days_back }}
+          ESPN_HISTORY_DAYS_BACK: ${{ inputs.days_back || '180' }}
           ESPN_HISTORY_REPORT: espn_history_backfill_report.json
         run: python espn_historical_backfill.py
 
