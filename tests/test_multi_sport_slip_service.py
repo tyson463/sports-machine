@@ -777,6 +777,7 @@ def test_lower_probability_side_is_retained_when_it_has_the_better_price_edge(db
     # Lower the probability floor only inside this test to isolate the
     # outcome-ranking behavior; production thresholds remain unchanged.
     monkeypatch.setattr(slip_service, "MIN_MARKET_PROBABILITY", 0.30)
+    monkeypatch.setattr(slip_service, "MIN_SLIP_MARKET_PROBABILITY", 0.99)
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     event_id = "underdog-value-side"
     observed = now.isoformat()
