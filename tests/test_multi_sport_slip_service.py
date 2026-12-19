@@ -74,7 +74,7 @@ def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     assert result["sports_considered"] == 14
     assert result["sports_with_candidates"] == 3
     assert result["sports_used_in_proposals"] == 0
-    assert result["candidate_count"] == 4
+    assert result["candidate_count"] == 6
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
     retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
@@ -305,7 +305,7 @@ def test_retains_multiple_market_options_for_one_fixture_without_combining_them(
     result = build_multi_sport_slips(db, now=now)
 
     assert result["raw_market_candidate_count"] == 2
-    assert result["candidate_count"] == 2
+    assert result["candidate_count"] == 3
     assert {item["market"] for item in result["candidate_pool"]} == {
         "moneyline", "game_totals"
     }
@@ -401,9 +401,8 @@ def test_supports_two_way_draw_no_bet_market(db):
         outcomes=[("Boston", 1.65, None), ("New York", 2.2, None)],
     )
     result = build_multi_sport_slips(db, now=now)
-    assert result["candidate_count"] == 1
-    candidate = result["candidate_pool"][0]
-    assert candidate["market"] == "draw_no_bet"
+    assert result["candidate_count"] == 2
+    candidate = next(item for item in result["candidate_pool"] if item["market"] == "draw_no_bet")
     assert candidate["selection"] in {"Boston", "New York"}
 
 
@@ -438,7 +437,7 @@ def test_builds_three_leg_high_odds_tier_without_faking_confidence(db):
 
     result = build_multi_sport_slips(db, now=now)
 
-    assert result["candidate_count"] == 3
+    assert result["candidate_count"] == 6
     assert result["slip_eligible_candidate_count"] == 0
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
@@ -572,7 +571,7 @@ def test_market_quote_scan_is_scoped_to_fresh_supported_sports_and_columns(db):
         recording, now=now, sports=["basketball"], max_quote_age_minutes=15
     )
 
-    assert result["candidate_count"] == 1
+    assert result["candidate_count"] == 2
     assert result["candidate_pool"][0]["event_id"] == "fresh-basketball"
     sql, params = recording.quote_query
     assert "captured_at >= ?" in sql
@@ -617,8 +616,8 @@ def test_football_selector_rejects_market_with_less_than_60_percent_consensus(db
         outcomes=[("Home", 2.0, None), ("Away", 2.0, None), ("Draw", 4.0, None)],
     )
     result = build_multi_sport_slips(db, now=now, sports=["football"])
-    assert result["candidate_count"] == 1
-    assert result["candidate_pool"][0]["market_consensus_probability"] < 0.55
+    assert result["candidate_count"] == 2
+    assert all(item["market_consensus_probability"] < 0.55 for item in result["candidate_pool"])
     assert result["slip_eligible_candidate_count"] == 0
     assert result["filters"]["minimum_football_market_consensus_probability"] == 0.68
     assert result["eligible_slip_count"] == 0
@@ -661,8 +660,8 @@ def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db
         allowed_markets=["1x2", "double_chance"],
     )
     candidates = [item for item in result["candidate_pool"] if item["market"] == "double_chance"]
-    assert len(candidates) == 1
-    assert candidates[0]["selection"] == "Home or Away"
+    assert len(candidates) == 3
+    assert next(item for item in candidates if item["selection"] == "Home or Away")["market_consensus_probability"] == pytest.approx(0.769230, abs=1e-5)
     assert candidates[0]["market_consensus_probability"] == pytest.approx(0.769230, abs=1e-5)
     assert candidates[0]["probability_source"] == "derived_from_1x2_no_vig_consensus"
 
@@ -675,8 +674,8 @@ def test_non_football_market_below_sixty_percent_is_audit_only(db):
         outcomes=[("Boston", 1.85, None), ("New York", 1.95, None)],
     )
     result = build_multi_sport_slips(db, now=now, sports=["basketball"])
-    assert result["candidate_count"] == 1
-    candidate = result["candidate_pool"][0]
+    assert result["candidate_count"] == 2
+    candidate = next(item for item in result["candidate_pool"] if item["selection"] == "Boston")
     assert candidate["market_consensus_probability"] < 0.60
     assert candidate["slip_eligible"] is False
     assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
@@ -774,7 +773,7 @@ def test_bookmaker_quotes_join_across_independent_providers_for_same_event(db):
     assert diagnostic["groups_with_three_or_more_complete_bookmakers"] == 1
     assert diagnostic["sample_multi_bookmaker_groups"][0]["complete_bookmaker_count"] == 3
     assert diagnostic["groups_producing_candidate"] == 1
-    assert result["candidate_count"] == 1
+    assert result["candidate_count"] == 2
 
 
 
@@ -883,10 +882,10 @@ def test_high_confidence_market_side_is_not_hidden_by_higher_edge_audit_side(db)
     result = build_multi_sport_slips(db, now=now, sports=["football"])
     candidate = next(
         item for item in result["candidate_pool"]
-        if item["market"] == "double_chance"
+        if item["market"] == "double_chance" and item["selection"] == "Home or Draw"
     )
-    # 12 has the largest raw edge but is below the 68% football floor.
-    # The 1X side still has a positive edge and clears the production floor.
+    # All three double-chance sides are retained; independent probabilities
+    # will decide which side can qualify after model validation.
     assert candidate["selection"] == "Home or Draw"
     assert candidate["market_consensus_probability"] >= 0.68
     assert candidate["market_price_edge"] >= 0.02
