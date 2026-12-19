@@ -160,6 +160,18 @@ def test_betpawa_team_aliases_cover_verified_provider_variants():
         ("Sassuolo", "Sassuolo Calcio"),
         ("Barcelona", "FC Barcelona"),
         ("Borussia M Gladbach", "Borussia Monchengladbach"),
+        ("Bournemouth", "AFC Bournemouth"),
+        ("Mainz", "FSV Mainz"),
+        ("Parma", "Parma Calcio"),
+        ("Brighton", "Brighton & Hove Albion"),
+        ("Espanyol", "Espanyol Barcelona"),
+        ("Tottenham", "Tottenham Hotspur"),
+        ("Real Sociedad", "Real Sociedad San Sebastian"),
+        ("Fiorentina", "ACF Fiorentina"),
+        ("Monza", "AC Monza"),
+        ("Celta", "RC Celta de Vigo"),
+        ("Osasuna", "CA Osasuna"),
+        ("Freiburg", "SC Freiburg"),
     ]
     for provider_name, bookmaker_name in pairs:
         assert adapter._team_key(provider_name) == adapter._team_key(bookmaker_name)

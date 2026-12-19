@@ -79,7 +79,14 @@ def _normal(value):
 def _team_key(value):
     key = _normal(value)
     tokens = key.split()
-    while tokens and tokens[-1] in {"fc", "cf", "sc", "afc", "club", "football", "team"}:
+    # Strip common club prefixes as well as suffixes. The upstream event
+    # identity normalizer already handles these; BetPawa search must use the
+    # same semantics or valid fixtures are rejected before quote comparison.
+    prefixes = {"fc", "afc", "cf", "sc", "sv", "hc", "bk", "bc", "club"}
+    suffixes = {"fc", "cf", "sc", "afc", "club", "football", "team"}
+    while tokens and tokens[0] in prefixes:
+        tokens.pop(0)
+    while tokens and tokens[-1] in suffixes:
         tokens.pop()
     key = " ".join(tokens)
     aliases = {
@@ -123,8 +130,10 @@ def _team_key(value):
         "cologne": "koln",
         "koln": "koln",
         "sc paderborn 07": "paderborn",
+        "paderborn 07": "paderborn",
         "paderborn": "paderborn",
         "sv 07 elversberg": "elversberg",
+        "07 elversberg": "elversberg",
         "elversberg": "elversberg",
         "vfb stuttgart": "stuttgart",
         "stuttgart": "stuttgart",
@@ -132,6 +141,16 @@ def _team_key(value):
         "newcastle": "newcastle",
         "sassuolo calcio": "sassuolo",
         "sassuolo": "sassuolo",
+        "parma calcio": "parma",
+        "fsv mainz": "mainz",
+        "brighton hove albion": "brighton",
+        "espanyol barcelona": "espanyol",
+        "tottenham hotspur": "tottenham",
+        "real sociedad san sebastian": "real sociedad",
+        "acf fiorentina": "fiorentina",
+        "ac monza": "monza",
+        "rc celta de vigo": "celta",
+        "ca osasuna": "osasuna",
         "fc barcelona": "barcelona",
         "barcelona": "barcelona",
         "borussia m gladbach": "borussia monchengladbach",
