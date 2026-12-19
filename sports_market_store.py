@@ -130,6 +130,36 @@ def initialize(connection):
             CREATE INDEX IF NOT EXISTS idx_slip_snapshots_generated
             ON multi_sport_slip_snapshots(generated_at)
         """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS sport_event_results (
+                id BIGSERIAL PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                competition_id TEXT NOT NULL,
+                sport TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                provider_event_id TEXT NOT NULL,
+                start_time TEXT NOT NULL,
+                participant_a TEXT NOT NULL,
+                participant_b TEXT NOT NULL,
+                score_a INTEGER NOT NULL,
+                score_b INTEGER NOT NULL,
+                outcome TEXT NOT NULL,
+                match_method TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                CONSTRAINT uq_sport_event_result
+                    UNIQUE(event_id, provider, provider_event_id, score_a, score_b)
+            )
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_results_event_observed
+            ON sport_event_results(event_id, observed_at)
+        """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_results_sport_observed
+            ON sport_event_results(sport, observed_at)
+        """)
         connection.commit()
         return
 
@@ -229,7 +259,193 @@ def initialize(connection):
         CREATE INDEX IF NOT EXISTS idx_slip_snapshots_generated
         ON multi_sport_slip_snapshots(generated_at)
     """)
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS sport_event_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT NOT NULL,
+            competition_id TEXT NOT NULL,
+            sport TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            provider_event_id TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            participant_a TEXT NOT NULL,
+            participant_b TEXT NOT NULL,
+            score_a INTEGER NOT NULL,
+            score_b INTEGER NOT NULL,
+            outcome TEXT NOT NULL,
+            match_method TEXT NOT NULL,
+            observed_at TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            UNIQUE(event_id, provider, provider_event_id, score_a, score_b)
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_results_event_observed
+        ON sport_event_results(event_id, observed_at)
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_results_sport_observed
+        ON sport_event_results(sport, observed_at)
+    """)
     connection.commit()
+
+
+def record_event_result(connection, result, *, commit=True):
+    """Append a verified completed-event score; exact score replays are idempotent."""
+    if not isinstance(result, dict):
+        raise ValueError("result must be an object")
+    required = (
+        "event_id", "competition_id", "sport", "provider", "provider_event_id",
+        "start_time", "participant_a", "participant_b", "score_a", "score_b",
+        "outcome", "match_method", "observed_at", "source_url",
+    )
+    missing = [name for name in required if result.get(name) is None]
+    if missing:
+        raise ValueError(f"result is missing required fields: {', '.join(missing)}")
+    normalized = dict(result)
+    for name in (
+        "event_id", "competition_id", "sport", "provider", "provider_event_id",
+        "start_time", "participant_a", "participant_b", "outcome",
+        "match_method", "observed_at", "source_url",
+    ):
+        normalized[name] = str(normalized[name]).strip()
+        if not normalized[name]:
+            raise ValueError(f"result {name} must be a non-empty string")
+    for name in ("score_a", "score_b"):
+        value = normalized[name]
+        if isinstance(value, bool):
+            raise ValueError(f"result {name} must be a non-negative integer")
+        try:
+            value = int(value)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"result {name} must be a non-negative integer") from error
+        if value < 0:
+            raise ValueError(f"result {name} must be a non-negative integer")
+        normalized[name] = value
+    expected_outcome = (
+        "a" if normalized["score_a"] > normalized["score_b"]
+        else "b" if normalized["score_a"] < normalized["score_b"]
+        else "draw"
+    )
+    if normalized["outcome"] != expected_outcome:
+        raise ValueError("result outcome does not match the recorded scores")
+    if normalized["match_method"] not in {"canonical_event_id", "team_pair_and_kickoff"}:
+        raise ValueError("unsupported result match_method")
+
+    encoded = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    cursor = connection.execute("""
+        INSERT OR IGNORE INTO sport_event_results
+        (event_id, competition_id, sport, provider, provider_event_id, start_time,
+         participant_a, participant_b, score_a, score_b, outcome, match_method,
+         observed_at, source_url, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        normalized["event_id"], normalized["competition_id"], normalized["sport"],
+        normalized["provider"], normalized["provider_event_id"], normalized["start_time"],
+        normalized["participant_a"], normalized["participant_b"], normalized["score_a"],
+        normalized["score_b"], normalized["outcome"], normalized["match_method"],
+        normalized["observed_at"], normalized["source_url"], encoded,
+    ))
+    if commit:
+        connection.commit()
+    row = connection.execute("""
+        SELECT id FROM sport_event_results
+        WHERE event_id = ? AND provider = ? AND provider_event_id = ?
+          AND score_a = ? AND score_b = ?
+    """, (
+        normalized["event_id"], normalized["provider"], normalized["provider_event_id"],
+        normalized["score_a"], normalized["score_b"],
+    )).fetchone()
+    return {"inserted": cursor.rowcount == 1, "result_id": row["id"]}
+
+
+def list_event_results(connection, event_id=None, limit=1000):
+    """Return immutable score observations, newest first."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
+        raise ValueError("limit must be an integer between 1 and 5000")
+    if event_id is None:
+        rows = connection.execute("""
+            SELECT * FROM sport_event_results
+            ORDER BY observed_at DESC, id DESC LIMIT ?
+        """, (limit,)).fetchall()
+    else:
+        rows = connection.execute("""
+            SELECT * FROM sport_event_results
+            WHERE event_id = ? ORDER BY observed_at DESC, id DESC LIMIT ?
+        """, (str(event_id), limit)).fetchall()
+    results = []
+    for row in rows:
+        item = dict(row)
+        item["payload"] = json.loads(item.pop("payload_json"))
+        results.append(item)
+    return results
+
+
+def result_coverage_report(connection):
+    """Summarize matched final scores and surface conflicting score variants."""
+    rows = connection.execute("""
+        SELECT sport, competition_id, provider,
+               COUNT(DISTINCT event_id) AS event_count,
+               COUNT(*) AS observation_count,
+               MAX(observed_at) AS latest_observed_at
+        FROM sport_event_results
+        GROUP BY sport, competition_id, provider
+        ORDER BY sport, competition_id, provider
+    """).fetchall()
+    totals = connection.execute("""
+        SELECT COUNT(DISTINCT event_id) AS event_count,
+               COUNT(*) AS observation_count,
+               MAX(observed_at) AS latest_observed_at
+        FROM sport_event_results
+    """).fetchone()
+    variants = connection.execute("""
+        SELECT COUNT(*) AS event_count FROM (
+            SELECT event_id
+            FROM sport_event_results
+            GROUP BY event_id
+            HAVING COUNT(DISTINCT CAST(score_a AS TEXT) || ':' || CAST(score_b AS TEXT)) > 1
+        ) result_variants
+    """).fetchone()["event_count"]
+    return {
+        "event_count": totals["event_count"],
+        "observation_count": totals["observation_count"],
+        "score_variant_event_count": variants,
+        "latest_observed_at": totals["latest_observed_at"],
+        "by_sport_competition_provider": [dict(row) for row in rows],
+        "warning": "Score observations are source-attributed; conflicting score variants require review.",
+    }
+
+
+def list_recent_event_observations(connection, since, limit=2000):
+    """Return the latest provider observation for each recently seen event."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
+        raise ValueError("limit must be an integer between 1 and 5000")
+    rows = connection.execute("""
+        SELECT event_id, competition_id, sport, provider, observed_at, payload_json
+        FROM (
+            SELECT event_id, competition_id, sport, provider, observed_at, payload_json,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY event_id ORDER BY observed_at DESC, id DESC
+                   ) AS row_number
+            FROM sport_event_observations
+            WHERE observed_at >= ?
+        ) latest
+        WHERE row_number = 1
+        ORDER BY observed_at DESC
+        LIMIT ?
+    """, (str(since), limit)).fetchall()
+    return [
+        {
+            "event_id": row["event_id"],
+            "competition_id": row["competition_id"],
+            "sport": row["sport"],
+            "provider": row["provider"],
+            "observed_at": row["observed_at"],
+            "event": json.loads(row["payload_json"]),
+        }
+        for row in rows
+    ]
 
 
 def record_event(connection, event, *, commit=True):
