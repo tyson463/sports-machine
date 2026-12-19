@@ -709,6 +709,10 @@ jobs:
             printf '%s\n' '{"status":"blocked_database_or_data_unavailable","generated_at":null,"candidate_count":0,"eligible_slip_count":0,"slips":[]}' > football_booking_slips.json
           fi
 
+      - name: Merge validated football proposals into unified publishing feed
+        if: always()
+        run: python merge_validated_football_slips.py
+
       - name: Refresh Telegram duplicate ledger from latest main
         if: steps.credentials.outputs.configured == 'true'
         run: |
