@@ -446,6 +446,17 @@ def _paced_daily_budget(now, usage):
     return min(FREE_DAILY_BUDGET, max(0, paced))
 
 
+def _market_subsets(sport, supported_markets):
+    """Return full market coverage followed by safe, sport-aware quota fallbacks."""
+    subsets = [list(supported_markets)]
+    fallbacks = (["2", "3"], ["3"]) if sport == "football" else (["1", "3"], ["1"])
+    for fallback in fallbacks:
+        subset = [value for value in fallback if value in supported_markets]
+        if subset and subset not in subsets:
+            subsets.append(subset)
+    return subsets
+
+
 def sync(*, connection=None, api_key=None, now=None, run_number=None,
          sport_id=None, market_ids=None, max_events=None, client=None, usage_path=None, sleep_fn=time.sleep):
     api_key = (api_key or os.getenv("THERUNDOWN_API_KEY", "")).strip()
@@ -575,15 +586,10 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                         })
                         return report
 
-                # Prefer all requested markets. The core refresh requests
-                # only moneyline + totals and caps each sport to two games.
-                # If the free-plan budget is tight, fall back to winner only.
-                # tight, fall back to winner+totals, then winner only.
-                market_subsets = [supported_markets]
-                for fallback in (["1", "3"], ["1"]):
-                    subset = [value for value in fallback if value in supported_markets]
-                    if subset and subset not in market_subsets:
-                        market_subsets.append(subset)
+                # Prefer every configured market. If quota is tight, preserve
+                # winner+totals for non-football sports; for football preserve
+                # Asian handicap+totals and avoid 1X2-only fallbacks.
+                market_subsets = _market_subsets(sport, supported_markets)
 
                 chosen_subset = None
                 chosen_estimate = None
@@ -837,11 +843,11 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     return report
 
 CORE_SNAPSHOT_CONFIG = (
-    (4, ("1",), 6),      # NBA: up to six moneyline fixtures; live quota chooses affordable count
-    (6, ("1",), 6),      # NHL: up to six moneyline fixtures; live quota chooses affordable count
-    (38, ("1",), 3),     # ATP Tour: up to three match-winner fixtures when in season
-    (39, ("1",), 3),     # WTA Tour: up to three match-winner fixtures when in season
-    (13, ("3",), 3),     # Bundesliga: up to three totals fixtures; avoid automatic 1X2
+    (4, ("1", "2", "3"), 6),   # NBA: moneyline, spread and totals; preflight chooses affordable coverage
+    (6, ("1", "2", "3"), 6),   # NHL: moneyline, puck line and totals
+    (38, ("1", "2", "3"), 3), # ATP Tour: winner, game handicap and total games
+    (39, ("1", "2", "3"), 3), # WTA Tour: winner, game handicap and total games
+    (13, ("1", "2", "3"), 3), # Bundesliga: 1X2, Asian handicap and totals; 1X2 remains retired from slips
 )
 # Candidate caps deliberately exceed the old 2/1-event limits. Each sport
 # selects the largest event batch that fits the live paced daily and monthly
@@ -894,9 +900,10 @@ def sync_core_set(*, sync_fn=None, now=None, usage_path=None):
         ) % secondary_count
         secondary_slot = CORE_ROTATION_COUNT + secondary_rotation_index
         secondary_row = SPORT_ROTATION[secondary_slot]
+        secondary_market_ids = list(MARKET_BY_SPORT.get(secondary_row[1], {"1": "winner"}))
         secondary_snapshot = run_snapshot(
             run_number=secondary_slot,
-            market_ids=["1"],
+            market_ids=secondary_market_ids,
             max_events=2,
         )
         snapshots.append(secondary_snapshot)
