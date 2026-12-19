@@ -21,7 +21,9 @@ from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequest
 from market_movement import summarize_market_movement
 from sports_intelligence_service import summarize_event_market_intelligence
 from independent_sports_predictor import predict_upcoming_events
-from independent_prediction_validation import evaluate_walk_forward
+from independent_prediction_validation import (
+    evaluate_walk_forward, evaluate_football_totals_walk_forward,
+)
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
@@ -814,6 +816,7 @@ def sports_independent_prediction_validation(
             connection, competitions, limit_per_competition=limit_per_competition
         ) if competitions else []
         report = evaluate_walk_forward(results)
+        report["football_totals_over_2_5"] = evaluate_football_totals_walk_forward(results)
         return {
             **report,
             "sport_filter": normalized_sport,
