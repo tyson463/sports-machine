@@ -168,3 +168,39 @@ def test_result_collection_rejects_backfill_horizons_over_seven_days():
     from sports_results_ingest import collect_result_observations
     with pytest.raises(ValueError, match="between 1 and 7"):
         collect_result_observations([], days_back=8, now=NOW)
+
+
+def test_result_ingest_retries_legacy_validation_response_during_api_rollout(monkeypatch):
+    from sports_results_ingest import ingest_results
+    monkeypatch.setattr("sports_results_ingest.time.sleep", lambda _seconds: None)
+
+    class FakeResponse:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self.payload = payload
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self.payload
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = 0
+        def get(self, url, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return FakeResponse(422, {"detail": "days_back must be between 1 and 3"})
+            return FakeResponse(200, {"events": []})
+
+    client = FakeClient()
+    report = ingest_results(
+        api_url="https://sports-machine.example",
+        token="test-token",
+        days_back=7,
+        now=NOW,
+        client=client,
+        score_fetcher=lambda **kwargs: {"events": [], "source_url": "", "fetched_at": NOW.isoformat()},
+    )
+    assert client.calls == 2
+    assert report["status"] == "completed"
+    assert report["candidate_events"] == 0
