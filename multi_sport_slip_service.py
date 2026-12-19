@@ -1045,7 +1045,7 @@ def build_multi_sport_slips(
             "event_horizon_hours": horizon_hours,
             "diagnostic_minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
             "minimum_independent_model_probability": 0.35,
-            "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_minimum_model_price_edge_then_lower_combined_odds",
+            "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_lower_combined_odds",
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
             "minimum_independent_model_price_edge": None,
@@ -1069,8 +1069,8 @@ def build_multi_sport_slips(
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
         },
         "warning": (
-            "Bookmaker consensus is diagnostic only. No slip is generated unless every leg has "
-            "a validated independent model probability and a positive model-derived price edge. "
+            "Bookmaker consensus and price edges are diagnostic only. No slip is generated unless every leg has "
+            "a validated independent model probability and clears the model-confidence floor. "
             "Combined probabilities multiply independent marginals under an unverified cross-event "
             "independence assumption. Every proposal requires human review; no bets are placed."
         ),
