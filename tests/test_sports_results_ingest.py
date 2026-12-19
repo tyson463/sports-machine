@@ -240,3 +240,53 @@ def test_result_matching_collapses_repeated_provider_observations_of_same_fixtur
     assert matched is not None
     assert matched[0]["event_id"] == "canonical-same-fixture"
     assert matched[1] == "team_pair_and_kickoff"
+
+
+
+def test_result_ingest_retries_idempotent_post_after_read_timeout(monkeypatch):
+    import httpx
+    from sports_results_ingest import ingest_results
+
+    monkeypatch.setattr("sports_results_ingest.time.sleep", lambda _seconds: None)
+    local = _local_event()
+
+    class FakeResponse:
+        status_code = 200
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"inserted": 1, "replayed": 0}
+
+    class FakeClient:
+        def __init__(self):
+            self.post_calls = 0
+        def get(self, url, **kwargs):
+            return type("Response", (), {
+                "status_code": 200,
+                "raise_for_status": lambda self: None,
+                "json": lambda self: {"events": [local]},
+            })()
+        def post(self, url, **kwargs):
+            self.post_calls += 1
+            if self.post_calls == 1:
+                raise httpx.ReadTimeout("simulated response timeout")
+            return FakeResponse()
+
+    client = FakeClient()
+    report = ingest_results(
+        api_url="https://sports-machine.example",
+        token="test-token",
+        days_back=3,
+        now=NOW,
+        client=client,
+        score_fetcher=lambda **kwargs: {
+            "source_url": "https://espn.example/scoreboard",
+            "fetched_at": NOW.isoformat(),
+            "events": [_score_event()],
+        },
+    )
+
+    assert client.post_calls == 2
+    assert report["status"] == "completed"
+    assert report["results_prepared"] == 1
+    assert report["results_inserted"] == 1
