@@ -7,13 +7,11 @@ other competitions or market families.
 from copy import deepcopy
 from datetime import datetime
 
-# Validation artifact: production-independent-validation, GitHub artifact
-# 17314130599 (2026-12-19). Evaluation used strict chronological walk-forward,
-# no bookmaker odds, and paired 95% bootstrap confidence intervals.
-# Only scopes with a positive lower confidence bound for log-loss improvement
-# are approved. This artifact supports 1X2 only for five named football
-# competitions and moneyline only for three named no-draw sports; it does not
-# validate double chance, spreads, or totals.
+# Validation artifacts: production-independent-validation, GitHub artifacts
+# 17314130599 and 17317851274 (2026-12-19). All evaluations used strict
+# chronological walk-forward, no bookmaker odds, and paired 95% bootstrap
+# confidence intervals. Only exact scopes with a positive lower confidence
+# bound for log-loss improvement are approved; approval never generalizes.
 _VALIDATION_REPORT_ID = "production-independent-validation-artifact-17314130599"
 _VALIDATED_AT = "2026-12-19T14:00:00Z"
 _EXPANDED_VALIDATION_REPORT_ID = "production-independent-validation-artifact-17317851274"
@@ -80,22 +78,6 @@ VALIDATED_MARKET_MODELS = {
         "confidence_interval_95": [0.041693, 0.083589],
         "odds_used": False,
     },
-    "independent_elo_v1:football:sco_premiership:1x2": {
-        "model_version": "independent_elo_v1",
-        "sport": "football",
-        "competition_id": "sco_premiership",
-        "market": "1x2",
-        "status": "validated",
-        "validation_report_id": _EXPANDED_VALIDATION_REPORT_ID,
-        "sample_size": 198,
-        "validated_at": _EXPANDED_VALIDATED_AT,
-        "validation_method": "strict_chronological_walk_forward",
-        "metric": "paired_log_loss_improvement_95ci",
-        "improvement": 0.050921,
-        "confidence_interval_95": [0.002412, 0.094883],
-        "odds_used": False,
-    },
-    "independent_elo_v1:basketball:nba:moneyline": {
         "model_version": "independent_elo_v1",
         "sport": "basketball",
         "competition_id": "nba",
@@ -206,13 +188,13 @@ VALIDATED_MARKET_MODELS = {
         "competition_id": "sco_premiership",
         "market": "1x2",
         "status": "validated",
-        "validation_report_id": _VALIDATION_REPORT_ID,
-        "sample_size": 74,
-        "validated_at": _VALIDATED_AT,
+        "validation_report_id": _EXPANDED_VALIDATION_REPORT_ID,
+        "sample_size": 198,
+        "validated_at": _EXPANDED_VALIDATED_AT,
         "validation_method": "strict_chronological_walk_forward",
         "metric": "paired_log_loss_improvement_95ci",
-        "improvement": 0.039709,
-        "confidence_interval_95": [0.004638, 0.073374],
+        "improvement": 0.050921,
+        "confidence_interval_95": [0.002412, 0.094883],
         "odds_used": False,
     },
 }
