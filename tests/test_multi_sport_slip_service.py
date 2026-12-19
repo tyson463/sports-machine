@@ -256,6 +256,9 @@ def test_verified_kenya_pair_uses_two_independent_bookmaker_feeds(db):
     assert candidate["bookmaker_count"] == 2
     assert candidate["market_consensus_probability"] >= 0.68
     assert candidate["market_price_edge"] >= 0.02
+    assert candidate["price_edge_method"] == "leave_best_price_bookmaker_out_single_independent_book"
+    assert len(candidate["price_reference_bookmakers"]) == 1
+    assert candidate["best_price_bookmaker"].casefold() not in candidate["price_reference_bookmakers"]
     assert candidate["slip_eligible"] is True
 
 
@@ -655,8 +658,8 @@ def test_double_chance_probability_is_derived_from_1x2_not_overlapping_prices(db
     )
     candidates = [item for item in result["candidate_pool"] if item["market"] == "double_chance"]
     assert len(candidates) == 1
-    assert candidates[0]["selection"] == "Home or Draw"
-    assert candidates[0]["market_consensus_probability"] == pytest.approx(0.846153, abs=1e-5)
+    assert candidates[0]["selection"] == "Home or Away"
+    assert candidates[0]["market_consensus_probability"] == pytest.approx(0.769230, abs=1e-5)
     assert candidates[0]["probability_source"] == "derived_from_1x2_no_vig_consensus"
 
 
@@ -768,3 +771,91 @@ def test_three_raw_bookmakers_require_complete_outcomes_from_each(db):
     assert sample["complete_bookmaker_count"] == 2
     assert sample["complete_bookmakers"] == ["book_a", "book_b"]
     assert result["candidate_pool"] == []
+
+
+def test_lower_probability_side_is_retained_when_it_has_the_better_price_edge(db, monkeypatch):
+    # Lower the probability floor only inside this test to isolate the
+    # outcome-ranking behavior; production thresholds remain unchanged.
+    monkeypatch.setattr(slip_service, "MIN_MARKET_PROBABILITY", 0.30)
+    monkeypatch.setattr(slip_service, "MIN_SLIP_MARKET_PROBABILITY", 0.99)
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    event_id = "underdog-value-side"
+    observed = now.isoformat()
+    record_event(db, {
+        "event_id": event_id, "competition_id": "nba", "sport": "basketball",
+        "start_time": (now + timedelta(hours=5)).isoformat(),
+        "home_or_player_a": "Favourite", "away_or_player_b": "Underdog",
+        "status": "scheduled", "provider": "test", "source_observed_at": observed,
+    })
+    prices = {
+        "book_a": [("Favourite", 1.70), ("Underdog", 2.20)],
+        "book_b": [("Favourite", 1.65), ("Underdog", 2.80)],
+        "book_c": [("Favourite", 1.65), ("Underdog", 2.80)],
+    }
+    for bookmaker, selections in prices.items():
+        for selection, odds in selections:
+            record_market_quote(db, {
+                "event_id": event_id, "competition_id": "nba",
+                "sport": "basketball", "market": "moneyline",
+                "selection": selection, "odds": odds, "provider": "test",
+                "bookmaker": bookmaker, "captured_at": observed,
+            })
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+    underdog = next(
+        item for item in result["candidate_pool"]
+        if item["selection"] == "Underdog"
+    )
+    assert underdog["market_consensus_probability"] >= 0.30
+    assert underdog["market_price_edge"] >= 0.02
+    assert underdog["slip_eligible"] is False
+    assert "market_consensus_below_minimum" in underdog["slip_exclusion_reasons"]
+
+
+@pytest.mark.parametrize("min_bookmakers", [1, 2])
+def test_callers_cannot_lower_global_bookmaker_minimum(db, min_bookmakers):
+    with pytest.raises(ValueError, match="min_bookmakers must be at least 3"):
+        build_multi_sport_slips(
+            db,
+            now=datetime(2026, 12, 9, 10, tzinfo=timezone.utc),
+            min_bookmakers=min_bookmakers,
+        )
+
+
+def test_high_confidence_market_side_is_not_hidden_by_higher_edge_audit_side(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for bookmaker in ("book_a", "book_b", "book_c"):
+        seed(
+            db, now, event_id="dc-confidence-fallback", sport="football",
+            competition="eng_premier_league", a="Home", b="Away",
+            market="1x2",
+            outcomes=[
+                ("Home", 2.2222222222, None),
+                ("Draw", 2.8571428571, None),
+                ("Away", 5.0, None),
+            ],
+            bookmakers=(bookmaker,),
+        )
+        seed(
+            db, now, event_id="dc-confidence-fallback", sport="football",
+            competition="eng_premier_league", a="Home", b="Away",
+            market="double_chance",
+            outcomes=[
+                ("1X", 1.3, None),
+                ("12", 1.7, None),
+                ("X2", 1.9, None),
+            ],
+            bookmakers=(bookmaker,),
+        )
+
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    candidate = next(
+        item for item in result["candidate_pool"]
+        if item["market"] == "double_chance"
+    )
+    # 12 has the largest raw edge but is below the 68% football floor.
+    # The 1X side still has a positive edge and clears the production floor.
+    assert candidate["selection"] == "Home or Draw"
+    assert candidate["market_consensus_probability"] >= 0.68
+    assert candidate["market_price_edge"] >= 0.02
+    assert candidate["slip_eligible"] is True
