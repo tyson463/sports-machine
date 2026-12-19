@@ -15,6 +15,35 @@ import urllib.error
 import urllib.request
 
 from event_identity import canonical_event_id
+from market_model_registry import get_validated_market_model
+
+
+def _has_validated_independent_model(slip):
+    """Require a registry-approved, odds-independent model probability on every leg."""
+    legs = slip.get("legs") if isinstance(slip, dict) else None
+    if not isinstance(legs, list) or len(legs) not in (2, 3):
+        return False
+    for leg in legs:
+        if not isinstance(leg, dict):
+            return False
+        if leg.get("probability_source") != "independent_model":
+            return False
+        probability = leg.get("model_probability")
+        if (
+            isinstance(probability, bool)
+            or not isinstance(probability, (int, float))
+            or not 0 < float(probability) < 1
+        ):
+            return False
+        model = get_validated_market_model(
+            leg.get("model_version"),
+            leg.get("sport"),
+            leg.get("competition_id"),
+            leg.get("market"),
+        )
+        if model is None:
+            return False
+    return True
 
 
 def _canonical_fixture_id(leg):
@@ -604,12 +633,18 @@ def main():
             report["max_booking_code_attempts_per_run"] = max_booking_attempts
             require_code = os.getenv("REQUIRE_VERIFIED_BOOKING_CODE",
                 os.getenv("REQUIRE_FANSPORT_BOOKING_CODE", "false")).strip().lower() == "true"
+            require_validated_model = os.getenv("REQUIRE_VALIDATED_MODEL_FOR_BOOKING", "false").strip().lower() == "true"
+            report["validated_independent_model_required"] = require_validated_model
+            report["slips_rejected_unvalidated_model"] = 0
             # A booking-code stream treats research odds only as a fixture/selection
             # discovery hint. The bookmaker's own current market is authoritative.
             require_fresh_research_prices = not require_code
             report["research_price_freshness_required"] = require_fresh_research_prices
             publishable = []
             for slip in slips:
+                if require_validated_model and not _has_validated_independent_model(slip):
+                    report["slips_rejected_unvalidated_model"] += 1
+                    continue
                 legs = slip.get("legs") if isinstance(slip, dict) else None
                 if not isinstance(legs, list) or len(legs) not in (2, 3) or slip.get("leg_count") != len(legs):
                     report["slips_rejected_not_three_legs"] += 1
