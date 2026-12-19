@@ -192,3 +192,140 @@ def predict_upcoming_events(events, results, *, min_team_matches=MIN_TEAM_MATCHE
             "prediction": prediction,
         })
     return predictions
+
+
+def _poisson_total_probabilities(expected_total, line):
+    """Return over/under/push probabilities for a Poisson total-goals estimate."""
+    if isinstance(line, bool) or not isinstance(line, (int, float)):
+        raise ValueError("line must be numeric")
+    line = float(line)
+    if not math.isfinite(line) or line < 0:
+        raise ValueError("line must be a finite non-negative number")
+    lam = max(0.05, min(float(expected_total), 10.0))
+    limit = max(30, int(math.ceil(lam + 15 * math.sqrt(lam + 1))))
+    probabilities = []
+    probability = math.exp(-lam)
+    probabilities.append(probability)
+    for goals in range(1, limit + 1):
+        probability *= lam / goals
+        probabilities.append(probability)
+    if abs(line - round(line)) < 1e-9:
+        threshold = int(round(line))
+        under = sum(probabilities[:threshold])
+        push = probabilities[threshold] if threshold < len(probabilities) else 0.0
+        over = max(0.0, 1.0 - under - push)
+    else:
+        threshold = int(math.floor(line)) + 1
+        under = sum(probabilities[:threshold])
+        push = 0.0
+        over = max(0.0, 1.0 - under)
+    total = over + under + push
+    return {
+        "over": over / total,
+        "under": under / total,
+        "push": push / total,
+    }
+
+
+def predict_football_total_goals(
+    event, results, *, line=2.5, min_team_matches=MIN_TEAM_MATCHES,
+    min_competition_results=MIN_COMPETITION_RESULTS,
+):
+    """Estimate football match totals from prior same-competition score history only.
+
+    Uses venue-specific team scoring/conceding rates, shrunk toward competition
+    averages, and a Poisson total-goals distribution. No odds are read.
+    """
+    if not isinstance(event, dict):
+        raise ValueError("event must be an object")
+    try:
+        kickoff = _time(event["start_time"])
+        sport = str(event["sport"]).strip().lower()
+        competition = str(event["competition_id"]).strip().lower()
+        event_id = str(event["event_id"]).strip()
+        team_a = str(event.get("participant_a") or "").strip()
+        team_b = str(event.get("participant_b") or "").strip()
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("event is missing valid identity or kickoff fields") from error
+    if sport != "football":
+        return {"status": "unsupported_sport", "reason": "football_totals_model_only", "probabilities": None}
+    if not all((event_id, competition, team_a, team_b)) or team_a.casefold() == team_b.casefold():
+        raise ValueError("event identity and two distinct participants are required")
+    if min_team_matches < 1 or min_competition_results < 1:
+        raise ValueError("history minimums must be positive")
+    scoped = [
+        row for row in results
+        if str(row.get("sport") or "").strip().lower() == sport
+        and str(row.get("competition_id") or "").strip().lower() == competition
+    ]
+    history = _deduplicate_results(scoped, kickoff)
+    if len(history) < min_competition_results:
+        return {
+            "status": "insufficient_history", "reason": "competition_history_below_minimum",
+            "historical_events": len(history), "probabilities": None,
+        }
+
+    appearances = defaultdict(int)
+    overall_for = defaultdict(list)
+    overall_against = defaultdict(list)
+    home_for, home_against = defaultdict(list), defaultdict(list)
+    away_for, away_against = defaultdict(list), defaultdict(list)
+    league_home, league_away = [], []
+    for _, home, away, goals_home, goals_away in history:
+        league_home.append(goals_home)
+        league_away.append(goals_away)
+        appearances[home] += 1
+        appearances[away] += 1
+        overall_for[home].append(goals_home)
+        overall_against[home].append(goals_away)
+        overall_for[away].append(goals_away)
+        overall_against[away].append(goals_home)
+        home_for[home].append(goals_home)
+        home_against[home].append(goals_away)
+        away_for[away].append(goals_away)
+        away_against[away].append(goals_home)
+
+    if appearances[team_a] < min_team_matches or appearances[team_b] < min_team_matches:
+        return {
+            "status": "insufficient_history", "reason": "participant_history_below_minimum",
+            "historical_events": len(history),
+            "participant_a_matches": appearances[team_a],
+            "participant_b_matches": appearances[team_b],
+            "probabilities": None,
+        }
+
+    league_home_avg = max(0.05, sum(league_home) / len(league_home))
+    league_away_avg = max(0.05, sum(league_away) / len(league_away))
+    prior_weight = 5.0
+
+    def shrunk(values, fallback, prior):
+        if not values:
+            values = fallback
+        return (sum(values) + prior * prior_weight) / (len(values) + prior_weight)
+
+    a_home_for = shrunk(home_for[team_a], overall_for[team_a], league_home_avg)
+    a_home_against = shrunk(home_against[team_a], overall_against[team_a], league_away_avg)
+    b_away_for = shrunk(away_for[team_b], overall_for[team_b], league_away_avg)
+    b_away_against = shrunk(away_against[team_b], overall_against[team_b], league_home_avg)
+
+    expected_a = league_home_avg * (a_home_for / league_home_avg) * (b_away_against / league_home_avg)
+    expected_b = league_away_avg * (b_away_for / league_away_avg) * (a_home_against / league_away_avg)
+    expected_total = max(0.1, min(10.0, expected_a + expected_b))
+    probabilities = _poisson_total_probabilities(expected_total, line)
+    return {
+        "status": "prediction_available",
+        "model_version": "football_poisson_totals_v1",
+        "probability_source": "historical_results_only",
+        "bookmaker_odds_used": False,
+        "market_quotes_used": False,
+        "historical_events": len(history),
+        "participant_a_matches": appearances[team_a],
+        "participant_b_matches": appearances[team_b],
+        "expected_goals_a": round(expected_a, 4),
+        "expected_goals_b": round(expected_b, 4),
+        "expected_total_goals": round(expected_total, 4),
+        "line": float(line),
+        "probabilities": {key: round(value, 8) for key, value in probabilities.items()},
+        "confidence": "experimental_unvalidated",
+        "warning": "Independent football totals baseline only; not validated for betting decisions.",
+    }
