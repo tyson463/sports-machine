@@ -1062,8 +1062,9 @@ def test_independent_model_can_surface_away_side_below_market_consensus_floor(db
     assert away["probability_source"] == "independent_model"
     assert away["model_probability"] > 0.35
     assert away["model_price_edge"] > 0.02
-    assert away["slip_eligible"] is False
-    assert "no_validated_independent_model" in away["slip_exclusion_reasons"]
+    assert away["model_validation_status"] == "validated"
+    assert away["slip_eligible"] is True
+    assert away["slip_exclusion_reasons"] == []
 
 
 
