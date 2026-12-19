@@ -1,22 +1,24 @@
 from pathlib import Path
 
 
-def test_kenya_refresh_triggers_proposal_analysis_without_booking_attempt():
-    workflow = Path(".github/workflows/continuous-slip-builder.yml").read_text()
-    trigger = workflow.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
-    assert "- Kenya Bookmaker Market Sync" in trigger
+def test_core_refresh_runs_kenya_sync_before_single_downstream_builder():
+    kenya = Path(".github/workflows/kenya-bookmaker-market-sync.yml").read_text()
+    kenya_trigger = kenya.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
+    assert "- Sports Machine TheRundown Core-Sport Refresh" in kenya_trigger
+    assert "github.event.workflow_run.conclusion == 'success'" in kenya
 
-    booking = workflow.split(
+    builder = Path(".github/workflows/continuous-slip-builder.yml").read_text()
+    builder_trigger = builder.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
+    assert "- Kenya Bookmaker Market Sync" in builder_trigger
+    assert "Sports Machine TheRundown Core-Sport Refresh" not in builder_trigger
+
+    booking = builder.split(
         "      - name: Publish verified multi-sport booking codes", 1
     )[1].split("        run: python telegram_slip_publisher.py", 1)[0]
-    core_refresh = (
-        "github.event.workflow_run.name == "
-        "'Sports Machine TheRundown Core-Sport Refresh'"
-    )
-    assert core_refresh in booking
-    assert "Kenya Bookmaker Market Sync" not in booking
+    assert "github.event.workflow_run.event == 'workflow_run'" in booking
+    assert "github.event.workflow_run.event == 'schedule'" not in booking
 
-    cached_publish = workflow.split(
+    cached_publish = builder.split(
         "      - name: Publish cached verified codes", 1
     )[1].split("        run: python telegram_slip_publisher.py", 1)[0]
     assert "github.event_name != 'workflow_run'" in cached_publish
