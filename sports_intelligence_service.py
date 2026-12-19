@@ -241,6 +241,7 @@ def summarize_event_market_intelligence(
                 "selection": _selection_label(selection, best, normalized_event),
                 "best_odds": round(best["odds"], 4),
                 "best_price_bookmaker": best["bookmaker"],
+                "best_price_provider": best.get("provider"),
                 "bookmakers_offering": len(offers),
                 "median_odds": round(median_odds, 4),
                 "best_price_vs_median_percent": round(
@@ -291,6 +292,10 @@ def summarize_event_market_intelligence(
             "bookmaker_count": len(books),
             "complete_bookmaker_count": complete_count,
             "bookmakers": sorted(books),
+            "providers": sorted({
+                str(quote.get("provider") or "")
+                for quote in group_quotes if quote.get("provider")
+            }),
             "outcome_count": len(outcome_names),
             "quote_count": len(group_quotes),
             "latest_quote_at": latest_capture.isoformat(),
