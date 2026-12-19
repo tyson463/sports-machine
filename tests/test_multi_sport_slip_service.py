@@ -724,14 +724,16 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
 
     def candidate_with_validated_model(*args, **kwargs):
         candidates = original_candidate(*args, **kwargs)
-        for candidate in candidates:
-            candidate.update({
-                "probability_source": "independent_model",
-                "model_probability": 0.65,
-                "model_price_edge": 0.05,
-                "model_version": "test_independent_elo",
-                "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
-            })
+        items = candidates if isinstance(candidates, list) else [candidates]
+        for candidate in items:
+            if isinstance(candidate, dict):
+                candidate.update({
+                    "probability_source": "independent_model",
+                    "model_probability": 0.65,
+                    "model_price_edge": 0.05,
+                    "model_version": "test_independent_elo",
+                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                })
         return candidates
 
     monkeypatch.setattr(slip_service, "_candidate", candidate_with_validated_model)
