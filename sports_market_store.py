@@ -477,6 +477,51 @@ def list_recent_event_observations(connection, since, limit=2000):
     ]
 
 
+def list_recent_event_observations_for_competitions(connection, since, limit_per_competition=1000):
+    """Return recent event observations with an independent cap per competition.
+
+    A global newest-N event query can let a busy league crowd smaller
+    competitions out before the predictor even sees their fixtures.
+    """
+    if not isinstance(limit_per_competition, int) or isinstance(limit_per_competition, bool) or not 1 <= limit_per_competition <= 5000:
+        raise ValueError("limit_per_competition must be an integer between 1 and 5000")
+    rows = connection.execute("""
+        WITH latest_event AS (
+            SELECT event_id, competition_id, sport, provider, observed_at, payload_json,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY sport, competition_id, event_id
+                       ORDER BY observed_at DESC, id DESC
+                   ) AS event_rank
+            FROM sport_event_observations
+            WHERE observed_at >= ?
+        ),
+        competition_ranked AS (
+            SELECT event_id, competition_id, sport, provider, observed_at, payload_json,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY sport, competition_id
+                       ORDER BY observed_at DESC, event_id
+                   ) AS competition_rank
+            FROM latest_event
+            WHERE event_rank = 1
+        )
+        SELECT event_id, competition_id, sport, provider, observed_at, payload_json
+        FROM competition_ranked
+        WHERE competition_rank <= ?
+        ORDER BY observed_at DESC, sport, competition_id, event_id
+    """, (str(since), limit_per_competition)).fetchall()
+    return [
+        {
+            "event_id": row["event_id"],
+            "competition_id": row["competition_id"],
+            "sport": row["sport"],
+            "provider": row["provider"],
+            "observed_at": row["observed_at"],
+            "event": json.loads(row["payload_json"]),
+        }
+        for row in rows
+    ]
+
+
 def record_event(connection, event, *, commit=True):
     """Append a validated event observation; exact replay is idempotent."""
     normalized = validate_event_payload(event)
