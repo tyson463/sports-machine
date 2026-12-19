@@ -44,7 +44,7 @@ jobs:
   build-and-publish:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -82,6 +82,63 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Ingest completed results before prediction and slip generation
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${SPORTS_MACHINE_INGEST_TOKEN}" ]; then
+            echo "SPORTS_MACHINE_INGEST_TOKEN is missing; refusing to build predictions without a verified result-ingestion step."
+            exit 1
+          fi
+          python sports_results_ingest.py | tee sports_results_ingest_report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("sports_results_ingest_report.json").read_text())
+          print("Results ingestion:", json.dumps({
+              "status": report.get("status"),
+              "candidate_events": report.get("candidate_events", 0),
+              "competitions_checked": report.get("competitions_checked", 0),
+              "completed_score_events": report.get("completed_score_events", 0),
+              "matched_results": report.get("matched_results", 0),
+              "results_inserted": report.get("results_inserted", 0),
+              "results_replayed": report.get("results_replayed", 0),
+              "provider_errors": len(report.get("provider_errors", [])),
+          }, sort_keys=True))
+          if report.get("status") not in {"completed", "partial"}:
+              raise SystemExit("Completed-results ingestion did not finish successfully.")
+          if report.get("scoreboards_fetched", 0) < 1:
+              raise SystemExit("No ESPN scoreboards were fetched; prediction generation is blocked.")
+          PY
+          python - <<'PY'
+          import json
+          import os
+          from urllib.request import Request, urlopen
+          base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
+          request = Request(
+              base + "/sports/data/results/coverage",
+              headers={
+                  "Authorization": "Bearer " + os.environ["SPORTS_MACHINE_INGEST_TOKEN"],
+                  "Accept": "application/json",
+                  "Cache-Control": "no-cache",
+              },
+          )
+          with urlopen(request, timeout=60) as response:
+              coverage = json.loads(response.read().decode("utf-8"))
+          event_count = int(coverage.get("event_count") or 0)
+          competitions = coverage.get("by_sport_competition_provider") or []
+          print("Verified production result archive:", json.dumps({
+              "event_count": event_count,
+              "observation_count": coverage.get("observation_count"),
+              "competition_provider_rows": len(competitions),
+          }, sort_keys=True))
+          if event_count < 20:
+              raise SystemExit("Production result archive is too small to run independent predictions safely.")
+          PY
 
       - name: Check Telegram credentials
         id: credentials
