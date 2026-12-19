@@ -575,6 +575,8 @@ def sports_intelligence_events(
     horizon_hours: int = 72,
     max_quote_age_minutes: int = 15,
     limit: int = 50,
+    offset: int = 0,
+    as_of: str = None,
 ):
     if not isinstance(horizon_hours, int) or isinstance(horizon_hours, bool) or not 1 <= horizon_hours <= 336:
         raise HTTPException(status_code=422, detail="horizon_hours must be between 1 and 336")
@@ -582,6 +584,8 @@ def sports_intelligence_events(
         raise HTTPException(status_code=422, detail="max_quote_age_minutes must be between 1 and 1440")
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    if not isinstance(offset, int) or isinstance(offset, bool) or not 0 <= offset <= 2000:
+        raise HTTPException(status_code=422, detail="offset must be between 0 and 2000")
     normalized_sport = sport.strip().lower() if isinstance(sport, str) and sport.strip() else None
     normalized_competition = competition_id.strip().lower() if isinstance(competition_id, str) and competition_id.strip() else None
     if normalized_sport and get_sport(normalized_sport) is None:
@@ -591,10 +595,19 @@ def sports_intelligence_events(
     if normalized_competition and normalized_sport and get_competition(normalized_competition)["sport"] != normalized_sport:
         raise HTTPException(status_code=422, detail="competition does not belong to requested sport")
 
-    now = datetime.now(timezone.utc)
+    if as_of is None:
+        now = datetime.now(timezone.utc)
+    else:
+        try:
+            parsed_as_of = datetime.fromisoformat(as_of.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="as_of must be a timezone-aware ISO-8601 timestamp")
+        if parsed_as_of.tzinfo is None or parsed_as_of.utcoffset() is None:
+            raise HTTPException(status_code=422, detail="as_of must be a timezone-aware ISO-8601 timestamp")
+        now = parsed_as_of.astimezone(timezone.utc)
     observation_cutoff = (now - timedelta(hours=336)).isoformat()
-    where = ["observed_at >= ?"]
-    params = [observation_cutoff]
+    where = ["observed_at >= ?", "observed_at <= ?"]
+    params = [observation_cutoff, now.isoformat()]
     if normalized_sport:
         where.append("sport = ?")
         params.append(normalized_sport)
@@ -649,22 +662,21 @@ def sports_intelligence_events(
         sport_order = sorted(by_sport)
         balanced_candidates = []
         round_index = 0
-        while len(balanced_candidates) < limit:
+        while len(balanced_candidates) < len(candidates):
             added_in_round = False
             for sport_name in sport_order:
                 sport_events = by_sport[sport_name]
                 if round_index < len(sport_events):
                     balanced_candidates.append(sport_events[round_index])
                     added_in_round = True
-                    if len(balanced_candidates) >= limit:
-                        break
             if not added_in_round:
                 break
             round_index += 1
 
         available_events = len(candidates)
+        page_candidates = balanced_candidates[offset:offset + limit]
         results = []
-        for _, event, observed_at, observation_provider in balanced_candidates:
+        for _, event, observed_at, observation_provider in page_candidates:
             quotes = list_market_quotes(
                 connection, event["event_id"], limit=2000, include_payload=False
             )
@@ -683,10 +695,13 @@ def sports_intelligence_events(
                 "horizon_hours": horizon_hours,
                 "max_quote_age_minutes": max_quote_age_minutes,
                 "limit": limit,
+                "offset": offset,
+                "as_of": now.isoformat(),
                 "sort_policy": "round_robin_by_sport_then_kickoff",
             },
             "total_events": available_events,
             "returned_events": len(results),
+            "next_offset": offset + len(results) if offset + len(results) < available_events else None,
             "events": results,
             "warning": "Market intelligence is descriptive; it is not an independently validated prediction service.",
         }

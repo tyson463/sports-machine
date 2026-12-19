@@ -428,35 +428,92 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
         shell: bash
         run: |
-          set -u
-          api="${SPORTS_MACHINE_API_URL%/}"
-          if ! curl --fail --silent --show-error --connect-timeout 8 --max-time 90 --retry 3 --retry-delay 3 \
-            "$api/sports/intelligence/events?horizon_hours=72&max_quote_age_minutes=15&limit=25" \
-            -o sports_event_intelligence.json; then
-            echo "Event intelligence endpoint unavailable; slip generation will continue." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
-          report = json.loads(Path("sports_event_intelligence.json").read_text())
-          events = report.get("events")
-          if not isinstance(events, list):
-              raise SystemExit("Event intelligence response has no events list.")
-          fresh = sum(1 for event in events if event.get("data_quality", {}).get("fresh_quote_count", 0) > 0)
-          markets = sum(len(event.get("markets", [])) for event in events)
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          api = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
+          page_size = 100
+          offset = 0
+          all_events = {}
+          total_events = 0
+          pages = 0
+          first_page = None
+
+          while pages < 20:
+              query = urlencode({
+                  "horizon_hours": 72,
+                  "max_quote_age_minutes": 15,
+                  "limit": page_size,
+                  "offset": offset,
+                  **({"as_of": first_page["generated_at"]} if first_page else {}),
+              })
+              request = Request(
+                  f"{api}/sports/intelligence/events?{query}",
+                  headers={"Accept": "application/json"},
+              )
+              with urlopen(request, timeout=90) as response:
+                  page = json.loads(response.read().decode("utf-8"))
+
+              if first_page is None:
+                  first_page = page
+              events = page.get("events")
+              if not isinstance(events, list):
+                  raise SystemExit("Event intelligence response has no events list.")
+
+              total_events = max(total_events, int(page.get("total_events") or 0))
+              for item in events:
+                  event = item.get("event") or {}
+                  event_id = event.get("event_id")
+                  if event_id:
+                      all_events[event_id] = item
+
+              pages += 1
+              returned = len(events)
+              if returned == 0 or offset + returned >= total_events:
+                  break
+              offset += returned
+
+          if first_page is None:
+              raise SystemExit("Event intelligence endpoint returned no page.")
+
+          report = dict(first_page)
+          report["events"] = list(all_events.values())
+          report["total_events"] = total_events
+          report["returned_events"] = len(all_events)
+          report["pagination"] = {
+              "pages_fetched": pages,
+              "page_size": page_size,
+              "complete": len(all_events) >= total_events,
+          }
+          Path("sports_event_intelligence.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n"
+          )
+
+          fresh = sum(
+              1 for event in report["events"]
+              if event.get("data_quality", {}).get("fresh_quote_count", 0) > 0
+          )
+          markets = sum(len(event.get("markets", [])) for event in report["events"])
           complete = sum(
-              1 for event in events for market in event.get("markets", [])
+              1 for event in report["events"] for market in event.get("markets", [])
               if market.get("complete_bookmaker_count", 0) >= 2
           )
-          print(f"Events analyzed: {len(events)}")
+          print(f"Events available: {total_events}")
+          print(f"Events analyzed: {len(all_events)}")
+          print(f"Pages fetched: {pages}")
           print(f"Events with fresh prices: {fresh}")
           print(f"Market groups analyzed: {markets}")
           print(f"Market groups with at least two complete books: {complete}")
           print("Predictions remain unavailable unless a validated model is registered.")
-          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write(
-                  f"\n### Event market intelligence\n- Events analyzed: {len(events)}"
+                  f"\n### Event market intelligence\n- Events available: {total_events}"
+                  f"\n- Events analyzed: {len(all_events)}"
+                  f"\n- Pages fetched: {pages}"
                   f"\n- Events with fresh prices: {fresh}"
                   f"\n- Market groups analyzed: {markets}"
                   f"\n- Groups with at least two complete books: {complete}"

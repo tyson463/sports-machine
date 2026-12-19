@@ -242,3 +242,27 @@ def test_intelligence_event_list_balances_sports_before_applying_limit(tmp_path,
     sports = [event["event"]["sport"] for event in data["events"]]
     assert sports.count("football") == 2
     assert sports.count("basketball") == 2
+
+    first_as_of = data["generated_at"]
+    second_page = client.get(
+        "/sports/intelligence/events",
+        params={"horizon_hours": 24, "limit": 4, "offset": 4, "as_of": first_as_of},
+    )
+    assert second_page.status_code == 200
+    assert second_page.json()["total_events"] == 6
+    assert second_page.json()["filters"]["as_of"] == first_as_of
+    assert second_page.json()["returned_events"] == 2
+    assert second_page.json()["next_offset"] is None
+    assert [event["event"]["event_id"] for event in second_page.json()["events"]] == [
+        "balanced-intel-2", "balanced-intel-3"
+    ]
+
+
+def test_event_intelligence_rejects_invalid_offsets():
+    assert client.get("/sports/intelligence/events?offset=-1").status_code == 422
+    assert client.get("/sports/intelligence/events?offset=2001").status_code == 422
+
+
+def test_event_intelligence_rejects_naive_or_invalid_as_of_timestamps():
+    assert client.get("/sports/intelligence/events?as_of=not-a-date").status_code == 422
+    assert client.get("/sports/intelligence/events?as_of=2026-12-19T10:00:00").status_code == 422
