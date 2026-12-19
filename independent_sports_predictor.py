@@ -8,6 +8,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import math
 
+from event_identity import _team_key
+
 DEFAULT_RATING = 1500.0
 ELO_K = 24.0
 ELO_SCALE = 400.0
@@ -75,7 +77,8 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
         team_b = str(event.get("participant_b") or event.get("away_or_player_b") or "").strip()
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("event is missing valid identity or kickoff fields") from error
-    if not all((event_id, sport, competition, team_a, team_b)) or team_a.casefold() == team_b.casefold():
+    team_a_key, team_b_key = _team_key(team_a), _team_key(team_b)
+    if not all((event_id, sport, competition, team_a_key, team_b_key)) or team_a_key == team_b_key:
         raise ValueError("event identity and two distinct participants are required")
     if min_team_matches < 1:
         raise ValueError("min_team_matches must be positive")
@@ -98,7 +101,10 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
         # resolve to one participant (e.g. basketball and tennis).
         if score_a == score_b and sport != "football":
             continue
-        expected_a = _expected(ratings[a], ratings[b])
+        a_key, b_key = _team_key(a), _team_key(b)
+        if not a_key or not b_key or a_key == b_key:
+            continue
+        expected_a = _expected(ratings[a_key], ratings[b_key])
         if score_a > score_b:
             actual_a = 1.0
         elif score_a < score_b:
@@ -106,10 +112,10 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
         else:
             actual_a = 0.5
             draws += 1
-        ratings[a] += ELO_K * (actual_a - expected_a)
-        ratings[b] += ELO_K * ((1.0 - actual_a) - (1.0 - expected_a))
-        appearances[a] += 1
-        appearances[b] += 1
+        ratings[a_key] += ELO_K * (actual_a - expected_a)
+        ratings[b_key] += ELO_K * ((1.0 - actual_a) - (1.0 - expected_a))
+        appearances[a_key] += 1
+        appearances[b_key] += 1
         completed += 1
 
     if completed < MIN_COMPETITION_RESULTS:
@@ -121,19 +127,19 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
             "model_version": "independent_elo_v1",
             "probabilities": None,
         }
-    if appearances[team_a] < min_team_matches or appearances[team_b] < min_team_matches:
+    if appearances[team_a_key] < min_team_matches or appearances[team_b_key] < min_team_matches:
         return {
             "status": "insufficient_history",
             "reason": "participant_history_below_minimum",
             "historical_events": completed,
-            "participant_a_matches": appearances[team_a],
-            "participant_b_matches": appearances[team_b],
+            "participant_a_matches": appearances[team_a_key],
+            "participant_b_matches": appearances[team_b_key],
             "required_matches_per_participant": min_team_matches,
             "model_version": "independent_elo_v1",
             "probabilities": None,
         }
 
-    expected_a = _expected(ratings[team_a], ratings[team_b])
+    expected_a = _expected(ratings[team_a_key], ratings[team_b_key])
     draw_rate = (draws + 1.0) / (completed + 2.0)
     # Empirical draw frequency is competition-specific and based only on
     # prior results. No draw probability is fabricated for no-draw sports.
