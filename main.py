@@ -578,8 +578,8 @@ def sports_result_candidates(
         raise HTTPException(status_code=401, detail="Invalid ingestion credentials.")
     if not isinstance(days_back, int) or isinstance(days_back, bool) or not 1 <= days_back <= 7:
         raise HTTPException(status_code=422, detail="days_back must be between 1 and 7")
-    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 2000:
-        raise HTTPException(status_code=422, detail="limit must be between 1 and 2000")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 5000")
 
     now = datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=14)).isoformat()
