@@ -99,3 +99,95 @@ def test_historical_backfill_rejects_unbounded_or_invalid_horizons():
             now=NOW,
             client=object(),
         )
+
+
+
+def test_historical_backfill_can_target_one_competition(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        backfill, "_fetch_day",
+        lambda client, sport_key, day: (seen.append(sport_key) or [], "", None),
+    )
+
+    class FakeResponse:
+        status_code = 200
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {}
+
+    class FakeClient:
+        def get(self, url, **kwargs):
+            return FakeResponse()
+
+    report = backfill.backfill_history(
+        api_url="https://sports-machine.example",
+        token="test-token",
+        days_back=1,
+        competition_filter="euroleague",
+        now=NOW,
+        client=FakeClient(),
+        pause_seconds=0,
+    )
+    assert report["competition_filter"] == "euroleague"
+    assert report["competitions_checked"] == 1
+    assert report["scoreboard_requests"] == 2
+    assert seen == ["basketball_euroleague", "basketball_euroleague"]
+
+
+def test_historical_backfill_rejects_unknown_competition_filter():
+    import pytest
+    with pytest.raises(ValueError, match="mapped ESPN competition_id"):
+        backfill.backfill_history(
+            api_url="https://sports-machine.example",
+            token="test-token",
+            days_back=1,
+            competition_filter="not-a-real-league",
+            now=NOW,
+            client=object(),
+        )
+
+
+def test_historical_fetch_tries_alternate_slug_after_empty_primary():
+    from datetime import date
+
+    payload = {
+        "events": [{
+            "id": "euroleague-event-1",
+            "date": "2026-12-12T18:00:00Z",
+            "status": {"type": {"state": "post", "completed": True}},
+            "competitions": [{
+                "competitors": [
+                    {"homeAway": "home", "team": {"displayName": "Olympiacos"}, "score": "80"},
+                    {"homeAway": "away", "team": {"displayName": "Real Madrid"}, "score": "77"},
+                ]
+            }],
+        }]
+    }
+
+    class FakeResponse:
+        status_code = 200
+        def __init__(self, body):
+            self.body = body
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self.body
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = []
+        def get(self, url, **kwargs):
+            self.calls.append(url)
+            if "/euroleague/" in url:
+                return FakeResponse({"events": []})
+            return FakeResponse(payload)
+
+    client = FakeClient()
+    events, source_url, error = backfill._fetch_day(
+        client, "basketball_euroleague", date(2026, 12, 12)
+    )
+    assert error is None
+    assert len(events) == 1
+    assert source_url.endswith("/basketball/euro-league/scoreboard")
+    assert len(client.calls) == 2

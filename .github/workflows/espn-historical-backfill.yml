@@ -1,11 +1,6 @@
 name: ESPN Historical Results Backfill
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - espn_historical_backfill.py
-      - tests/test_espn_historical_backfill.py
   workflow_dispatch:
     inputs:
       days_back:
@@ -17,6 +12,11 @@ on:
           - "180"
           - "365"
         default: "180"
+      competition_id:
+        description: "all or one competition_id (for example, euroleague)"
+        required: false
+        type: string
+        default: "all"
 
 permissions:
   contents: read
@@ -67,6 +67,7 @@ jobs:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
           ESPN_HISTORY_DAYS_BACK: ${{ inputs.days_back || '180' }}
+          ESPN_HISTORY_COMPETITION_ID: ${{ inputs.competition_id || 'all' }}
           ESPN_HISTORY_REPORT: espn_history_backfill_report.json
         run: python espn_historical_backfill.py
 
@@ -81,6 +82,7 @@ jobs:
           lines = [
               "## ESPN historical results backfill",
               f"- Status: {report.get('status', 'not_started')}",
+              f"- Competition filter: {report.get('competition_filter', 'all')}",
               f"- Competitions checked: {report.get('competitions_checked', 0)}",
               f"- Scoreboard requests: {report.get('scoreboard_requests', 0)}",
               f"- Completed score events observed: {report.get('completed_score_events', 0)}",

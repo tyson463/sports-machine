@@ -118,3 +118,40 @@ def test_fetch_espn_scores_supports_seven_day_result_backfill():
 def test_fetch_espn_scores_rejects_backfill_horizons_over_seven_days():
     with pytest.raises(ValueError, match="between 1 and 7"):
         fetch_espn_scores(sport_key="basketball_nba", days_from=8)
+
+
+
+def test_fetch_espn_scores_tries_alternate_league_slug_after_empty_primary():
+    payload = {
+        "events": [{
+            "id": "euroleague-live-score-1",
+            "date": "2026-12-12T18:00:00Z",
+            "status": {"type": {"state": "post", "completed": True}},
+            "competitions": [{
+                "competitors": [
+                    {"homeAway": "home", "team": {"displayName": "Olympiacos"}, "score": "80"},
+                    {"homeAway": "away", "team": {"displayName": "Real Madrid"}, "score": "77"},
+                ]
+            }],
+        }]
+    }
+
+    class AlternateClient:
+        def __init__(self):
+            self.calls = []
+        def get(self, url, *, params, timeout):
+            self.calls.append(url)
+            if "/euroleague/" in url:
+                return Response({"events": []})
+            return Response(payload)
+
+    client = AlternateClient()
+    result = fetch_espn_scores(
+        sport_key="basketball_euroleague",
+        days_from=1,
+        now=datetime(2026, 12, 13, 0, 0, tzinfo=timezone.utc),
+        client=client,
+    )
+    assert result["completed_count"] == 2
+    assert all("/euro-league/scoreboard" in call for call in client.calls[2:])
+    assert len(client.calls) == 4

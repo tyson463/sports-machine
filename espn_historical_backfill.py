@@ -74,6 +74,7 @@ def _completed_records(score_event, *, competition_id, sport, observed_at, sourc
 def _fetch_day(client, sport_key, day):
     candidates = ESPN_LEAGUES.get(sport_key) or []
     last_error = None
+    saw_empty_success = False
     for sport_path, league in candidates:
         url = f"{BASE_URL}/{sport_path}/{league}/scoreboard"
         for attempt in range(3):
@@ -88,11 +89,17 @@ def _fetch_day(client, sport_key, day):
                         time.sleep(1.5 * (attempt + 1))
                         continue
                 response.raise_for_status()
-                return _scoreboard_events(response.json()), url, None
+                events = _scoreboard_events(response.json())
+                if any(event.get("completed") is True for event in events):
+                    return events, url, None
+                saw_empty_success = True
+                last_error = None
+                break
             except (httpx.HTTPError, ValueError, RuntimeError) as error:
                 last_error = error
                 break
-        # An alternate ESPN slug is tried only after the primary slug fails.
+    if saw_empty_success and last_error is None:
+        return [], "", None
     return [], "", str(last_error or "No ESPN league mapping")
 
 
@@ -133,13 +140,23 @@ def _post_batch_with_retry(client, url, payload, headers):
     raise RuntimeError("production ingestion batch failed after retries: " + str(last_error))
 
 
-def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pause_seconds=0.10):
+def backfill_history(*, api_url, token, days_back=180, competition_filter=None, now=None, client=None, pause_seconds=0.10):
     if not api_url or not token:
         raise ValueError("SPORTS_MACHINE_API_URL and SPORTS_MACHINE_INGEST_TOKEN are required")
     if isinstance(days_back, bool) or not isinstance(days_back, int) or not 1 <= days_back <= 365:
         raise ValueError("days_back must be an integer between 1 and 365")
     if isinstance(pause_seconds, bool) or not isinstance(pause_seconds, (int, float)) or pause_seconds < 0:
         raise ValueError("pause_seconds must be a non-negative number")
+    if competition_filter is not None:
+        competition_filter = str(competition_filter).strip().lower()
+        if competition_filter in {"", "all"}:
+            competition_filter = None
+        elif (
+            competition_filter not in API_COMPETITION_KEYS
+            or competition_filter not in COMPETITIONS
+            or API_COMPETITION_KEYS[competition_filter] not in ESPN_LEAGUES
+        ):
+            raise ValueError("competition_filter must be 'all' or a mapped ESPN competition_id")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
@@ -155,6 +172,7 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
         "odds_used": False,
         "market_quotes_used": False,
         "days_back": days_back,
+        "competition_filter": competition_filter or "all",
         "competitions_checked": 0,
         "scoreboard_requests": 0,
         "completed_score_events": 0,
@@ -172,6 +190,8 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
     last_api_keepalive = time.monotonic()
     try:
         for competition_id, sport_key in sorted(API_COMPETITION_KEYS.items()):
+            if competition_filter and competition_id != competition_filter:
+                continue
             if sport_key not in ESPN_LEAGUES or competition_id not in COMPETITIONS:
                 continue
             report["competitions_checked"] += 1
@@ -258,12 +278,18 @@ def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pa
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days-back", type=int, default=int(os.getenv("ESPN_HISTORY_DAYS_BACK", "180")))
+    parser.add_argument(
+        "--competition-id",
+        default=os.getenv("ESPN_HISTORY_COMPETITION_ID", "all"),
+        help="all or one mapped competition_id, e.g. euroleague",
+    )
     args = parser.parse_args()
     try:
         report = backfill_history(
             api_url=os.getenv("SPORTS_MACHINE_API_URL", "").strip(),
             token=os.getenv("SPORTS_MACHINE_INGEST_TOKEN", "").strip(),
             days_back=args.days_back,
+            competition_filter=args.competition_id,
         )
     except Exception as error:
         print(json.dumps({"status": "error", "error": str(error)}, indent=2))
