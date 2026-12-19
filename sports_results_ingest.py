@@ -261,7 +261,11 @@ def ingest_results(*, api_url, token, days_back=3, now=None, client=None, score_
             receipts.append(ingest_response.json())
 
         report.update({
-            "status": "completed" if not report["provider_errors"] else "partial",
+            "status": (
+                "error" if report["provider_errors"] and report["scoreboards_fetched"] == 0
+                else "partial" if report["provider_errors"]
+                else "completed"
+            ),
             "candidate_events": len(local_events),
             "results_prepared": len(results),
             "results_inserted": sum(int(item.get("inserted", 0) or 0) for item in receipts),
