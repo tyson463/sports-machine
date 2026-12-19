@@ -2,7 +2,7 @@ from market_model_registry import VALIDATED_MARKET_MODELS, get_validated_market_
 
 
 def test_only_reported_validation_scopes_are_approved():
-    assert len(VALIDATED_MARKET_MODELS) == 3
+    assert len(VALIDATED_MARKET_MODELS) == 8
     assert get_validated_market_model(
         "independent_elo_v1", "basketball", "nba", "moneyline"
     )["sample_size"] == 369
@@ -12,6 +12,21 @@ def test_only_reported_validation_scopes_are_approved():
     assert get_validated_market_model(
         "independent_elo_v1", "basketball", "wnba", "moneyline"
     )["sample_size"] == 191
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "esp_la_liga", "1x2"
+    )["sample_size"] == 113
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "ned_eredivisie", "1x2"
+    )["sample_size"] == 97
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "por_primeira_liga", "1x2"
+    )["sample_size"] == 79
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "sau_pro_league", "1x2"
+    )["sample_size"] == 96
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "sco_premiership", "1x2"
+    )["sample_size"] == 74
 
 
 def test_validation_does_not_generalize_to_unvalidated_markets_or_competitions():
@@ -23,6 +38,12 @@ def test_validation_does_not_generalize_to_unvalidated_markets_or_competitions()
     ) is None
     assert get_validated_market_model(
         "independent_elo_v1", "football", "esp_la_liga", "double_chance"
+    ) is None
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "eng_premier_league", "1x2"
+    ) is None
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "ger_bundesliga", "1x2"
     ) is None
 
 
