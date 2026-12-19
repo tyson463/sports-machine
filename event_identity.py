@@ -48,6 +48,7 @@ def _team_key(value):
         "1 fc koln": "cologne",
         "1 fc union berlin": "union berlin",
         "fsv mainz 05": "mainz",
+        "1 fsv mainz 05": "mainz",
         "borussia m gladbach": "monchengladbach",
         "borussia monchengladbach": "monchengladbach",
         # NHL feed abbreviation and newer team-name variants.
