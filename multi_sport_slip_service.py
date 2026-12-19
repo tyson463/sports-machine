@@ -323,12 +323,18 @@ def _candidate(
         # Preserve one best-consensus audit row when no side clears the
         # price-shopping threshold; never manufacture an eligible selection.
         if positive_edges:
+            for item in positive_edges:
+                item.pop("selection_key", None)
             return positive_edges
         best_name = max(consensus, key=consensus.get)
-        return [
-            item for item in evaluated
-            if item["selection_key"] == best_name
-        ]
+        fallback = next(
+            (item for item in evaluated if item["selection_key"] == best_name),
+            None,
+        )
+        if fallback:
+            fallback.pop("selection_key", None)
+            return [fallback]
+        return []
     if chosen_outcome not in consensus:
         return None
     chosen = chosen_outcome
