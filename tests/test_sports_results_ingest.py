@@ -100,6 +100,8 @@ def test_collect_result_observations_only_returns_completed_matched_scores():
     assert report["completed_score_events"] == 2
     assert report["matched_results"] == 1
     assert report["unmatched_completed"] == 1
+    assert report["unmatched_by_reason"]["no_local_team_pair"] == 1
+    assert report["unmatched_samples"][0]["reason"] == "no_local_team_pair"
 
 
 def test_result_ingest_posts_matched_scores_to_authenticated_api():
