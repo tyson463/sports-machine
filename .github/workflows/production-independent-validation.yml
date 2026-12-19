@@ -20,15 +20,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Fetch live production validation report
+      - name: Fetch stored result coverage
         run: |
           set -euo pipefail
           curl --fail-with-body --silent --show-error --location \
             --retry 5 --retry-delay 5 --retry-all-errors \
-            --connect-timeout 15 --max-time 600 \
-            "https://sports-machine-production.onrender.com/sports/predictions/validation" \
-            -o production-validation.json
-          python -m json.tool production-validation.json
+            --connect-timeout 15 --max-time 120 \
+            "https://sports-machine-production.onrender.com/sports/data/results/coverage" \
+            -o results-coverage.json
+          python -m json.tool results-coverage.json
 
       - name: Capture competition-scoped walk-forward metrics
         env:
@@ -42,8 +42,8 @@ jobs:
           from urllib.request import urlopen
 
           base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
-          with urlopen(base + "/sports/data/results/coverage", timeout=60) as response:
-              coverage = json.load(response)
+          with open("results-coverage.json", encoding="utf-8") as handle:
+              coverage = json.load(handle)
           rows = coverage.get("by_sport_competition_provider", [])
           competitions = sorted({
               str(row.get("competition_id") or "").strip()
@@ -53,6 +53,9 @@ jobs:
           report = {
               "status": "completed",
               "method": "strict_chronological_walk_forward_per_competition",
+          "coverage_event_count": coverage.get("event_count"),
+          "coverage_observation_count": coverage.get("observation_count"),
+          "score_variant_event_count": coverage.get("score_variant_event_count"),
               "odds_used": False,
               "competitions_found": len(competitions),
               "reports": {},
@@ -104,7 +107,7 @@ jobs:
         with:
           name: production-independent-validation
           path: |
-            production-validation.json
+            results-coverage.json
             competition-validation.json
           if-no-files-found: warn
           retention-days: 7
