@@ -347,4 +347,5 @@ def test_booking_code_workflows_limit_one_attempt_per_run():
     ):
         workflow = (root / filename).read_text(encoding="utf-8")
         assert 'MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"' in workflow
-        assert 'MAX_TELEGRAM_MESSAGES_PER_RUN: "1"' in workflow
+        expected_message_limit = "10" if filename == "continuous-slip-builder.yml" else "1"
+        assert f'MAX_TELEGRAM_MESSAGES_PER_RUN: "{expected_message_limit}"' in workflow
