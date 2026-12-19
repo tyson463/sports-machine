@@ -200,3 +200,45 @@ def test_event_market_intelligence_rejects_invalid_filters():
     assert client.get(
         "/sports/intelligence/events?max_quote_age_minutes=0"
     ).status_code == 422
+
+
+def test_intelligence_event_list_balances_sports_before_applying_limit(tmp_path, monkeypatch):
+    path = tmp_path / "balanced-intelligence.sqlite3"
+    now = datetime.now(timezone.utc)
+    connection = connect(path)
+    events = [
+        ("football", "eng_premier_league", "Football A", "Football B", 1),
+        ("football", "eng_premier_league", "Football C", "Football D", 2),
+        ("football", "eng_premier_league", "Football E", "Football F", 3),
+        ("football", "eng_premier_league", "Football G", "Football H", 4),
+        ("basketball", "nba", "Basketball A", "Basketball B", 5),
+        ("basketball", "nba", "Basketball C", "Basketball D", 6),
+    ]
+    for index, (sport, competition, home, away, hours) in enumerate(events):
+        record_event(connection, {
+            "event_id": f"balanced-intel-{index}",
+            "competition_id": competition,
+            "sport": sport,
+            "start_time": (now + timedelta(hours=hours)).isoformat(),
+            "participant_a": home,
+            "participant_b": away,
+            "status": "scheduled",
+            "provider": "test-feed",
+            "source_observed_at": now.isoformat(),
+        })
+    connection.close()
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+
+    response = client.get(
+        "/sports/intelligence/events",
+        params={"horizon_hours": 24, "limit": 4},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total_events"] == 6
+    assert data["returned_events"] == 4
+    assert data["filters"]["sort_policy"] == "round_robin_by_sport_then_kickoff"
+    sports = [event["event"]["sport"] for event in data["events"]]
+    assert sports.count("football") == 2
+    assert sports.count("basketball") == 2
