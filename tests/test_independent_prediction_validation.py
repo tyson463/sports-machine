@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from independent_prediction_validation import (
     _paired_bootstrap_ci, evaluate_walk_forward, evaluate_football_totals_walk_forward,
+    evaluate_football_totals_walk_forward_many,
 )
 from independent_sports_predictor import predict_football_total_goals
 
@@ -147,3 +148,38 @@ def test_totals_walk_forward_reports_paired_confidence_intervals():
     assert interval["method"] == "paired_bootstrap_percentile"
     assert interval["samples"] == report["model"]["samples"]
     assert interval["lower"] <= interval["mean"] <= interval["upper"]
+
+
+def test_multi_line_totals_reuses_chronological_preparation_and_matches_single_line():
+    import independent_prediction_validation as validation
+
+    rows = _football_rows()
+    lines = (0.5, 1.5, 2.5, 3.5, 4.5)
+    original_index = validation._index_prior_results
+    calls = []
+
+    def counted_index(results):
+        calls.append(len(results))
+        return original_index(results)
+
+    validation._index_prior_results = counted_index
+    try:
+        combined = evaluate_football_totals_walk_forward_many(
+            rows, lines=lines, min_team_matches=1, min_competition_results=20
+        )
+    finally:
+        validation._index_prior_results = original_index
+
+    assert calls == [len(rows)]
+    for line in lines:
+        single = evaluate_football_totals_walk_forward(
+            rows, line=line, min_team_matches=1, min_competition_results=20
+        )
+        assert combined[line] == single
+
+
+def test_multi_line_totals_rejects_integer_lines():
+    import pytest
+
+    with pytest.raises(ValueError, match="half-goal line"):
+        evaluate_football_totals_walk_forward_many(_football_rows(), lines=(0.5, 2.0))
