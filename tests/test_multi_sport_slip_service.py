@@ -959,6 +959,7 @@ def test_market_candidate_gets_odds_free_elo_probability_and_exact_validated_sco
     )
     assert candidate["model_validation_status"] == "validated"
     assert candidate["model_validation"]["sample_size"] == 369
+    assert candidate["model_price_edge"] >= 0.02
     assert candidate["slip_eligible"] is True
     assert candidate["slip_exclusion_reasons"] == []
 
@@ -1067,6 +1068,15 @@ def test_independent_model_can_surface_away_side_below_market_consensus_floor(db
     assert away["slip_exclusion_reasons"] == []
 
 
+
+
+def test_model_price_edge_floor_rejects_negative_or_insufficient_value():
+    assert slip_service._model_price_edge_meets_floor(-0.25) is False
+    assert slip_service._model_price_edge_meets_floor(0.0) is False
+    assert slip_service._model_price_edge_meets_floor(0.0199) is False
+    assert slip_service._model_price_edge_meets_floor(0.02) is True
+    assert slip_service._model_price_edge_meets_floor(None) is False
+    assert slip_service._model_price_edge_meets_floor(True) is False
 
 
 def test_allows_two_football_1x2_legs_from_distinct_fixtures():
