@@ -723,8 +723,8 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
     original_candidate = slip_service._candidate
 
     def candidate_with_validated_model(*args, **kwargs):
-        candidate = original_candidate(*args, **kwargs)
-        if candidate:
+        candidates = original_candidate(*args, **kwargs)
+        for candidate in candidates:
             candidate.update({
                 "probability_source": "independent_model",
                 "model_probability": 0.65,
@@ -732,7 +732,7 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
                 "model_version": "test_independent_elo",
                 "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
             })
-        return candidate
+        return candidates
 
     monkeypatch.setattr(slip_service, "_candidate", candidate_with_validated_model)
     monkeypatch.setattr(
