@@ -615,6 +615,11 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
         item["model_prediction_status"] = "prediction_available"
         item["model_historical_events"] = prediction.get("historical_events", 0)
         item["model_price_edge"] = round(float(model_probability) * item["odds"] - 1.0, 6)
+        item["model_price_value_signal"] = (
+            "POSITIVE_MODEL_PRICE_EDGE"
+            if item["model_price_edge"] >= MIN_PRICE_EDGE
+            else "NO_CLEAR_MODEL_PRICE_EDGE"
+        )
         item["model_validation_status"] = "not_validated"
 
 
@@ -906,6 +911,25 @@ def build_multi_sport_slips(
         item["slip_exclusion_reasons"] = exclusion_reasons
         if not exclusion_reasons:
             slip_candidates.append(item)
+    model_eligible_market_candidate_count = len(slip_candidates)
+    # A booking slip may use only one market side per fixture. Evaluate all
+    # sides first, then keep the best validated model edge for each event so
+    # alternative markets do not explode the combination search.
+    best_candidate_by_event = {}
+    for item in slip_candidates:
+        event_id = item["event_id"]
+        rank = (
+            float(item["model_price_edge"]),
+            float(item["model_probability"]),
+            -float(item["odds"]),
+            str(item["market"]),
+            str(item.get("selection", "")),
+        )
+        previous = best_candidate_by_event.get(event_id)
+        if previous is None or rank > previous[0]:
+            best_candidate_by_event[event_id] = (rank, item)
+    slip_candidates = [value[1] for value in best_candidate_by_event.values()]
+    slip_eligible_event_count = len(slip_candidates)
     slips, evaluated, used_events = [], 0, set()
     possible = []
     combination_search_truncated = False
@@ -943,7 +967,7 @@ def build_multi_sport_slips(
             else:
                 market_estimate_band = "LOWER"
             positive_price_edges = sum(
-                leg.get("price_value_signal") == "POSITIVE_MODEL_PRICE_EDGE" for leg in legs
+                leg.get("model_price_value_signal") == "POSITIVE_MODEL_PRICE_EDGE" for leg in legs
             )
             assessed_intensity = [
                 leg["match_intensity_score"] for leg in legs
@@ -1036,7 +1060,8 @@ def build_multi_sport_slips(
         "sports_with_candidates": len({item["sport"] for item in candidates}),
         "sports_used_in_proposals": len({leg["sport"] for slip in slips for leg in slip["legs"]}),
         "candidate_count": len(candidates),
-        "slip_eligible_candidate_count": len(slip_candidates),
+        "slip_eligible_candidate_count": model_eligible_market_candidate_count,
+        "slip_eligible_event_count": slip_eligible_event_count,
         "raw_market_candidate_count": len(raw_candidates),
         "eligible_slip_count": len(slips),
         "possible_slips_by_leg_count": possible_slips_by_leg_count,
