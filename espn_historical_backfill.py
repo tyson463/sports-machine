@@ -96,6 +96,43 @@ def _fetch_day(client, sport_key, day):
     return [], "", str(last_error or "No ESPN league mapping")
 
 
+def _ensure_api_ready(client, base):
+    """Wake the Render service immediately before writing historical batches."""
+    last_error = None
+    for attempt in range(8):
+        try:
+            response = client.get(base + "/docs", timeout=20.0)
+            if getattr(response, "status_code", 200) == 200:
+                return
+            last_error = RuntimeError("production API readiness returned HTTP " + str(response.status_code))
+        except httpx.RequestError as error:
+            last_error = error
+        if attempt < 7:
+            time.sleep(min(5 * (attempt + 1), 20))
+    raise RuntimeError("production API did not wake before historical ingestion: " + str(last_error))
+
+
+def _post_batch_with_retry(client, url, payload, headers):
+    """Retry transient Render wake-ups and gateway failures without dropping a batch."""
+    last_error = None
+    for attempt in range(8):
+        try:
+            response = client.post(url, json=payload, headers=headers, timeout=60.0)
+            status = getattr(response, "status_code", 200)
+            if status in {408, 425, 429, 500, 502, 503, 504} and attempt < 7:
+                time.sleep(min(2 ** attempt, 30))
+                continue
+            response.raise_for_status()
+            return response.json()
+        except httpx.RequestError as error:
+            last_error = error
+            if attempt < 7:
+                time.sleep(min(2 ** attempt, 30))
+                continue
+            raise
+    raise RuntimeError("production ingestion batch failed after retries: " + str(last_error))
+
+
 def backfill_history(*, api_url, token, days_back=180, now=None, client=None, pause_seconds=0.10):
     if not api_url or not token:
         raise ValueError("SPORTS_MACHINE_API_URL and SPORTS_MACHINE_INGEST_TOKEN are required")
