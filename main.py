@@ -640,8 +640,31 @@ def sports_intelligence_events(
                 continue
 
         candidates.sort(key=lambda item: item[0])
+        # Avoid allowing a single high-volume sport to consume the whole
+        # intelligence page. Preserve chronological order within each sport,
+        # then round-robin across the sports that actually have upcoming events.
+        by_sport = {}
+        for candidate in candidates:
+            by_sport.setdefault(candidate[1]["sport"], []).append(candidate)
+        sport_order = sorted(by_sport)
+        balanced_candidates = []
+        round_index = 0
+        while len(balanced_candidates) < limit:
+            added_in_round = False
+            for sport_name in sport_order:
+                sport_events = by_sport[sport_name]
+                if round_index < len(sport_events):
+                    balanced_candidates.append(sport_events[round_index])
+                    added_in_round = True
+                    if len(balanced_candidates) >= limit:
+                        break
+            if not added_in_round:
+                break
+            round_index += 1
+
+        available_events = len(candidates)
         results = []
-        for _, event, observed_at, observation_provider in candidates[:limit]:
+        for _, event, observed_at, observation_provider in balanced_candidates:
             quotes = list_market_quotes(
                 connection, event["event_id"], limit=2000, include_payload=False
             )
@@ -660,8 +683,10 @@ def sports_intelligence_events(
                 "horizon_hours": horizon_hours,
                 "max_quote_age_minutes": max_quote_age_minutes,
                 "limit": limit,
+                "sort_policy": "round_robin_by_sport_then_kickoff",
             },
-            "total_events": len(results),
+            "total_events": available_events,
+            "returned_events": len(results),
             "events": results,
             "warning": "Market intelligence is descriptive; it is not an independently validated prediction service.",
         }
