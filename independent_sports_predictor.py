@@ -85,15 +85,15 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES, prepared
 
     # Filter raw rows before de-duplication so no other sport or competition
     # can enter this rating pool.
-    scoped_results = [
-        row for row in results
-        if str(row.get("sport") or "").strip().lower() == sport
-        and str(row.get("competition_id") or "").strip().lower() == competition
-    ]
-    history = (
-        prepared_history if prepared_history is not None
-        else _deduplicate_results(scoped_results, kickoff)
-    )
+    if prepared_history is None:
+        scoped_results = [
+            row for row in results
+            if str(row.get("sport") or "").strip().lower() == sport
+            and str(row.get("competition_id") or "").strip().lower() == competition
+        ]
+        history = _deduplicate_results(scoped_results, kickoff)
+    else:
+        history = prepared_history
     ratings = defaultdict(lambda: DEFAULT_RATING)
     appearances = defaultdict(int)
     draws = 0
@@ -262,15 +262,15 @@ def predict_football_total_goals(
         raise ValueError("event identity and two distinct participants are required")
     if min_team_matches < 1 or min_competition_results < 1:
         raise ValueError("history minimums must be positive")
-    scoped = [
-        row for row in results
-        if str(row.get("sport") or "").strip().lower() == sport
-        and str(row.get("competition_id") or "").strip().lower() == competition
-    ]
-    history = (
-        prepared_history if prepared_history is not None
-        else _deduplicate_results(scoped, kickoff)
-    )
+    if prepared_history is None:
+        scoped = [
+            row for row in results
+            if str(row.get("sport") or "").strip().lower() == sport
+            and str(row.get("competition_id") or "").strip().lower() == competition
+        ]
+        history = _deduplicate_results(scoped, kickoff)
+    else:
+        history = prepared_history
     if len(history) < min_competition_results:
         return {
             "status": "insufficient_history", "reason": "competition_history_below_minimum",
