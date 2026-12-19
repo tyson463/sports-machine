@@ -420,3 +420,32 @@ def test_event_intelligence_uses_all_fresh_snapshots_for_market_movement():
     ]
     assert len(movement) == 2
     assert all(item["direction"] == "SHORTENING" for item in movement)
+
+
+def test_event_intelligence_normalizes_home_away_labels_across_providers():
+    quotes = []
+    books = {
+        "Book A": {"Home": 2.0, "Draw": 3.5, "Away": 4.0},
+        "Book B": {"Arsenal": 1.95, "Draw": 3.6, "Liverpool": 4.1},
+        "Book C": {"1": 2.1, "X": 3.4, "2": 3.9},
+    }
+    for bookmaker, outcomes in books.items():
+        for selection, odds in outcomes.items():
+            quotes.append(_market_intel_quote(bookmaker, selection, odds))
+    result = summarize_event_market_intelligence(_market_intel_event(), quotes, now=MARKET_INTEL_NOW)
+    market = result["markets"][0]
+    assert market["complete_bookmaker_count"] == 3
+    assert {item["selection"] for item in market["outcomes"]} == {"Arsenal", "Draw", "Liverpool"}
+
+
+def test_event_intelligence_rejects_incomplete_three_way_result_market():
+    quotes = []
+    for bookmaker in ("Book A", "Book B", "Book C"):
+        quotes.extend([
+            _market_intel_quote(bookmaker, "Home", 2.0),
+            _market_intel_quote(bookmaker, "Away", 4.0),
+        ])
+    result = summarize_event_market_intelligence(_market_intel_event(), quotes, now=MARKET_INTEL_NOW)
+    market = result["markets"][0]
+    assert market["complete_bookmaker_count"] == 0
+    assert all(item["market_implied_consensus_probability"] is None for item in market["outcomes"])
