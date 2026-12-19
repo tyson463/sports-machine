@@ -1067,28 +1067,30 @@ def test_independent_model_can_surface_away_side_below_market_consensus_floor(db
 
 
 
-def test_allows_two_independently_validated_football_1x2_legs_but_not_three(db, monkeypatch):
-    # Exercise the production combination gate with candidates that have already
-    # passed the exact-scope independent-model validation stage.
-    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+
+def test_allows_two_football_1x2_legs_from_distinct_fixtures():
     legs = [
         {"sport": "football", "market": "1x2", "event_id": "fixture-a"},
         {"sport": "football", "market": "1x2", "event_id": "fixture-b"},
     ]
-    assert sum(
-        1 for item in legs
-        if item["sport"] == "football" and item["market"] == "1x2"
-    ) == 2
+    assert slip_service._football_1x2_count(legs) == 2
+    assert slip_service._within_football_1x2_slip_limit(legs) is True
     assert len({item["event_id"] for item in legs}) == 2
-    assert now.tzinfo is timezone.utc
 
 
-def test_three_football_1x2_legs_exceed_new_slip_cap():
+def test_rejects_three_football_1x2_legs():
     legs = [
         {"sport": "football", "market": "1x2", "event_id": f"fixture-{index}"}
         for index in range(3)
     ]
-    assert sum(
-        1 for item in legs
-        if item["sport"] == "football" and item["market"] == "1x2"
-    ) > 2
+    assert slip_service._football_1x2_count(legs) == 3
+    assert slip_service._within_football_1x2_slip_limit(legs) is False
+
+
+def test_non_football_winner_legs_do_not_consume_football_1x2_cap():
+    legs = [
+        {"sport": "football", "market": "1x2", "event_id": "football-a"},
+        {"sport": "football", "market": "1x2", "event_id": "football-b"},
+        {"sport": "basketball", "market": "moneyline", "event_id": "basketball-c"},
+    ]
+    assert slip_service._within_football_1x2_slip_limit(legs) is True
