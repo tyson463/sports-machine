@@ -720,6 +720,28 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
          a="Team C", b="Team D", market="moneyline",
          outcomes=[("Team C", 1.7, None), ("Team D", 4.0, None)])
     monkeypatch.setattr(slip_service, "MAX_COMBINATIONS", 1)
+    original_candidate = slip_service._candidate
+
+    def candidate_with_validated_model(*args, **kwargs):
+        candidate = original_candidate(*args, **kwargs)
+        if candidate:
+            candidate.update({
+                "probability_source": "independent_model",
+                "model_probability": 0.65,
+                "model_price_edge": 0.05,
+                "model_version": "test_independent_elo",
+                "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+            })
+        return candidate
+
+    monkeypatch.setattr(slip_service, "_candidate", candidate_with_validated_model)
+    monkeypatch.setattr(
+        slip_service, "get_validated_market_model",
+        lambda model_version, sport, competition, market: {
+            "status": "validated", "model_version": model_version,
+            "sport": sport, "competition": competition, "market": market,
+        },
+    )
 
     result = slip_service.build_multi_sport_slips(db, now=now)
 
