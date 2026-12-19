@@ -729,7 +729,7 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
                 candidate.update({
                     "probability_source": "independent_model",
                     "model_probability": 0.50,
-                    "model_price_edge": -0.25,
+                    "model_price_edge": 0.03,
                     "model_version": "test_independent_elo",
                     "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
                 })
