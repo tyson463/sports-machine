@@ -502,12 +502,40 @@ jobs:
               1 for event in report["events"] for market in event.get("markets", [])
               if market.get("complete_bookmaker_count", 0) >= 2
           )
+          outcomes = [
+              outcome
+              for event in report["events"]
+              for market in event.get("markets", [])
+              for outcome in market.get("outcomes", [])
+          ]
+          reference_edges = [
+              outcome["market_reference_edge_percent"]
+              for outcome in outcomes
+              if isinstance(outcome.get("market_reference_edge_percent"), (int, float))
+          ]
+          edge_at_threshold = sum(edge >= 2.0 for edge in reference_edges)
+          negative_edges = sum(edge < 0 for edge in reference_edges)
+          incomplete_best_prices = sum(
+              outcome.get("best_price_is_from_complete_market") is False
+              for outcome in outcomes
+          )
+          single_book_references = sum(
+              outcome.get("market_reference_edge_method") == "leave_best_complete_price_bookmaker_out_single_book"
+              for outcome in outcomes
+          )
           print(f"Events available: {total_events}")
           print(f"Events analyzed: {len(all_events)}")
           print(f"Pages fetched: {pages}")
           print(f"Events with fresh prices: {fresh}")
           print(f"Market groups analyzed: {markets}")
           print(f"Market groups with at least two complete books: {complete}")
+          print(f"Outcome prices analyzed: {len(outcomes)}")
+          print(f"Outcome prices with reference edge: {len(reference_edges)}")
+          print(f"Market-reference edges >= 2%: {edge_at_threshold}")
+          print(f"Negative market-reference edges: {negative_edges}")
+          print(f"Best raw prices from incomplete markets: {incomplete_best_prices}")
+          print(f"Single-book reference edges: {single_book_references}")
+          print("Market-reference edges are bookmaker-derived, not independent predictions.")
           print("Predictions remain unavailable unless a validated model is registered.")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write(
@@ -517,6 +545,13 @@ jobs:
                   f"\n- Events with fresh prices: {fresh}"
                   f"\n- Market groups analyzed: {markets}"
                   f"\n- Groups with at least two complete books: {complete}"
+                  f"\n- Outcome prices analyzed: {len(outcomes)}"
+                  f"\n- Outcome prices with reference edge: {len(reference_edges)}"
+                  f"\n- Market-reference edges >= 2%: {edge_at_threshold}"
+                  f"\n- Negative market-reference edges: {negative_edges}"
+                  f"\n- Best raw prices from incomplete markets: {incomplete_best_prices}"
+                  f"\n- Single-book reference edges: {single_book_references}"
+                  "\n- Reference edges are bookmaker-derived, not independent predictions."
                   "\n- Forecast status: unavailable until validated models are registered.\n"
               )
           PY
