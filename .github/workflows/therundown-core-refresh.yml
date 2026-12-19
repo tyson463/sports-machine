@@ -71,7 +71,7 @@ jobs:
             echo "TheRundown API key or production-ingest token is missing; no provider request will be made."
           fi
 
-      - name: Refresh bounded NBA, NHL, ATP/WTA and Bundesliga snapshots within the Free quota
+      - name: Refresh core snapshots plus one rotating secondary league within the Free quota
         id: sync
         if: steps.credentials.outputs.configured == 'true'
         run: |
