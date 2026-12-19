@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import inspect
 
 import pytest
 
@@ -308,3 +309,12 @@ def test_settlement_readiness_flags_ephemeral_sqlite_without_secrets(monkeypatch
     assert result["storage_backend"] == "local_sqlite"
     assert result["durable_storage_configured"] is False
     assert result["ingestion_token_configured"] is False
+
+
+def test_slip_api_defaults_enforce_fifteen_minute_quote_freshness():
+    for endpoint in (
+        main.build_automatic_multi_sport_slip_proposals,
+        main.build_automatic_football_slip_proposals,
+        main.premium_automatic_slips,
+    ):
+        assert inspect.signature(endpoint).parameters["max_quote_age_minutes"].default == 15
