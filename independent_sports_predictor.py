@@ -95,6 +95,10 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
     draws = 0
     completed = 0
     for _, a, b, score_a, score_b in history:
+        # Tied score records are not valid completed outcomes for formats
+        # whose winner markets have no draw settlement (for example NBA).
+        if score_a == score_b and sport not in DRAW_CAPABLE_SPORTS:
+            continue
         expected_a = _expected(ratings[a], ratings[b])
         if score_a > score_b:
             actual_a = 1.0
