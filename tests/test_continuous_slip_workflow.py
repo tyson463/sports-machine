@@ -22,3 +22,14 @@ def test_core_refresh_runs_kenya_sync_before_single_downstream_builder():
         "      - name: Publish cached verified codes", 1
     )[1].split("        run: python telegram_slip_publisher.py", 1)[0]
     assert "github.event_name != 'workflow_run'" in cached_publish
+
+
+def test_continuous_builder_captures_event_intelligence_without_blocking_slips():
+    workflow = Path(".github/workflows/continuous-slip-builder.yml").read_text()
+    step = workflow.split(
+        "      - name: Capture event-level market intelligence", 1
+    )[1].split("\n      - name:", 1)[0]
+    assert "continue-on-error: true" in step
+    assert "/sports/intelligence/events?" in step
+    assert "max_quote_age_minutes=15" in step
+    assert "sports_event_intelligence.json" in workflow
