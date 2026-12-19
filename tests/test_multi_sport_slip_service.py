@@ -4,7 +4,7 @@ import pytest
 
 import multi_sport_slip_service as slip_service
 
-from sports_market_store import connect, record_event, record_market_quote
+from sports_market_store import connect, record_event, record_event_result, record_market_quote
 from multi_sport_slip_service import build_multi_sport_slips
 
 
@@ -908,3 +908,56 @@ def test_rejects_leg_odds_below_user_minimum_of_1_30(db):
     assert result["filters"]["leg_odds_range"] == [1.30, 3.00]
     assert result["candidate_count"] == 0
     assert result["slips"] == []
+
+
+def test_market_candidate_gets_odds_free_elo_probability_but_stays_unvalidated(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(20):
+        if index < 10:
+            participant_a, participant_b = "Boston Celtics", f"Opponent {index}"
+            score_a, score_b = 110, 90
+        else:
+            participant_a, participant_b = f"Opponent {index}", "New York Knicks"
+            score_a, score_b = 110, 90
+        start = now - timedelta(days=20 - index)
+        record_event_result(db, {
+            "event_id": f"history-{index}",
+            "competition_id": "nba",
+            "sport": "basketball",
+            "provider": "espn",
+            "provider_event_id": f"espn-{index}",
+            "start_time": start.isoformat(),
+            "participant_a": participant_a,
+            "participant_b": participant_b,
+            "score_a": score_a,
+            "score_b": score_b,
+            "outcome": "a",
+            "match_method": "canonical_event_id",
+            "observed_at": start.isoformat(),
+            "source_url": "https://espn.example/scores",
+        })
+
+    seed(
+        db, now, event_id="nba-upcoming-elo", sport="basketball",
+        competition="nba", a="Boston Celtics", b="New York Knicks",
+        market="moneyline",
+        outcomes=[("Boston Celtics", 1.70, None), ("New York Knicks", 2.20, None)],
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["basketball"])
+    candidate = next(
+        item for item in result["candidate_pool"]
+        if item["event_id"] == "nba-upcoming-elo"
+        and item["selection"] == "Boston Celtics"
+    )
+
+    assert candidate["model_prediction_status"] == "prediction_available"
+    assert candidate["probability_source"] == "independent_model"
+    assert candidate["model_version"] == "independent_elo_v1"
+    assert 0 < candidate["model_probability"] < 1
+    assert candidate["model_price_edge"] == pytest.approx(
+        candidate["model_probability"] * candidate["odds"] - 1.0
+    )
+    assert candidate["model_validation_status"] == "not_validated"
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
