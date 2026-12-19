@@ -275,6 +275,7 @@ def evaluate_football_totals_walk_forward_many(
     prior_index = _index_prior_results(results)
     prior_cursors, accumulated_prior = Counter(), defaultdict(list)
     prepared = []
+    insufficient_prior_history = 0
     for kickoff, row in events:
         try:
             goals = int(row["score_a"]) + int(row["score_b"])
@@ -286,6 +287,7 @@ def evaluate_football_totals_walk_forward_many(
         )
         history = _deduplicate_results(prior, kickoff)
         if len(history) < min_competition_results:
+            insufficient_prior_history += 1
             continue
         event = {
             "event_id": str(row["event_id"]), "sport": "football",
@@ -299,6 +301,8 @@ def evaluate_football_totals_walk_forward_many(
         model_scores, baseline_scores = [], []
         paired_log_loss_improvements, paired_brier_improvements = [], []
         skipped = Counter()
+        if insufficient_prior_history:
+            skipped["insufficient_prior_history"] = insufficient_prior_history
         for event, prior, history, goals in prepared:
             actual = "over" if goals > line else "under"
             prediction = predict_football_total_goals(
