@@ -576,6 +576,7 @@ def sports_intelligence_events(
     max_quote_age_minutes: int = 15,
     limit: int = 50,
     offset: int = 0,
+    as_of: str = None,
 ):
     if not isinstance(horizon_hours, int) or isinstance(horizon_hours, bool) or not 1 <= horizon_hours <= 336:
         raise HTTPException(status_code=422, detail="horizon_hours must be between 1 and 336")
@@ -594,10 +595,19 @@ def sports_intelligence_events(
     if normalized_competition and normalized_sport and get_competition(normalized_competition)["sport"] != normalized_sport:
         raise HTTPException(status_code=422, detail="competition does not belong to requested sport")
 
-    now = datetime.now(timezone.utc)
+    if as_of is None:
+        now = datetime.now(timezone.utc)
+    else:
+        try:
+            parsed_as_of = datetime.fromisoformat(as_of.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="as_of must be a timezone-aware ISO-8601 timestamp")
+        if parsed_as_of.tzinfo is None or parsed_as_of.utcoffset() is None:
+            raise HTTPException(status_code=422, detail="as_of must be a timezone-aware ISO-8601 timestamp")
+        now = parsed_as_of.astimezone(timezone.utc)
     observation_cutoff = (now - timedelta(hours=336)).isoformat()
-    where = ["observed_at >= ?"]
-    params = [observation_cutoff]
+    where = ["observed_at >= ?", "observed_at <= ?"]
+    params = [observation_cutoff, now.isoformat()]
     if normalized_sport:
         where.append("sport = ?")
         params.append(normalized_sport)
@@ -686,6 +696,7 @@ def sports_intelligence_events(
                 "max_quote_age_minutes": max_quote_age_minutes,
                 "limit": limit,
                 "offset": offset,
+                "as_of": now.isoformat(),
                 "sort_policy": "round_robin_by_sport_then_kickoff",
             },
             "total_events": available_events,
