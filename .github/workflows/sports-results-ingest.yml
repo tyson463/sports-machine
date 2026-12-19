@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sports-machine-result-ingest
+  group: sports-machine-score-ingestion
   cancel-in-progress: false
 
 jobs:

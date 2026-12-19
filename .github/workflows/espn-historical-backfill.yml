@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - espn_historical_backfill.py
-      - .github/workflows/espn-historical-backfill.yml
       - tests/test_espn_historical_backfill.py
   workflow_dispatch:
     inputs:
@@ -23,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: espn-historical-results-backfill
+  group: sports-machine-score-ingestion
   cancel-in-progress: false
 
 jobs:
