@@ -503,7 +503,14 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
     expanded = []
     for item in candidates:
         alternatives = item.pop("_market_outcome_candidates", None)
-        if isinstance(alternatives, list) and alternatives:
+        model_supported_market = (
+            item.get("market") in WINNER_MARKETS | DOUBLE_CHANCE_MARKETS
+            or (
+                item.get("sport") == "football"
+                and item.get("market") in {"totals", "game_totals", "match_totals"}
+            )
+        )
+        if isinstance(alternatives, list) and alternatives and model_supported_market:
             expanded.extend(alternatives)
         else:
             expanded.append(item)
