@@ -21,6 +21,7 @@ from the_odds_api import TheOddsApi, ProviderConfigurationError, ProviderRequest
 from market_movement import summarize_market_movement
 from sports_intelligence_service import summarize_event_market_intelligence
 from independent_sports_predictor import predict_upcoming_events
+from independent_prediction_validation import evaluate_walk_forward
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
@@ -776,6 +777,50 @@ def sports_independent_predictions(
             "results_loaded": len(results),
             "predictions": predictions,
             "warning": "Experimental Elo baseline; not validated for betting decisions. Market price comparison is a separate downstream step.",
+        }
+    finally:
+        connection.close()
+
+
+@app.get("/sports/predictions/validation")
+def sports_independent_prediction_validation(
+    sport: str = None,
+    competition_id: str = None,
+    limit_per_competition: int = 5000,
+):
+    """Evaluate independent predictions chronologically against stored results."""
+    if not isinstance(limit_per_competition, int) or isinstance(limit_per_competition, bool) or not 1 <= limit_per_competition <= 5000:
+        raise HTTPException(status_code=422, detail="limit_per_competition must be between 1 and 5000")
+    normalized_sport = sport.strip().lower() if isinstance(sport, str) and sport.strip() else None
+    normalized_competition = competition_id.strip().lower() if isinstance(competition_id, str) and competition_id.strip() else None
+    if normalized_sport and get_sport(normalized_sport) is None:
+        raise HTTPException(status_code=422, detail="unknown sport")
+    if normalized_competition and get_competition(normalized_competition) is None:
+        raise HTTPException(status_code=422, detail="unknown competition_id")
+    if normalized_competition and normalized_sport and get_competition(normalized_competition)["sport"] != normalized_sport:
+        raise HTTPException(status_code=422, detail="competition does not belong to requested sport")
+
+    connection = connect_sports_market_db()
+    try:
+        coverage = result_coverage_report(connection)
+        competitions = {
+            (str(item.get("sport") or "").strip().lower(),
+             str(item.get("competition_id") or "").strip().lower())
+            for item in coverage.get("by_sport_competition_provider", [])
+            if (not normalized_sport or item.get("sport") == normalized_sport)
+            and (not normalized_competition or item.get("competition_id") == normalized_competition)
+        }
+        results = list_event_results_for_competitions(
+            connection, competitions, limit_per_competition=limit_per_competition
+        ) if competitions else []
+        report = evaluate_walk_forward(results)
+        return {
+            **report,
+            "sport_filter": normalized_sport,
+            "competition_filter": normalized_competition,
+            "competitions_loaded": len(competitions),
+            "results_loaded": len(results),
+            "validation_scope": "stored_completed_results_only",
         }
     finally:
         connection.close()
