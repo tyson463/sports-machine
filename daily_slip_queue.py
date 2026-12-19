@@ -97,7 +97,7 @@ def _valid_future_slip(slip, now):
     if not isinstance(legs, list) or len(legs) not in (2, 3):
         return False
     kickoffs = [_parse_time(leg.get("kickoff")) for leg in legs if isinstance(leg, dict)]
-    if len(kickoffs) != 3:
+    if len(kickoffs) != len(legs):
         return False
     earliest = now + timedelta(minutes=MIN_KICKOFF_BUFFER_MINUTES)
     latest = now + timedelta(hours=MAX_QUEUE_HORIZON_HOURS)
