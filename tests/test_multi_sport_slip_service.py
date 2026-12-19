@@ -77,9 +77,9 @@ def test_rejects_consensus_only_cross_sport_slip_without_real_price_edges(db):
     assert result["candidate_count"] == 6
     assert result["eligible_slip_count"] == 0
     assert result["slips"] == []
-    retired = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
-    assert retired["slip_eligible"] is False
-    assert "football_1x2_retired_from_automatic_slips" in retired["slip_exclusion_reasons"]
+    unvalidated = next(item for item in result["candidate_pool"] if item["market"] == "1x2")
+    assert unvalidated["slip_eligible"] is False
+    assert "no_validated_independent_model" in unvalidated["slip_exclusion_reasons"]
     # Raw candidates may pass market-only diagnostics; the publication gate still requires a validated independent model.
 
 
@@ -728,10 +728,10 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
             if isinstance(candidate, dict):
                 candidate.update({
                     "probability_source": "independent_model",
-                    "model_probability": 0.65,
-                    "model_price_edge": 0.05,
+                    "model_probability": 0.50,
+                    "model_price_edge": -0.25,
                     "model_version": "test_independent_elo",
-                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                    "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
                 })
         return candidates
 
@@ -909,7 +909,7 @@ def test_rejects_leg_odds_below_user_minimum_of_1_30(db):
     assert result["slips"] == []
 
 
-def test_market_candidate_gets_odds_free_elo_probability_but_stays_unvalidated(db):
+def test_market_candidate_gets_odds_free_elo_probability_and_exact_validated_scope(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     for index in range(20):
         if index < 10:
@@ -957,9 +957,10 @@ def test_market_candidate_gets_odds_free_elo_probability_but_stays_unvalidated(d
     assert candidate["model_price_edge"] == pytest.approx(
         candidate["model_probability"] * candidate["odds"] - 1.0
     )
-    assert candidate["model_validation_status"] == "not_validated"
-    assert candidate["slip_eligible"] is False
-    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
+    assert candidate["model_validation_status"] == "validated"
+    assert candidate["model_validation"]["sample_size"] == 369
+    assert candidate["slip_eligible"] is True
+    assert candidate["slip_exclusion_reasons"] == []
 
 
 def test_football_totals_candidate_gets_odds_free_poisson_probability_but_stays_unvalidated(db):

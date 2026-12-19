@@ -319,37 +319,14 @@ def _candidate(
             for name in sorted(consensus)
         ]
         evaluated = [item for item in evaluated if item is not None]
-        positive_edges = [
-            item for item in evaluated
-            if item["market_price_edge"] >= MIN_PRICE_EDGE
-        ]
-        # Prefer the strongest value outcome that can actually clear the
-        # market's production confidence floor. Otherwise retain the strongest
-        # value side for diagnostics, even when it will remain audit-only.
-        probability_floor = (
-            max(MIN_SLIP_MARKET_PROBABILITY, MIN_FOOTBALL_MARKET_PROBABILITY)
-            if event["sport"] == "football"
-            else MIN_SLIP_MARKET_PROBABILITY
+        # This primary row is only a compatibility wrapper. All available
+        # outcomes are retained in _market_outcome_candidates and expanded
+        # before prediction. Never choose the model's side using price edge.
+        selected = max(
+            evaluated,
+            key=lambda item: item["market_consensus_probability"],
+            default=None,
         )
-        slip_eligible_edges = [
-            item for item in positive_edges
-            if item["market_consensus_probability"] >= probability_floor
-        ]
-        selection_pool = slip_eligible_edges or positive_edges
-        if selection_pool:
-            selected = max(
-                selection_pool,
-                key=lambda item: (
-                    item["market_price_edge"],
-                    item["market_consensus_probability"],
-                ),
-            )
-        else:
-            best_name = max(consensus, key=consensus.get)
-            selected = next(
-                (item for item in evaluated if item["selection_key"] == best_name),
-                None,
-            )
         if selected:
             selected.pop("selection_key", None)
             selected["_market_outcome_candidates"] = evaluated
@@ -889,15 +866,13 @@ def build_multi_sport_slips(
                 model_version, item["sport"], item["competition_id"], item["market"]
             )
         if not model_validation:
-            if item["sport"] == "football" and item["market"] == "1x2":
-                exclusion_reasons.append("football_1x2_retired_from_automatic_slips")
             exclusion_reasons.append("no_validated_independent_model")
         else:
             item["model_validation_status"] = "validated"
             item["model_validation"] = model_validation
-            model_price_edge = item.get("model_price_edge")
-            if not isinstance(model_price_edge, (int, float)) or model_price_edge < MIN_PRICE_EDGE:
-                exclusion_reasons.append("no_minimum_two_percent_independent_model_edge")
+            # Bookmaker prices determine the available payout only. A
+            # positive model-vs-bookmaker edge is not a prediction-quality
+            # requirement and must never suppress an otherwise validated pick.
             model_floor = 0.35
             if float(model_probability) < model_floor:
                 exclusion_reasons.append("independent_model_probability_below_minimum")
@@ -917,14 +892,20 @@ def build_multi_sport_slips(
             evaluated += 1
             if len({item["event_id"] for item in legs}) != size:
                 continue
+            # Keep football 1X2 from dominating multi-leg slips: at most one
+            # outright winner leg per slip, and only in exact validated scopes.
+            if sum(
+                1 for item in legs
+                if item["sport"] == "football" and item["market"] == "1x2"
+            ) > 1:
+                continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
                 continue
             probability = math.prod(item["model_probability"] for item in legs)
-            estimated_expected_value = probability * combined_odds - 1.0
-            # Combined value is computed only from validated independent model marginals.
-            if estimated_expected_value < MIN_SLIP_EXPECTED_VALUE:
-                continue
+            # Retain the arithmetic as a transparent diagnostic only. It does
+            # not participate in eligibility, ranking, or outcome selection.
+            diagnostic_expected_value = probability * combined_odds - 1.0
             slip_sports = sorted({item["sport"] for item in legs})
             if len(selected_sports) > 1 and len({item["sport"] for item in slip_candidates}) > 1 and len(slip_sports) < 2:
                 continue
@@ -964,7 +945,7 @@ def build_multi_sport_slips(
                 "leg_count": size,
                 "combined_odds": round(combined_odds, 4),
                 "estimated_probability": round(probability, 6),
-                "estimated_expected_value": round(estimated_expected_value, 6),
+                "estimated_expected_value_diagnostic_only": round(diagnostic_expected_value, 6),
                 "probability_method": "validated_independent_model_product_assuming_cross_event_independence",
                 "probability_status": "validated_independent_marginals; joint independence assumption remains unvalidated",
                 "legs": list(legs),
@@ -993,7 +974,6 @@ def build_multi_sport_slips(
             -len(item["sports"]),
             -min(leg["model_probability"] for leg in item["legs"]),
             -statistics.mean(leg["model_probability"] for leg in item["legs"]),
-            -min(leg["model_price_edge"] for leg in item["legs"]),
             item["combined_odds"],
             [leg["event_id"] for leg in item["legs"]],
         ))
@@ -1058,8 +1038,8 @@ def build_multi_sport_slips(
             "minimum_bookmakers_per_event": min_bookmakers,
             "verified_kenya_pair_rule": "two complete bookmaker snapshots accepted only when BetPawa Kenya and SportyBet Kenya are supplied by distinct betpawa and sportybet provider feeds",
             "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
-            "football_1x2_automatic_slips_enabled": False,
-            "football_1x2_policy": "audit_only; not eligible for automatic slip construction",
+            "football_1x2_automatic_slips_enabled": True,
+            "football_1x2_policy": "exact validated competition scopes only; at most one 1X2 leg per slip",
             "sport_specific_minimum_bookmakers": {
                 "verified_kenya_betpawa_sportybet_pair": 2,
                 "default": min_bookmakers,
@@ -1069,11 +1049,11 @@ def build_multi_sport_slips(
             "event_horizon_hours": horizon_hours,
             "diagnostic_minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
             "minimum_independent_model_probability": 0.35,
-            "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_minimum_model_price_edge_then_lower_combined_odds",
+            "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_lower_combined_odds",
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
-            "minimum_independent_model_price_edge": MIN_PRICE_EDGE,
-            "minimum_independent_model_expected_value_margin": MIN_SLIP_EXPECTED_VALUE,
+            "minimum_independent_model_price_edge": None,
+            "minimum_independent_model_expected_value_margin": None,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
             "combined_odds_tiers": {
                 "LOWER_ODDS": [2.50, 3.49],
@@ -1082,7 +1062,7 @@ def build_multi_sport_slips(
                 "VERY_HIGH_ODDS": [10.00, MAX_COMBINED_ODDS],
             },
             "market_consensus_usage": "diagnostic_only; never used as the slip probability or expected-value input",
-            "price_value_signal": "independent model probability compared with best available bookmaker price",
+            "price_value_signal": "diagnostic_only; never used to select outcomes or qualify slips",
             "match_intensity": "only scored when explicit evidence fields are present; otherwise NOT_ASSESSED",
             "combined_odds_range": [min_combined_odds, max_combined_odds],
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
@@ -1093,8 +1073,8 @@ def build_multi_sport_slips(
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
         },
         "warning": (
-            "Bookmaker consensus is diagnostic only. No slip is generated unless every leg has "
-            "a validated independent model probability and a positive model-derived price edge. "
+            "Bookmaker consensus and price edges are diagnostic only. No slip is generated unless every leg has "
+            "a validated independent model probability and clears the model-confidence floor. "
             "Combined probabilities multiply independent marginals under an unverified cross-event "
             "independence assumption. Every proposal requires human review; no bets are placed."
         ),
