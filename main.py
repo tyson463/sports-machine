@@ -27,6 +27,7 @@ from independent_prediction_validation import (
 from slip_builder import build_slips as build_football_slips
 from automatic_slip_service import build_automatic_football_slips
 from multi_sport_slip_service import build_multi_sport_slips
+from market_model_registry import get_validated_market_model
 from premium_dashboard import premium_account_page
 from booking_provider_readiness import provider_readiness_report
 import premium_access as premium
@@ -1347,6 +1348,31 @@ def get_multi_sport_slip_snapshot(snapshot_id: str):
 
 
 @app.get("/slips/automatic")
+def _slip_has_validated_independent_model(slip):
+    """Require every leg to carry a registry-approved independent probability."""
+    legs = slip.get("legs") if isinstance(slip, dict) else None
+    if not isinstance(legs, list) or len(legs) not in (2, 3):
+        return False
+    for leg in legs:
+        if not isinstance(leg, dict) or leg.get("probability_source") != "independent_model":
+            return False
+        probability = leg.get("model_probability")
+        if (
+            isinstance(probability, bool)
+            or not isinstance(probability, (int, float))
+            or not 0 < float(probability) < 1
+        ):
+            return False
+        if get_validated_market_model(
+            leg.get("model_version"),
+            leg.get("sport"),
+            leg.get("competition_id"),
+            leg.get("market"),
+        ) is None:
+            return False
+    return True
+
+
 def build_automatic_multi_sport_slip_proposals(
     max_quote_age_minutes: int = 15,
     horizon_hours: int = 72,
@@ -1389,6 +1415,26 @@ def build_automatic_multi_sport_slip_proposals(
                 allowed_markets=selected_markets,
             )
             result = apply_daily_slip_cap(connection, result, target=10)
+            require_validated_model = (
+                os.getenv("REQUIRE_VALIDATED_MODEL_FOR_PUBLICATION", "false").strip().lower() == "true"
+            )
+            if require_validated_model:
+                original_slips = result.get("slips", [])
+                valid_slips = [
+                    slip for slip in original_slips
+                    if _slip_has_validated_independent_model(slip)
+                ]
+                rejected = len(original_slips) - len(valid_slips)
+                result["slips"] = valid_slips
+                result["eligible_slip_count"] = len(valid_slips)
+                result["model_validation_gate"] = {
+                    "required": True,
+                    "validated_slips": len(valid_slips),
+                    "rejected_unvalidated_slips": rejected,
+                    "status": "passed" if valid_slips else "blocked_no_validated_independent_model",
+                }
+                if not valid_slips:
+                    result["status"] = "no_validated_independent_model"
             archive = record_slip_snapshot(connection, result)
             archived_snapshot = get_slip_snapshot(connection, archive["snapshot_id"])
             if archived_snapshot is None:
