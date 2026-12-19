@@ -102,3 +102,18 @@ def test_walk_forward_does_not_use_same_kickoff_results():
     # Only 26 earlier unique fixtures exist before the shared kickoff.
     assert report["by_sport"] == {}
     assert report["skipped"]["insufficient_prior_history"] >= 2
+
+
+def test_football_totals_walk_forward_covers_multiple_half_goal_lines():
+    rows = _football_rows()
+    reports = {
+        line: evaluate_football_totals_walk_forward(
+            rows, line=line, min_team_matches=1, min_competition_results=20
+        )
+        for line in (0.5, 1.5, 2.5, 3.5, 4.5)
+    }
+    assert set(reports) == {0.5, 1.5, 2.5, 3.5, 4.5}
+    assert all(report["model"]["samples"] > 0 for report in reports.values())
+    assert all(report["odds_used"] is False for report in reports.values())
+    assert len({report["model"]["samples"] for report in reports.values()}) == 1
+    assert len({report["model"]["log_loss"] for report in reports.values()}) > 1
