@@ -320,12 +320,22 @@ def _candidate(
             item for item in evaluated
             if item["market_price_edge"] >= MIN_PRICE_EDGE
         ]
-        # One market group contributes its strongest independently priced
-        # outcome. If no side clears the edge floor, retain the top-consensus
-        # side for diagnostics only.
-        if positive_edges:
+        # Prefer the strongest value outcome that can actually clear the
+        # market's production confidence floor. Otherwise retain the strongest
+        # value side for diagnostics, even when it will remain audit-only.
+        probability_floor = (
+            max(MIN_SLIP_MARKET_PROBABILITY, MIN_FOOTBALL_MARKET_PROBABILITY)
+            if event["sport"] == "football"
+            else MIN_SLIP_MARKET_PROBABILITY
+        )
+        slip_eligible_edges = [
+            item for item in positive_edges
+            if item["market_consensus_probability"] >= probability_floor
+        ]
+        selection_pool = slip_eligible_edges or positive_edges
+        if selection_pool:
             selected = max(
-                positive_edges,
+                selection_pool,
                 key=lambda item: (
                     item["market_price_edge"],
                     item["market_consensus_probability"],
