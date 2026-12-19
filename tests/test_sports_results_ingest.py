@@ -100,3 +100,61 @@ def test_collect_result_observations_only_returns_completed_matched_scores():
     assert report["completed_score_events"] == 2
     assert report["matched_results"] == 1
     assert report["unmatched_completed"] == 1
+
+
+def test_result_ingest_posts_matched_scores_to_authenticated_api():
+    from sports_results_ingest import ingest_results
+
+    local = _local_event()
+    class FakeResponse:
+        status_code = 200
+        def __init__(self, payload):
+            self.payload = payload
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self.payload
+
+    class FakeClient:
+        def __init__(self):
+            self.posts = []
+            self.headers = []
+        def get(self, url, **kwargs):
+            self.headers.append(kwargs.get("headers"))
+            return FakeResponse({"events": [local]})
+        def post(self, url, **kwargs):
+            self.posts.append(kwargs["json"])
+            self.headers.append(kwargs.get("headers"))
+            return FakeResponse({"inserted": 1, "replayed": 0})
+
+    def fake_fetcher(**kwargs):
+        return {
+            "source_url": "https://espn.example/scoreboard",
+            "fetched_at": NOW.isoformat(),
+            "events": [_score_event()],
+        }
+
+    client = FakeClient()
+    report = ingest_results(
+        api_url="https://sports-machine.example",
+        token="test-token",
+        days_back=3,
+        now=NOW,
+        client=client,
+        score_fetcher=fake_fetcher,
+    )
+    assert report["status"] == "completed"
+    assert report["results_prepared"] == 1
+    assert report["results_inserted"] == 1
+    assert client.posts[0]["results"][0]["provider"] == "espn"
+    assert all(item["Authorization"] == "Bearer test-token" for item in client.headers)
+
+
+def test_result_ingest_workflow_runs_periodically_after_main_image_build():
+    from pathlib import Path
+    workflow = Path(".github/workflows/sports-results-ingest.yml").read_text()
+    assert 'cron: "25 */6 * * *"' in workflow
+    assert "Build and publish Sports Machine container" in workflow
+    assert "branches: [main]" in workflow
+    assert "sports_results_ingest.py" in workflow
+    assert "sports-results-ingest" in workflow
