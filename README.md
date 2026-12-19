@@ -119,7 +119,7 @@ The current local CSV feeds are explicitly recorded as **unconfirmed** because t
 
 ## Results Tracker
 
-The `results_tracker.py` module stores timestamped result observations with their source. It distinguishes `SINGLE_SOURCE`, `MULTI_SOURCE_AGREEMENT`, `DISPUTED`, and `PENDING`; conflicting outcomes are never silently overwritten. It can share the Evidence Vault SQLite connection, but external result-feed ingestion and automated reconciliation are still pending.
+The `results_tracker.py` module remains the simple home/draw/away tracker and distinguishes `SINGLE_SOURCE`, `MULTI_SOURCE_AGREEMENT`, `DISPUTED`, and `PENDING`. For multi-sport validation, the separate `sport_event_results` ledger stores append-only final-score observations keyed to the canonical event ID, provider event ID, competition and source. Exact score replays are idempotent; changed scores are retained as new observations and surfaced for review.
 
 
 ## Live Intelligence Monitor
@@ -127,6 +127,14 @@ The `results_tracker.py` module stores timestamped result observations with thei
 The initial `live_intelligence_monitor.py` module validates externally supplied fixture updates, requires timezone-aware observation timestamps, applies category-specific freshness windows, deduplicates events, and emits explicit REVIEW, UNCONFIRMED, STALE, INFO, or NO_DATA alerts. Critical categories include lineups, injuries, suspensions, kickoff changes, and venue changes.
 
 This is an assessment contract, not a connected live feed: `provider_connected` and `monitoring_active` remain false until a real provider adapter and scheduled ingestion are configured. A fresh event marked verified is only structurally traceable; source authority still requires independent provider validation. Alerts require human review and do not automatically alter predictions.
+
+## Multi-sport result ingestion
+
+The `sports_results_ingest.py` job discovers recently completed Sports Machine fixtures, fetches ESPN scoreboards for mapped competitions, and records final scores only when the provider event matches a known fixture by canonical event ID or an exact team pair within six hours of kickoff. Ambiguous matches are skipped rather than guessed. The scheduled workflow runs every six hours and after a successful production image build.
+
+Initial ESPN result coverage includes mapped football competitions, NBA/WNBA, EuroLeague and NCAA basketball, NHL, MLB and NFL. ATP/WTA tennis and other competitions without a supported ESPN scoreboard mapping remain outside this first result-ingestion phase. Inspect coverage with `GET /sports/data/results/coverage` and one event with `GET /sports/data/results/{event_id}`.
+
+These result observations are a foundation for chronological model backtesting, not proof of predictive advantage. A model remains unavailable/unvalidated until it is evaluated on time-ordered unseen data.
 
 ## Multi-sport slip generation
 

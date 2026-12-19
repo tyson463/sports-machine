@@ -1,0 +1,81 @@
+name: Sports Machine Multi-Sport Result Ingest
+
+on:
+  schedule:
+    - cron: "25 */6 * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Build and publish Sports Machine container
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sports-machine-result-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest-results:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+      SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Collect and ingest completed multi-sport scores
+        run: |
+          set -o pipefail
+          python sports_results_ingest.py | tee sports_results_ingest_report.json
+
+      - name: Summarize result validation data
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("sports_results_ingest_report.json").read_text())
+          print(f"Candidate fixtures: {report.get('candidate_events', 0)}")
+          print(f"Competitions checked: {report.get('competitions_checked', 0)}")
+          print(f"Completed score events: {report.get('completed_score_events', 0)}")
+          print(f"Matched results: {report.get('matched_results', 0)}")
+          print(f"Inserted results: {report.get('results_inserted', 0)}")
+          print(f"Replayed results: {report.get('results_replayed', 0)}")
+          print(f"Unmatched completed scores: {report.get('unmatched_completed', 0)}")
+          print(f"Provider errors: {len(report.get('provider_errors', []))}")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  f"\n### Multi-sport result ingestion"
+                  f"\n- Candidate fixtures: {report.get('candidate_events', 0)}"
+                  f"\n- Competitions checked: {report.get('competitions_checked', 0)}"
+                  f"\n- Completed score events: {report.get('completed_score_events', 0)}"
+                  f"\n- Matched results: {report.get('matched_results', 0)}"
+                  f"\n- Inserted results: {report.get('results_inserted', 0)}"
+                  f"\n- Replayed results: {report.get('results_replayed', 0)}"
+                  f"\n- Unmatched completed scores: {report.get('unmatched_completed', 0)}"
+                  f"\n- Provider errors: {len(report.get('provider_errors', []))}\n"
+              )
+          PY
+
+      - name: Upload result ingestion report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sports-machine-result-ingest
+          path: sports_results_ingest_report.json
+          if-no-files-found: warn
+          retention-days: 14
