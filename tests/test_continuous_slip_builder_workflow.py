@@ -11,10 +11,11 @@ def test_multi_sport_generation_runs_once_before_local_preview_is_created():
     assert WORKFLOW.count("/slips/automatic?") == 1
 
 
-def test_publisher_uses_full_feed_not_the_legacy_daily_queue():
+def test_publisher_uses_full_feed_to_top_up_the_persistent_queue():
     assert WORKFLOW.count("SLIPS_JSON: automatic_multi_sport_internal.json") == 2
-    assert WORKFLOW.count('DAILY_SLIP_QUEUE_ENABLED: "false"') == 2
-    assert 'DAILY_SLIP_QUEUE_ENABLED: "true"' not in WORKFLOW
+    assert WORKFLOW.count('DAILY_SLIP_QUEUE_ENABLED: "true"') == 2
+    assert WORKFLOW.count("DAILY_SLIP_QUEUE_JSON: daily_slip_queue.json") == 2
+    assert 'DAILY_SLIP_QUEUE_ENABLED: "false"' not in WORKFLOW
 
 
 def test_football_diagnostics_do_not_consume_the_multi_sport_daily_cap():
