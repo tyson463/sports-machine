@@ -847,10 +847,11 @@ def test_high_confidence_market_side_is_not_hidden_by_higher_edge_audit_side(db)
             bookmakers=(bookmaker,),
         )
 
-    result = build_multi_sport_slips(
-        db, now=now, sports=["football"], allowed_markets=["double_chance"]
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    candidate = next(
+        item for item in result["candidate_pool"]
+        if item["market"] == "double_chance"
     )
-    candidate = result["candidate_pool"][0]
     # 12 has the largest raw edge but is below the 68% football floor.
     # The 1X side still has a positive edge and clears the production floor.
     assert candidate["selection"] == "Home or Draw"
