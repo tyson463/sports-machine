@@ -366,11 +366,11 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
 
     report = sync_core_set(sync_fn=fake_sync, now=NOW)
     assert calls == [
-        {"sport_id": 4, "market_ids": ["1"], "max_events": 2},
-        {"sport_id": 6, "market_ids": ["1"], "max_events": 2},
-        {"sport_id": 38, "market_ids": ["1"], "max_events": 1},
-        {"sport_id": 39, "market_ids": ["1"], "max_events": 1},
-        {"sport_id": 13, "market_ids": ["3"], "max_events": 1},
+        {"sport_id": 4, "market_ids": ["1"], "max_events": 6},
+        {"sport_id": 6, "market_ids": ["1"], "max_events": 6},
+        {"sport_id": 38, "market_ids": ["1"], "max_events": 3},
+        {"sport_id": 39, "market_ids": ["1"], "max_events": 3},
+        {"sport_id": 13, "market_ids": ["3"], "max_events": 3},
     ]
     assert report["status"] == "ingested"
     assert report["sport_ids"] == [4, 6, 38, 39, 13]
@@ -473,6 +473,51 @@ def test_sync_fetches_only_one_upcoming_event_per_core_sport(tmp_path):
     assert usage["daily_datapoints"] == 14
     assert usage["monthly_datapoints"] == 14
     assert usage["requests"] == 4
+    client.close()
+    connection.close()
+
+
+def test_sync_adapts_event_batch_to_remaining_free_quota(tmp_path):
+    connection = connect(":memory:")
+
+    def handler(request):
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json=_sports_dates(4))
+        if "/markets/" in request.url.path:
+            return httpx.Response(200, json=_market_counts())
+        if request.url.path.endswith("/sports/4/schedule"):
+            return httpx.Response(200, json={"schedules": [
+                {"event_id": "event-1", "date_event": "2026-12-16T16:00:00Z", "event_status": "STATUS_SCHEDULED"},
+                {"event_id": "event-2", "date_event": "2026-12-16T17:00:00Z", "event_status": "STATUS_SCHEDULED"},
+                {"event_id": "event-3", "date_event": "2026-12-16T18:00:00Z", "event_status": "STATUS_SCHEDULED"},
+            ]})
+        assert request.url.path.endswith("/events/event-1")
+        return httpx.Response(
+            200,
+            headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "14"},
+            json=_payload(),
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    usage_path = tmp_path / "usage.json"
+    usage_path.write_text(json.dumps({
+        "day": NOW.date().isoformat(),
+        "month": NOW.strftime("%Y-%m"),
+        "daily_datapoints": 12_480,
+        "monthly_datapoints": 0,
+    }))
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, market_ids=["1", "3"], max_events=3,
+        client=client, usage_path=usage_path, sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "ingested"
+    assert report["event_ids"] == ["event-1"]
+    assert report["events_received"] == 1
+    assert report["data_points_billed"] == 14
+    usage = json.loads(usage_path.read_text())
+    assert usage["daily_datapoints"] == 12_494
+    assert usage["monthly_datapoints"] == 14
     client.close()
     connection.close()
 
