@@ -49,3 +49,15 @@ def test_builder_runs_only_after_core_then_kenya_refresh():
     assert "  push:" not in builder.split("\npermissions:", 1)[0]
     job = builder.split("  build-and-publish:", 1)[1].split("\n    runs-on:", 1)[0]
     assert "github.event.workflow_run.event == 'workflow_run'" in job
+
+
+def test_event_intelligence_capture_pages_all_available_events():
+    workflow = Path(".github/workflows/continuous-slip-builder.yml").read_text()
+    step = workflow.split(
+        "      - name: Capture event-level market intelligence", 1
+    )[1].split("\\n      - name:", 1)[0]
+    assert "page_size = 100" in step
+    assert '"offset": offset' in step
+    assert "while pages < 20" in step
+    assert '"pagination"' in step
+    assert '"complete": len(all_events) >= total_events' in step
