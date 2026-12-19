@@ -581,28 +581,42 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                 chosen_subset = None
                 chosen_estimate = None
                 event_count = 0
+                selected_event_ids = scheduled_event_ids
+                # Request a wider candidate schedule, then spend only the
+                # number of event snapshots that fit the live daily/monthly
+                # quota. This avoids discarding an entire sport snapshot when
+                # the maximum event batch is too expensive.
+                candidate_limits = (
+                    [None] if scheduled_event_ids is None
+                    else list(range(len(scheduled_event_ids), 0, -1))
+                )
                 for subset in market_subsets:
-                    estimate, open_events = _preflight_estimate(
-                        market_payload, target_sport_id, sport, subset,
-                        event_count_override=(len(scheduled_event_ids) if scheduled_event_ids is not None else None),
-                    )
-                    if estimate is None:
-                        report.update({
-                            "status": "quota_estimate_unavailable",
-                            "sport": sport,
-                            "sport_id": target_sport_id,
-                            "target_date": target_day,
-                        })
-                        return report
-                    if estimate == 0 or open_events == 0:
-                        continue
-                    daily_used = int(usage.get("daily_datapoints", 0))
-                    monthly_used = int(usage.get("monthly_datapoints", 0))
-                    daily_budget = _paced_daily_budget(now, usage)
-                    if daily_used + estimate <= daily_budget and monthly_used + estimate <= FREE_MONTHLY_BUDGET:
-                        chosen_subset = subset
-                        chosen_estimate = estimate
-                        event_count = open_events
+                    for candidate_limit in candidate_limits:
+                        estimate, open_events = _preflight_estimate(
+                            market_payload, target_sport_id, sport, subset,
+                            event_count_override=candidate_limit,
+                        )
+                        if estimate is None:
+                            report.update({
+                                "status": "quota_estimate_unavailable",
+                                "sport": sport,
+                                "sport_id": target_sport_id,
+                                "target_date": target_day,
+                            })
+                            return report
+                        if estimate == 0 or open_events == 0:
+                            continue
+                        daily_used = int(usage.get("daily_datapoints", 0))
+                        monthly_used = int(usage.get("monthly_datapoints", 0))
+                        daily_budget = _paced_daily_budget(now, usage)
+                        if daily_used + estimate <= daily_budget and monthly_used + estimate <= FREE_MONTHLY_BUDGET:
+                            chosen_subset = subset
+                            chosen_estimate = estimate
+                            event_count = open_events
+                            if scheduled_event_ids is not None:
+                                selected_event_ids = scheduled_event_ids[:open_events]
+                            break
+                    if chosen_subset is not None:
                         break
 
                 if chosen_subset is None:
@@ -628,7 +642,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
 
                 chosen = (
                     selected, index, chosen_subset, chosen_estimate, event_count,
-                    target_sport_id, target_day, scheduled_event_ids,
+                    target_sport_id, target_day, selected_event_ids,
                 )
                 break
 
@@ -816,16 +830,15 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
     return report
 
 CORE_SNAPSHOT_CONFIG = (
-    (4, ("1",), 2),      # NBA: two moneyline fixtures for broader cross-book price comparison
-    (6, ("1",), 2),      # NHL: two moneyline fixtures for broader cross-book price comparison
-    (38, ("1",), 1),     # ATP Tour: one match-winner fixture when in season
-    (39, ("1",), 1),     # WTA Tour: one match-winner fixture when the season is active
-    (13, ("3",), 1),     # Bundesliga: one totals fixture; avoid automatic 1X2
+    (4, ("1",), 6),      # NBA: up to six moneyline fixtures; live quota chooses affordable count
+    (6, ("1",), 6),      # NHL: up to six moneyline fixtures; live quota chooses affordable count
+    (38, ("1",), 3),     # ATP Tour: up to three match-winner fixtures when in season
+    (39, ("1",), 3),     # WTA Tour: up to three match-winner fixtures when in season
+    (13, ("3",), 3),     # Bundesliga: up to three totals fixtures; avoid automatic 1X2
 )
-# Worst case, including both ATP and WTA active: 67 estimated datapoints per
-# 15-minute cycle (96/day), or 192,960 over 30 days. This remains below the
-# 200,000 monthly and 12,315 daily configured budgets; each snapshot's live
-# quota preflight is still the final safeguard.
+# Candidate caps deliberately exceed the old 2/1-event limits. Each sport
+# selects the largest event batch that fits the live paced daily and monthly
+# free-tier budgets; no quota is bypassed and no paid/realtime data is used.
 CORE_FIXED_SPORT_IDS = tuple(row[0] for row in CORE_SNAPSHOT_CONFIG)
 CORE_ROTATION_SLOT_COUNT = len(CORE_FIXED_SPORT_IDS)
 
