@@ -83,6 +83,18 @@ def _time(value):
 def _norm(value):
     return " ".join(str(value or "").strip().casefold().split())
 
+
+def _football_1x2_count(legs):
+    """Count football 1X2 legs after independent-model eligibility filtering."""
+    return sum(
+        1 for item in legs
+        if item["sport"] == "football" and item["market"] == "1x2"
+    )
+
+
+def _within_football_1x2_slip_limit(legs):
+    return _football_1x2_count(legs) <= 2
+
 def _is_verified_kenya_bookmaker_pair(books):
     """Allow two-book consensus only for the distinct, verified Kenya operator feeds."""
     expected = {
@@ -892,12 +904,10 @@ def build_multi_sport_slips(
             evaluated += 1
             if len({item["event_id"] for item in legs}) != size:
                 continue
-            # Keep football 1X2 from dominating multi-leg slips: at most one
-            # outright winner leg per slip, and only in exact validated scopes.
-            if sum(
-                1 for item in legs
-                if item["sport"] == "football" and item["market"] == "1x2"
-            ) > 1:
+            # Permit up to two independently validated football 1X2 legs.
+            # Distinct-event enforcement above prevents pairing the same fixture;
+            # model validation remains mandatory before candidates reach this loop.
+            if not _within_football_1x2_slip_limit(legs):
                 continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
@@ -1039,7 +1049,7 @@ def build_multi_sport_slips(
             "verified_kenya_pair_rule": "two complete bookmaker snapshots accepted only when BetPawa Kenya and SportyBet Kenya are supplied by distinct betpawa and sportybet provider feeds",
             "minimum_football_market_consensus_probability": MIN_FOOTBALL_MARKET_PROBABILITY,
             "football_1x2_automatic_slips_enabled": True,
-            "football_1x2_policy": "exact validated competition scopes only; at most one 1X2 leg per slip",
+            "football_1x2_policy": "exact validated competition scopes only; up to two independently validated 1X2 legs per slip from distinct fixtures",
             "sport_specific_minimum_bookmakers": {
                 "verified_kenya_betpawa_sportybet_pair": 2,
                 "default": min_bookmakers,
