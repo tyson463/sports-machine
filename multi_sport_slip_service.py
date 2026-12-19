@@ -481,8 +481,8 @@ def build_multi_sport_slips(
         raise ValueError("max_quote_age_minutes must be a positive integer")
     if not isinstance(horizon_hours, int) or isinstance(horizon_hours, bool) or horizon_hours < 1:
         raise ValueError("horizon_hours must be a positive integer")
-    if not isinstance(min_bookmakers, int) or isinstance(min_bookmakers, bool) or min_bookmakers < 1:
-        raise ValueError("min_bookmakers must be at least 1")
+    if not isinstance(min_bookmakers, int) or isinstance(min_bookmakers, bool) or min_bookmakers < MIN_BOOKMAKERS:
+        raise ValueError(f"min_bookmakers must be at least {MIN_BOOKMAKERS}; the verified Kenya pair is the only two-book exception")
     if (not math.isfinite(float(min_combined_odds)) or not math.isfinite(float(max_combined_odds))
             or min_combined_odds <= 1 or max_combined_odds < min_combined_odds):
         raise ValueError("combined odds bounds are invalid")
