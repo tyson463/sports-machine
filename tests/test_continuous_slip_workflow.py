@@ -61,3 +61,15 @@ def test_event_intelligence_capture_pages_all_available_events():
     assert "while pages < 20" in step
     assert '"pagination"' in step
     assert '"complete": len(all_events) >= total_events' in step
+
+
+def test_event_intelligence_report_includes_price_edge_quality_metrics():
+    workflow = Path(".github/workflows/continuous-slip-builder.yml").read_text()
+    step = workflow.split(
+        "      - name: Capture event-level market intelligence", 1
+    )[1].split("\n      - name:", 1)[0]
+    assert "market_reference_edge_percent" in step
+    assert "edge >= 2.0" in step
+    assert "best_price_is_from_complete_market" in step
+    assert "single_book_references" in step
+    assert "bookmaker-derived, not independent predictions" in step
