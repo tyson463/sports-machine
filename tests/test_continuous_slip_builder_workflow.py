@@ -1,0 +1,28 @@
+from pathlib import Path
+
+
+WORKFLOW = Path(".github/workflows/continuous-slip-builder.yml").read_text(encoding="utf-8")
+
+
+def test_multi_sport_generation_runs_once_before_local_preview_is_created():
+    assert 'preview=false&run=${GITHUB_RUN_ID}' in WORKFLOW
+    assert 'preview=true&run=${GITHUB_RUN_ID}' not in WORKFLOW
+    assert "Create compact preview from the single full production generation" in WORKFLOW
+    assert WORKFLOW.count("/slips/automatic?") == 1
+
+
+def test_publisher_uses_full_feed_not_the_legacy_daily_queue():
+    assert WORKFLOW.count("SLIPS_JSON: automatic_multi_sport_internal.json") == 2
+    assert WORKFLOW.count('DAILY_SLIP_QUEUE_ENABLED: "false"') == 2
+    assert 'DAILY_SLIP_QUEUE_ENABLED: "true"' not in WORKFLOW
+
+
+def test_football_diagnostics_do_not_consume_the_multi_sport_daily_cap():
+    assert "/slips/football/automatic?" in WORKFLOW
+    assert "sports=football&markets=1x2&preview=false" not in WORKFLOW
+
+
+def test_full_generation_and_actual_delivery_report_are_archived():
+    assert "automatic_multi_sport_internal.json" in WORKFLOW
+    assert "multisport_booking_delivery.json" in WORKFLOW
+    assert 'report_path = Path("multisport_booking_delivery.json")' in WORKFLOW
