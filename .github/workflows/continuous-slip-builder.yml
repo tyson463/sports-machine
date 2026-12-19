@@ -973,5 +973,8 @@ jobs:
             therundown_usage.json
             daily_slip_queue.json
             sports_event_intelligence.json
+            sports_results_ingest_report.json
+            history_backfill_*.json
+            history_backfill_*.log
           if-no-files-found: warn
           retention-days: 30
