@@ -78,6 +78,7 @@ VALIDATED_MARKET_MODELS = {
         "confidence_interval_95": [0.041693, 0.083589],
         "odds_used": False,
     },
+    "independent_elo_v1:basketball:nba:moneyline": {
         "model_version": "independent_elo_v1",
         "sport": "basketball",
         "competition_id": "nba",
