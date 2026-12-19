@@ -13,6 +13,8 @@ ELO_K = 24.0
 ELO_SCALE = 400.0
 MIN_TEAM_MATCHES = 5
 MIN_COMPETITION_RESULTS = 20
+# Only sports with a genuine draw outcome expose a third probability.
+DRAW_CAPABLE_SPORTS = {"football", "cricket", "rugby_league", "rugby_union", "handball", "aussie_rules", "lacrosse"}
 
 
 def _time(value):
@@ -129,16 +131,17 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
         }
 
     expected_a = _expected(ratings[team_a], ratings[team_b])
-    draw_rate = draws / completed
-    # Empirical draw frequency is competition-specific and based only on
-    # prior results. No draw probability is fabricated for no-draw sports.
-    draw_probability = draw_rate
+    # A tied score is a valid third outcome only for sports whose match
+    # result can settle as a draw. Never expose a draw selection for sports
+    # such as basketball, tennis or baseball.
+    draw_probability = draws / completed if sport in DRAW_CAPABLE_SPORTS else 0.0
     remaining = 1.0 - draw_probability
     probabilities = {
         "participant_a": round(remaining * expected_a, 6),
-        "draw": round(draw_probability, 6),
         "participant_b": round(remaining * (1.0 - expected_a), 6),
     }
+    if sport in DRAW_CAPABLE_SPORTS:
+        probabilities["draw"] = round(draw_probability, 6)
     pick_key = max(probabilities, key=probabilities.get)
     return {
         "status": "prediction_available",
