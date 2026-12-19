@@ -79,6 +79,10 @@ def get_validated_market_model(model_version, sport, competition_id, market):
     ))
     record = VALIDATED_MARKET_MODELS.get(key)
     if not isinstance(record, dict):
+        # Legacy single-scope keys remain supported for explicitly registered
+        # records, but they must still carry the same validation evidence.
+        record = VALIDATED_MARKET_MODELS.get(model_version.strip())
+    if not isinstance(record, dict):
         return None
     if (
         record.get("model_version") != model_version.strip()
