@@ -64,7 +64,7 @@ def _expected(rating_a, rating_b):
     return 1.0 / (1.0 + 10.0 ** exponent)
 
 
-def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
+def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES, prepared_history=None):
     """Predict participant A/draw/participant B from prior same-competition results."""
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
@@ -90,7 +90,10 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
         if str(row.get("sport") or "").strip().lower() == sport
         and str(row.get("competition_id") or "").strip().lower() == competition
     ]
-    history = _deduplicate_results(scoped_results, kickoff)
+    history = (
+        prepared_history if prepared_history is not None
+        else _deduplicate_results(scoped_results, kickoff)
+    )
     ratings = defaultdict(lambda: DEFAULT_RATING)
     appearances = defaultdict(int)
     draws = 0
@@ -235,7 +238,7 @@ def _poisson_total_probabilities(expected_total, line):
 
 def predict_football_total_goals(
     event, results, *, line=2.5, min_team_matches=MIN_TEAM_MATCHES,
-    min_competition_results=MIN_COMPETITION_RESULTS,
+    min_competition_results=MIN_COMPETITION_RESULTS, prepared_history=None,
 ):
     """Estimate football match totals from prior same-competition score history only.
 
@@ -264,7 +267,10 @@ def predict_football_total_goals(
         if str(row.get("sport") or "").strip().lower() == sport
         and str(row.get("competition_id") or "").strip().lower() == competition
     ]
-    history = _deduplicate_results(scoped, kickoff)
+    history = (
+        prepared_history if prepared_history is not None
+        else _deduplicate_results(scoped, kickoff)
+    )
     if len(history) < min_competition_results:
         return {
             "status": "insufficient_history", "reason": "competition_history_below_minimum",
