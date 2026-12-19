@@ -37,6 +37,37 @@ def _summarize(rows):
     }
 
 
+
+def _index_prior_results(results):
+    """Index and sort raw observations once so walk-forward evaluation is O(N log N)."""
+    indexed = defaultdict(list)
+    for row in results:
+        try:
+            key = (
+                str(row["sport"]).strip().lower(),
+                str(row["competition_id"]).strip().lower(),
+            )
+            start = _time(row["start_time"])
+            if all(key):
+                indexed[key].append((start, row))
+        except (KeyError, TypeError, ValueError):
+            continue
+    for bucket in indexed.values():
+        bucket.sort(key=lambda item: item[0])
+    return indexed
+
+
+def _prior_rows_for_event(indexed, cursors, accumulated, key, kickoff):
+    """Advance a competition cursor, exposing only rows strictly before kickoff."""
+    bucket = indexed.get(key, [])
+    position = cursors[key]
+    prior = accumulated[key]
+    while position < len(bucket) and bucket[position][0] < kickoff:
+        prior.append(bucket[position][1])
+        position += 1
+    cursors[key] = position
+    return prior
+
 def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_results=20):
     """Predict each historical event from strictly earlier same-competition results.
 
@@ -69,6 +100,8 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
         if len(score_pairs) == 1 and valid:
             events.append(min(valid, key=lambda item: item[0]))
     events.sort(key=lambda item: item[0])
+    prior_index = _index_prior_results(results)
+    prior_cursors, accumulated_prior = Counter(), defaultdict(list)
 
     model_scores = defaultdict(list)
     baseline_scores = defaultdict(list)
@@ -86,12 +119,9 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
             skipped["tie_in_no_draw_sport"] += 1
             continue
 
-        prior = [
-            candidate for candidate in results
-            if str(candidate.get("sport") or "").strip().lower() == sport
-            and str(candidate.get("competition_id") or "").strip().lower() == competition
-            and _time(candidate["start_time"]) < kickoff
-        ]
+        prior = _prior_rows_for_event(
+            prior_index, prior_cursors, accumulated_prior, (sport, competition), kickoff
+        )
         history = _deduplicate_results(prior, kickoff)
         if len(history) < min_competition_results:
             skipped["insufficient_prior_history"] += 1
@@ -185,6 +215,8 @@ def evaluate_football_totals_walk_forward(
         if len(pairs) == 1 and valid:
             events.append(min(valid, key=lambda item: item[0]))
     events.sort(key=lambda item: item[0])
+    prior_index = _index_prior_results(results)
+    prior_cursors, accumulated_prior = Counter(), defaultdict(list)
 
     model_scores, baseline_scores = [], []
     skipped = Counter()
@@ -197,12 +229,9 @@ def evaluate_football_totals_walk_forward(
         actual = "over" if goals > float(line) else "under"
         sport = "football"
         competition = str(row["competition_id"]).strip().lower()
-        prior = [
-            candidate for candidate in results
-            if str(candidate.get("sport") or "").strip().lower() == sport
-            and str(candidate.get("competition_id") or "").strip().lower() == competition
-            and _time(candidate["start_time"]) < kickoff
-        ]
+        prior = _prior_rows_for_event(
+            prior_index, prior_cursors, accumulated_prior, (sport, competition), kickoff
+        )
         history = _deduplicate_results(prior, kickoff)
         if len(history) < min_competition_results:
             skipped["insufficient_prior_history"] += 1

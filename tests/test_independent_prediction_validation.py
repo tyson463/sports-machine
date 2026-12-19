@@ -88,3 +88,17 @@ def test_football_totals_walk_forward_compares_with_base_rate():
     assert report["model_version"] == "football_poisson_totals_v1"
     assert report["model"]["samples"] > 0
     assert report["historical_base_rate_baseline"]["samples"] == report["model"]["samples"]
+
+
+
+def test_walk_forward_does_not_use_same_kickoff_results():
+    rows = _rows(count=28)
+    same_kickoff = "2026-12-01T12:00:00Z"
+    rows[26] = dict(rows[26], start_time=same_kickoff)
+    rows[27] = dict(rows[27], start_time=same_kickoff)
+    report = evaluate_walk_forward(
+        rows, min_team_matches=1, min_competition_results=27
+    )
+    # Only 26 earlier unique fixtures exist before the shared kickoff.
+    assert report["by_sport"] == {}
+    assert report["skipped"]["insufficient_prior_history"] >= 2
