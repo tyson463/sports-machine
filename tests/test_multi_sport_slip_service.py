@@ -809,3 +809,13 @@ def test_lower_probability_side_is_retained_when_it_has_the_better_price_edge(db
     assert underdog["market_price_edge"] >= 0.02
     assert underdog["slip_eligible"] is False
     assert "market_consensus_below_minimum" in underdog["slip_exclusion_reasons"]
+
+
+@pytest.mark.parametrize("min_bookmakers", [1, 2])
+def test_callers_cannot_lower_global_bookmaker_minimum(db, min_bookmakers):
+    with pytest.raises(ValueError, match="min_bookmakers must be at least 3"):
+        build_multi_sport_slips(
+            db,
+            now=datetime(2026, 12, 9, 10, tzinfo=timezone.utc),
+            min_bookmakers=min_bookmakers,
+        )
