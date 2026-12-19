@@ -11,8 +11,9 @@ from datetime import datetime
 # 17314130599 (2026-12-19). Evaluation used strict chronological walk-forward,
 # no bookmaker odds, and paired 95% bootstrap confidence intervals.
 # Only scopes with a positive lower confidence bound for log-loss improvement
-# are approved. This artifact supports winner/moneyline markets only for the
-# listed no-draw sports; it does not validate spreads or totals.
+# are approved. This artifact supports 1X2 only for five named football
+# competitions and moneyline only for three named no-draw sports; it does not
+# validate double chance, spreads, or totals.
 _VALIDATION_REPORT_ID = "production-independent-validation-artifact-17314130599"
 _VALIDATED_AT = "2026-12-19T14:00:00Z"
 
