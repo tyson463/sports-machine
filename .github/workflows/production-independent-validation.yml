@@ -1,14 +1,10 @@
 name: Production Independent Prediction Validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/production-independent-validation.yml"
-      - "independent_prediction_validation.py"
-      - "main.py"
   workflow_run:
-    workflows: ["ESPN Historical Results Backfill"]
+    workflows:
+      - "ESPN Historical Results Backfill"
+      - "ESPN EuroLeague Historical Backfill"
     types: [completed]
     branches: [main]
   workflow_dispatch:
