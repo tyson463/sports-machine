@@ -191,3 +191,27 @@ def test_historical_fetch_tries_alternate_slug_after_empty_primary():
     assert len(events) == 1
     assert source_url.endswith("/basketball/euro-league/scoreboard")
     assert len(client.calls) == 2
+
+
+
+def test_historical_backfill_skips_participants_that_cannot_form_a_canonical_identity():
+    malformed = _score_event()
+    malformed["home_team"] = "FC"
+    assert backfill._completed_records(
+        malformed,
+        competition_id="eng_premier_league",
+        sport="football",
+        observed_at=NOW.isoformat(),
+        source_url="https://espn.example/scoreboard",
+    ) is None
+
+    duplicate = _score_event()
+    duplicate["home_team"] = "FC Arsenal"
+    duplicate["away_team"] = "Arsenal FC"
+    assert backfill._completed_records(
+        duplicate,
+        competition_id="eng_premier_league",
+        sport="football",
+        observed_at=NOW.isoformat(),
+        source_url="https://espn.example/scoreboard",
+    ) is None
