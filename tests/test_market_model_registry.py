@@ -2,16 +2,20 @@ from market_model_registry import VALIDATED_MARKET_MODELS, get_validated_market_
 
 
 def test_only_reported_validation_scopes_are_approved():
-    assert len(VALIDATED_MARKET_MODELS) == 12
+    assert len(VALIDATED_MARKET_MODELS) == 11
     assert get_validated_market_model(
         "independent_elo_v1", "basketball", "nba", "moneyline"
     )["sample_size"] == 369
-    assert get_validated_market_model(
+    nfl = get_validated_market_model(
         "independent_elo_v1", "american_football", "nfl", "moneyline"
-    )["sample_size"] == 172
-    assert get_validated_market_model(
+    )
+    assert nfl["sample_size"] == 227
+    assert nfl["confidence_interval_95"][0] == 0.039035
+    wnba = get_validated_market_model(
         "independent_elo_v1", "basketball", "wnba", "moneyline"
-    )["sample_size"] == 191
+    )
+    assert wnba["sample_size"] == 329
+    assert wnba["confidence_interval_95"][0] == 0.058241
     assert get_validated_market_model(
         "independent_elo_v1", "football", "esp_la_liga", "1x2"
     )["sample_size"] == 113
@@ -47,6 +51,9 @@ def test_validation_does_not_generalize_to_unvalidated_markets_or_competitions()
     ) is None
     assert get_validated_market_model(
         "independent_elo_v1", "basketball", "ncaa_mens", "moneyline"
+    ) is None
+    assert get_validated_market_model(
+        "independent_elo_v1", "football", "esp_la_liga", "1x2"
     ) is None
     assert get_validated_market_model(
         "independent_elo_v1", "football", "esp_la_liga", "double_chance"
