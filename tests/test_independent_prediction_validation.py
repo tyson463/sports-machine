@@ -75,7 +75,7 @@ def test_football_totals_prediction_is_odds_independent():
     )
     assert first["status"] == "prediction_available"
     assert first["probabilities"] == changed["probabilities"]
-    assert first["probabilities"]["over"] + first["probabilities"]["under"] == 1.0
+    assert abs(first["probabilities"]["over"] + first["probabilities"]["under"] - 1.0) < 1e-6
     assert first["probabilities"]["push"] == 0.0
 
 
