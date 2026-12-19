@@ -33,6 +33,7 @@ def test_historical_event_and_result_are_built_without_odds():
     event, result = pair
     assert event["status"] == "finished"
     assert event["provider"] == "espn_historical"
+    assert event["source_observed_at"] == "2026-12-12T15:00:00+00:00"
     assert result["provider"] == "espn"
     assert result["score_a"] == 2
     assert result["score_b"] == 1
@@ -61,6 +62,8 @@ def test_historical_backfill_creates_known_events_before_ingesting_scores(monkey
     class FakeClient:
         def __init__(self):
             self.posts = []
+        def get(self, url, **kwargs):
+            return FakeResponse({})
         def post(self, url, **kwargs):
             self.posts.append((url, kwargs["json"]))
             count = len(kwargs["json"].get("events", kwargs["json"].get("results", [])))
