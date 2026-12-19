@@ -1,5 +1,6 @@
 """Chronological, odds-free evaluation for independent sports predictions."""
 import math
+import random
 from collections import Counter, defaultdict
 
 from independent_sports_predictor import (
@@ -36,6 +37,42 @@ def _summarize(rows):
         "accuracy": round(sum(row[2] for row in rows) / len(rows), 6),
     }
 
+
+
+def _paired_bootstrap_ci(improvements, *, replicates=1000, seed=1729):
+    """Percentile CI for paired baseline-minus-model per-event loss differences."""
+    values = [float(value) for value in improvements if math.isfinite(float(value))]
+    count = len(values)
+    if count < 2:
+        return {
+            "samples": count, "mean": None, "lower": None, "upper": None,
+            "confidence_level": 0.95, "method": "paired_bootstrap_percentile",
+            "replicates": replicates,
+        }
+    rng = random.Random(seed)
+    means = []
+    for _ in range(replicates):
+        means.append(sum(rng.choices(values, k=count)) / count)
+    means.sort()
+
+    def percentile(probability):
+        position = (len(means) - 1) * probability
+        lower_index = int(math.floor(position))
+        upper_index = int(math.ceil(position))
+        if lower_index == upper_index:
+            return means[lower_index]
+        fraction = position - lower_index
+        return means[lower_index] * (1 - fraction) + means[upper_index] * fraction
+
+    return {
+        "samples": count,
+        "mean": round(sum(values) / count, 6),
+        "lower": round(percentile(0.025), 6),
+        "upper": round(percentile(0.975), 6),
+        "confidence_level": 0.95,
+        "method": "paired_bootstrap_percentile",
+        "replicates": replicates,
+    }
 
 
 def _index_prior_results(results):
@@ -105,6 +142,8 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
 
     model_scores = defaultdict(list)
     baseline_scores = defaultdict(list)
+    paired_log_loss_improvements = defaultdict(list)
+    paired_brier_improvements = defaultdict(list)
     skipped = Counter()
     for kickoff, row in events:
         sport = str(row["sport"]).strip().lower()
@@ -152,8 +191,12 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
                 counts[label] += 1
         denominator = sum(counts.values()) + len(classes)
         base_rate = {key: (counts[key] + 1) / denominator for key in classes}
-        model_scores[sport].append(_score(probabilities, actual, classes))
-        baseline_scores[sport].append(_score(base_rate, actual, classes))
+        model_score = _score(probabilities, actual, classes)
+        baseline_score = _score(base_rate, actual, classes)
+        model_scores[sport].append(model_score)
+        baseline_scores[sport].append(baseline_score)
+        paired_log_loss_improvements[sport].append(baseline_score[0] - model_score[0])
+        paired_brier_improvements[sport].append(baseline_score[1] - model_score[1])
 
     report = {}
     for sport in sorted(set(model_scores) | set(baseline_scores)):
@@ -166,6 +209,12 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
             "log_loss_improvement": (
                 round(baseline["log_loss"] - model["log_loss"], 6)
                 if model["log_loss"] is not None and baseline["log_loss"] is not None else None
+            ),
+            "paired_log_loss_improvement_95ci": _paired_bootstrap_ci(
+                paired_log_loss_improvements[sport]
+            ),
+            "paired_brier_improvement_95ci": _paired_bootstrap_ci(
+                paired_brier_improvements[sport]
             ),
         }
     return {
@@ -219,6 +268,7 @@ def evaluate_football_totals_walk_forward(
     prior_cursors, accumulated_prior = Counter(), defaultdict(list)
 
     model_scores, baseline_scores = [], []
+    paired_log_loss_improvements, paired_brier_improvements = [], []
     skipped = Counter()
     for kickoff, row in events:
         try:
@@ -264,8 +314,12 @@ def evaluate_football_totals_walk_forward(
             "under": (prior_count - prior_over + 1) / (prior_count + 2),
         }
         classes = ("over", "under")
-        model_scores.append(_score(probabilities, actual, classes))
-        baseline_scores.append(_score(base, actual, classes))
+        model_score = _score(probabilities, actual, classes)
+        baseline_score = _score(base, actual, classes)
+        model_scores.append(model_score)
+        baseline_scores.append(baseline_score)
+        paired_log_loss_improvements.append(baseline_score[0] - model_score[0])
+        paired_brier_improvements.append(baseline_score[1] - model_score[1])
 
     model = _summarize(model_scores)
     baseline = _summarize(baseline_scores)
@@ -282,6 +336,8 @@ def evaluate_football_totals_walk_forward(
             round(baseline["log_loss"] - model["log_loss"], 6)
             if model["log_loss"] is not None and baseline["log_loss"] is not None else None
         ),
+        "paired_log_loss_improvement_95ci": _paired_bootstrap_ci(paired_log_loss_improvements),
+        "paired_brier_improvement_95ci": _paired_bootstrap_ci(paired_brier_improvements),
         "skipped": dict(skipped),
         "warning": "Experimental independent totals baseline; not a betting recommendation.",
     }

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from independent_prediction_validation import (
-    evaluate_walk_forward, evaluate_football_totals_walk_forward,
+    _paired_bootstrap_ci, evaluate_walk_forward, evaluate_football_totals_walk_forward,
 )
 from independent_sports_predictor import predict_football_total_goals
 
@@ -117,3 +117,33 @@ def test_football_totals_walk_forward_covers_multiple_half_goal_lines():
     assert all(report["odds_used"] is False for report in reports.values())
     assert len({report["model"]["samples"] for report in reports.values()}) == 1
     assert len({report["model"]["log_loss"] for report in reports.values()}) > 1
+
+
+
+def test_paired_bootstrap_confidence_interval_is_deterministic_and_paired():
+    improvements = [0.1] * 40
+    first = _paired_bootstrap_ci(improvements, replicates=200)
+    second = _paired_bootstrap_ci(improvements, replicates=200)
+    assert first == second
+    assert first["samples"] == 40
+    assert first["lower"] == 0.1
+    assert first["upper"] == 0.1
+
+
+def test_walk_forward_reports_paired_confidence_intervals():
+    report = evaluate_walk_forward(_rows(), min_team_matches=1, min_competition_results=20)
+    metrics = report["by_sport"]["basketball"]
+    interval = metrics["paired_log_loss_improvement_95ci"]
+    assert interval["method"] == "paired_bootstrap_percentile"
+    assert interval["samples"] == metrics["model"]["samples"]
+    assert interval["lower"] <= interval["mean"] <= interval["upper"]
+
+
+def test_totals_walk_forward_reports_paired_confidence_intervals():
+    report = evaluate_football_totals_walk_forward(
+        _football_rows(), line=2.5, min_team_matches=1, min_competition_results=20
+    )
+    interval = report["paired_log_loss_improvement_95ci"]
+    assert interval["method"] == "paired_bootstrap_percentile"
+    assert interval["samples"] == report["model"]["samples"]
+    assert interval["lower"] <= interval["mean"] <= interval["upper"]
