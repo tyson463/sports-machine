@@ -446,7 +446,7 @@ jobs:
             --retry 2 --retry-all-errors --retry-delay 5 \
             -H "Authorization: Bearer ${SPORTS_MACHINE_INGEST_TOKEN}" \
             -H "Cache-Control: no-cache" \
-            "${api}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=20.00&sports=football&markets=1x2&preview=false&run=${GITHUB_RUN_ID}" \
+            "${api}/slips/football/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=20.00" \
             -o football_booking_slips.json
           python - <<'PY'
           import json
@@ -949,8 +949,11 @@ jobs:
             "## Continuous Sports Machine slip builder",
             f"- Candidate fixtures: {data.get('total_candidate_count', data.get('candidate_count', 0))}",
             f"- Generated and archived proposals: {data.get('total_eligible_slip_count', data.get('eligible_slip_count', 0))}",
-            f"- Public preview proposals: {data.get('eligible_slip_count', 0)}",
+            f"- Full-feed eligible slips: {len(data.get('slips', []))}",
             f"- Telegram credentials configured: {'yes' if __import__('os').environ.get('TELEGRAM_BOT_TOKEN') and __import__('os').environ.get('TELEGRAM_CHAT_ID') else 'no'}",
+            f"- Publisher status: {report.get('status', 'not_run')}",
+            f"- Publisher slips available: {report.get('slips_available', 0)}",
+            f"- Booking-code attempts: {report.get('booking_code_attempts', 0)}",
             f"- Telegram multi-sport messages sent: {report.get('messages_sent', 0)}",
             f"- Verified football booking-code messages sent: {football_report.get('messages_sent', 0)}",
             f"- Stale/missing-price proposals rejected: {report.get('slips_rejected_stale_price', 0)}",
