@@ -1491,17 +1491,24 @@ def build_automatic_football_slip_proposals(
     min_combined_odds: float = 2.50,
     max_combined_odds: float = 20.00,
 ):
-    """Return legacy football 1X2 diagnostics; automatic publication is retired."""
+    """Build football 1X2 slips through the odds-free validated prediction engine.
+
+    The legacy 1X2-only consensus builder remains available for diagnostics
+    internally, but this customer-facing route must use the same exact-scope
+    validation gate as the multi-sport builder.
+    """
     connection = connect_sports_market_db()
     try:
         try:
-            return build_automatic_football_slips(
+            return build_multi_sport_slips(
                 connection,
                 max_quote_age_minutes=max_quote_age_minutes,
                 horizon_hours=horizon_hours,
                 min_bookmakers=min_bookmakers,
                 min_combined_odds=min_combined_odds,
                 max_combined_odds=max_combined_odds,
+                sports=["football"],
+                allowed_markets=["1x2"],
             )
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error))
