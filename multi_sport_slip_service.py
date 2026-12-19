@@ -969,7 +969,6 @@ def build_multi_sport_slips(
             -len(item["sports"]),
             -min(leg["model_probability"] for leg in item["legs"]),
             -statistics.mean(leg["model_probability"] for leg in item["legs"]),
-            -min(leg["model_price_edge"] for leg in item["legs"]),
             item["combined_odds"],
             [leg["event_id"] for leg in item["legs"]],
         ))
