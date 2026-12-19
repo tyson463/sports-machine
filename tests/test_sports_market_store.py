@@ -11,6 +11,7 @@ from sports_market_store import (
     list_event_results,
     result_coverage_report,
     list_recent_event_observations,
+    list_event_results_for_competitions,
 )
 
 
@@ -227,6 +228,58 @@ def test_market_quotes_can_omit_wide_payload_for_internal_aggregation(tmp_path):
         connection.close()
 
 
+
+
+def test_prediction_history_is_loaded_per_requested_competition(tmp_path):
+    connection = connect(tmp_path / "scoped-prediction-history.sqlite3")
+    try:
+        def result(event_id, sport, competition, index):
+            score_a, score_b = (2, 1) if index % 2 else (0, 1)
+            return {
+                "event_id": event_id,
+                "competition_id": competition,
+                "sport": sport,
+                "provider": "results-feed",
+                "provider_event_id": event_id,
+                "start_time": f"2026-12-{(index % 28) + 1:02d}T12:00:00Z",
+                "participant_a": f"{competition}-A",
+                "participant_b": f"{competition}-B",
+                "score_a": score_a,
+                "score_b": score_b,
+                "outcome": "a" if score_a > score_b else "b",
+                "match_method": "canonical_event_id",
+                "observed_at": f"2026-12-{(index % 28) + 1:02d}T13:00:00Z",
+                "source_url": "https://example.test/result",
+            }
+
+        # A high-volume competition must not crowd a smaller requested league
+        # out of the predictor's historical sample.
+        for index in range(8):
+            record_event_result(connection, result(f"nba-{index}", "basketball", "nba", index))
+        for index in range(3):
+            record_event_result(connection, result(f"atp-{index}", "tennis", "atp_tour", index))
+
+        rows = list_event_results_for_competitions(
+            connection, [("basketball", "nba"), ("tennis", "atp_tour")],
+            limit_per_competition=3,
+        )
+        assert len(rows) == 6
+        assert sum(row["competition_id"] == "nba" for row in rows) == 3
+        assert sum(row["competition_id"] == "atp_tour" for row in rows) == 3
+        assert {row["sport"] for row in rows} == {"basketball", "tennis"}
+    finally:
+        connection.close()
+
+
+def test_prediction_history_scoping_validates_limit(tmp_path):
+    connection = connect(tmp_path / "scoped-prediction-history-validation.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="limit_per_competition"):
+            list_event_results_for_competitions(
+                connection, [("basketball", "nba")], limit_per_competition=0
+            )
+    finally:
+        connection.close()
 
 def test_market_store_indexes_quotes_for_fresh_sport_scans(tmp_path):
     connection = connect(tmp_path / "quote-scan-index.sqlite3")
