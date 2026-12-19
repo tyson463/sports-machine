@@ -20,7 +20,7 @@ NO_VIG_MARKETS = {
 }
 TOTAL_MARKETS = {
     "totals", "game_totals", "match_totals", "total_games",
-    "quarter_totals", "period_totals", "team_totals", "corners", "cards",
+    "quarter_totals", "period_totals", "corners", "cards",
 }
 NON_EXCLUSIVE_MARKETS = {"double_chance"}
 MAX_BOOKMAKER_SNAPSHOT_SPREAD_SECONDS = 15 * 60
@@ -201,7 +201,7 @@ def summarize_event_market_intelligence(
         market_shape_valid = expected_count is None or len(outcome_names) == expected_count
         complete_books = {}
         for bookmaker, outcomes in books.items():
-            if not market_shape_valid or len(outcomes) != len(outcome_names) or len(outcome_names) < 2:
+            if not market_shape_valid or set(outcomes) != set(outcome_names) or len(outcome_names) < 2:
                 continue
             stamps = [quote["_captured"] for quote in outcomes.values()]
             if (max(stamps) - min(stamps)).total_seconds() > MAX_BOOKMAKER_SNAPSHOT_SPREAD_SECONDS:
