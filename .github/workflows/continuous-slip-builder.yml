@@ -752,7 +752,7 @@ jobs:
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
           ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run') }}
           MAX_QUOTE_AGE_MINUTES: "15"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
           SLIPS_JSON: automatic_multi_sport_internal.json
           DAILY_SLIP_QUEUE_ENABLED: "true"
@@ -779,7 +779,7 @@ jobs:
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
           ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
           MAX_QUOTE_AGE_MINUTES: "15"
-          MAX_TELEGRAM_MESSAGES_PER_RUN: "1"
+          MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
           SLIPS_JSON: automatic_multi_sport_internal.json
           DAILY_SLIP_QUEUE_ENABLED: "true"
