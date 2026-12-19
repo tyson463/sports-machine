@@ -4,7 +4,9 @@ from independent_prediction_validation import (
     _paired_bootstrap_ci, evaluate_walk_forward, evaluate_football_totals_walk_forward,
     evaluate_football_totals_walk_forward_many,
 )
-from independent_sports_predictor import predict_football_total_goals
+from independent_sports_predictor import (
+    _deduplicate_results, _time, predict_event, predict_football_total_goals,
+)
 
 
 def _rows(sport="basketball", competition="nba", count=28):
@@ -183,3 +185,35 @@ def test_multi_line_totals_rejects_integer_lines():
 
     with pytest.raises(ValueError, match="half-goal line"):
         evaluate_football_totals_walk_forward_many(_football_rows(), lines=(0.5, 2.0))
+
+
+
+def test_prepared_history_matches_raw_history_for_both_predictors():
+    from datetime import datetime
+
+    football = _football_rows()
+    event = {
+        "event_id": "future-football", "sport": "football",
+        "competition_id": "eng_premier_league",
+        "start_time": "2026-11-10T12:00:00Z",
+        "participant_a": "Home FC", "participant_b": "Away FC",
+    }
+    kickoff = _time(event["start_time"])
+    prepared = _deduplicate_results(football, kickoff)
+    raw_totals = predict_football_total_goals(event, football, line=2.5)
+    prepared_totals = predict_football_total_goals(
+        event, football, line=2.5, prepared_history=prepared
+    )
+    assert prepared_totals == raw_totals
+
+    basketball = _rows()
+    elo_event = {
+        "event_id": "future-game", "sport": "basketball", "competition_id": "nba",
+        "start_time": "2026-12-20T12:00:00Z",
+        "participant_a": "A", "participant_b": "B",
+    }
+    elo_history = _deduplicate_results(basketball, _time(elo_event["start_time"]))
+    from independent_sports_predictor import predict_event
+    assert predict_event(elo_event, basketball) == predict_event(
+        elo_event, basketball, prepared_history=elo_history
+    )
