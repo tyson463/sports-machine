@@ -314,6 +314,29 @@ def collect_result_observations(local_events, *, days_back=7, now=None, score_fe
     return list(unique.values()), report
 
 
+def _post_results_with_retry(client, url, payload, headers, *, attempts=5):
+    """Retry transient writes; the ingestion endpoint is idempotent by provider event and score."""
+    transient_statuses = {408, 425, 429, 500, 502, 503, 504}
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            response = client.post(
+                url, json=payload, headers=headers, timeout=60.0,
+            )
+            if response.status_code in transient_statuses and attempt + 1 < attempts:
+                time.sleep(min(2 ** attempt, 20))
+                continue
+            response.raise_for_status()
+            return response.json()
+        except httpx.RequestError as error:
+            last_error = error
+            if attempt + 1 < attempts:
+                time.sleep(min(2 ** attempt, 20))
+                continue
+            raise
+    raise RuntimeError("result ingestion write failed after retries: " + str(last_error))
+
+
 def ingest_results(*, api_url, token, days_back=7, now=None, client=None, score_fetcher=fetch_espn_scores):
     """Discover recent fixtures, fetch completed ESPN scores, and ingest them in bounded batches."""
     if not api_url or not token:
@@ -323,30 +346,30 @@ def ingest_results(*, api_url, token, days_back=7, now=None, client=None, score_
         raise ValueError("now must be timezone-aware")
     now = now.astimezone(timezone.utc)
     owns_client = client is None
-    client = client or httpx.Client(timeout=30.0)
+    client = client or httpx.Client(timeout=90.0)
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     base = api_url.rstrip("/")
     try:
         response = None
         last_error = None
-        for attempt in range(8):
+        for attempt in range(5):
             try:
                 response = client.get(
                     f"{base}/sports/data/results/candidates",
                     params={"days_back": days_back, "limit": 5000},
                     headers=headers,
-                    timeout=30.0,
+                    timeout=90.0,
                 )
-                if response.status_code in {404, 422, 502, 503, 504}:
+                if response.status_code in {404, 408, 422, 425, 429, 500, 502, 503, 504}:
                     last_error = RuntimeError(f"result candidate API not ready: HTTP {response.status_code}")
-                    if attempt < 7:
+                    if attempt < 4:
                         time.sleep(15)
                         continue
                 response.raise_for_status()
                 break
             except httpx.RequestError as error:
                 last_error = error
-                if attempt < 7:
+                if attempt < 4:
                     time.sleep(15)
                     continue
                 raise
@@ -364,14 +387,13 @@ def ingest_results(*, api_url, token, days_back=7, now=None, client=None, score_
         receipts = []
         for start in range(0, len(results), 200):
             batch = results[start:start + 200]
-            ingest_response = client.post(
+            receipt = _post_results_with_retry(
+                client,
                 f"{base}/sports/data/ingest/results",
-                json={"results": batch},
-                headers=headers,
-                timeout=30.0,
+                {"results": batch},
+                headers,
             )
-            ingest_response.raise_for_status()
-            receipts.append(ingest_response.json())
+            receipts.append(receipt)
 
         report.update({
             "status": (
