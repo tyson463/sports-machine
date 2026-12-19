@@ -222,3 +222,21 @@ def test_reversed_canonical_id_wins_over_duplicate_provider_event_id():
     assert matched is not None
     assert matched[0]["event_id"] == canonical_local["event_id"]
     assert matched[1] == "canonical_event_id"
+
+
+def test_result_matching_collapses_repeated_provider_observations_of_same_fixture():
+    local = _local_event(event_id="canonical-same-fixture")
+    duplicate_observation = dict(local)
+    duplicate_observation["provider"] = "second-bookmaker"
+    duplicate_observation["observed_at"] = "2026-12-19T02:00:00+00:00"
+
+    matched = match_score_event(
+        _score_event(),
+        [local, duplicate_observation],
+        "nba",
+        "basketball",
+    )
+
+    assert matched is not None
+    assert matched[0]["event_id"] == "canonical-same-fixture"
+    assert matched[1] == "team_pair_and_kickoff"
