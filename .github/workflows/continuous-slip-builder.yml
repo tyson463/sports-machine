@@ -489,7 +489,7 @@ jobs:
               "complete": len(all_events) >= total_events,
           }
           Path("sports_event_intelligence.json").write_text(
-              json.dumps(report, indent=2, sort_keys=True) + "\\n"
+              json.dumps(report, indent=2, sort_keys=True) + "\n"
           )
 
           fresh = sum(
@@ -510,13 +510,13 @@ jobs:
           print("Predictions remain unavailable unless a validated model is registered.")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write(
-                  f"\\n### Event market intelligence\\n- Events available: {total_events}"
-                  f"\\n- Events analyzed: {len(all_events)}"
-                  f"\\n- Pages fetched: {pages}"
-                  f"\\n- Events with fresh prices: {fresh}"
-                  f"\\n- Market groups analyzed: {markets}"
-                  f"\\n- Groups with at least two complete books: {complete}"
-                  "\\n- Forecast status: unavailable until validated models are registered.\\n"
+                  f"\n### Event market intelligence\n- Events available: {total_events}"
+                  f"\n- Events analyzed: {len(all_events)}"
+                  f"\n- Pages fetched: {pages}"
+                  f"\n- Events with fresh prices: {fresh}"
+                  f"\n- Market groups analyzed: {markets}"
+                  f"\n- Groups with at least two complete books: {complete}"
+                  "\n- Forecast status: unavailable until validated models are registered.\n"
               )
           PY
 
