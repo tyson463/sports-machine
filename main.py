@@ -45,6 +45,7 @@ from sports_market_store import (
     list_event_results_for_competitions,
     result_coverage_report,
     list_recent_event_observations,
+    list_recent_event_observations_for_competitions,
 )
 from espn_score_api import fetch_espn_scores, ESPN_LEAGUES
 from espn_slip_settlement import settle_from_espn_feed
@@ -731,7 +732,9 @@ def sports_independent_predictions(
     observation_cutoff = (now - timedelta(hours=336)).isoformat()
     connection = connect_sports_market_db()
     try:
-        observations = list_recent_event_observations(connection, observation_cutoff, limit=5000)
+        observations = list_recent_event_observations_for_competitions(
+            connection, observation_cutoff, limit_per_competition=1000
+        )
         upcoming = []
         horizon_end = now + timedelta(hours=horizon_hours)
         for item in observations:
