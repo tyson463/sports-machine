@@ -1,5 +1,5 @@
 {
-  "active_date": "2026-12-19",
+  "active_date": "2026-12-20",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
   "generator_candidate_count": 0,
   "history": [
@@ -17681,11 +17681,11 @@
   "items": [],
   "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-18T21:26:36.286866+00:00",
+  "last_source_generated_at": "2026-12-19T21:16:33.776101+00:00",
   "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 0,
-  "updated_at": "2026-12-18T21:27:10.282736+00:00",
+  "updated_at": "2026-12-19T21:17:25.133793+00:00",
   "version": 1
 }
