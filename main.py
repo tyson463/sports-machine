@@ -912,7 +912,7 @@ def get_multi_sport_slip_snapshot(snapshot_id: str):
 
 @app.get("/slips/automatic")
 def build_automatic_multi_sport_slip_proposals(
-    max_quote_age_minutes: int = 360,
+    max_quote_age_minutes: int = 15,
     horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
@@ -1003,7 +1003,7 @@ def build_automatic_multi_sport_slip_proposals(
 
 @app.get("/slips/football/automatic")
 def build_automatic_football_slip_proposals(
-    max_quote_age_minutes: int = 360,
+    max_quote_age_minutes: int = 15,
     horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
@@ -1418,7 +1418,7 @@ def publish_latest_premium_telegram_update(
 
 @app.get("/premium/slips/automatic")
 def premium_automatic_slips(
-    max_quote_age_minutes: int = 360,
+    max_quote_age_minutes: int = 15,
     horizon_hours: int = 72,
     min_bookmakers: int = 3,
     min_combined_odds: float = 2.50,
