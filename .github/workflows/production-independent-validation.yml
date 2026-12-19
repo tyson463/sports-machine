@@ -53,6 +53,9 @@ jobs:
           # Wake/check the service before the heavier historical queries.
           fetch_json(base + "/health", timeout=30, attempts=5)
           coverage = fetch_json(base + "/sports/data/results/coverage", timeout=90, attempts=3)
+          with open("results-coverage.json", "w", encoding="utf-8") as handle:
+              json.dump(coverage, handle, indent=2, sort_keys=True)
+
           rows = coverage.get("by_sport_competition_provider", [])
           competitions = sorted({
               str(row.get("competition_id") or "").strip()
@@ -62,11 +65,14 @@ jobs:
           report = {
               "status": "completed",
               "method": "strict_chronological_walk_forward_per_competition",
+              "coverage_event_count": coverage.get("event_count"),
+              "coverage_observation_count": coverage.get("observation_count"),
+              "score_variant_event_count": coverage.get("score_variant_event_count"),
+              "results_in_archive": coverage.get("event_count"),
               "odds_used": False,
               "market_quotes_used": False,
               "validation_scope": "stored_completed_results_only",
               "competitions_found": len(competitions),
-              "results_in_archive": coverage.get("event_count"),
               "reports": {},
               "errors": [],
           }
@@ -122,6 +128,7 @@ jobs:
         with:
           name: production-independent-validation
           path: |
+            results-coverage.json
             production-validation.json
             competition-validation.json
           if-no-files-found: warn
