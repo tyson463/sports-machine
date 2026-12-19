@@ -157,4 +157,4 @@ def test_result_ingest_workflow_runs_periodically_after_main_image_build():
     assert "Build and publish Sports Machine container" in workflow
     assert "branches: [main]" in workflow
     assert "sports_results_ingest.py" in workflow
-    assert "sports-results-ingest" in workflow
+    assert "sports-machine-result-ingest" in workflow
