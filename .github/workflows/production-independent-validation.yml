@@ -18,17 +18,8 @@ jobs:
   fetch-report:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
-      - name: Fetch live production validation report
-        run: |
-          set -euo pipefail
-          curl --fail-with-body --silent --show-error --location \
-            --connect-timeout 15 --max-time 180 \
-            "https://sports-machine-production.onrender.com/sports/predictions/validation" \
-            -o production-validation.json
-          python -m json.tool production-validation.json
-
       - name: Capture competition-scoped walk-forward metrics
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
@@ -37,12 +28,31 @@ jobs:
           import json
           import os
           import time
+          from urllib.error import HTTPError, URLError
           from urllib.parse import urlencode
           from urllib.request import urlopen
 
           base = os.environ["SPORTS_MACHINE_API_URL"].rstrip("/")
-          with urlopen(base + "/sports/data/results/coverage", timeout=60) as response:
-              coverage = json.load(response)
+
+          def fetch_json(url, *, timeout=60, attempts=3):
+              last_error = None
+              for attempt in range(attempts):
+                  try:
+                      with urlopen(url, timeout=timeout) as response:
+                          return json.load(response)
+                  except HTTPError as error:
+                      last_error = error
+                      if error.code not in {408, 425, 429, 500, 502, 503, 504}:
+                          raise
+                  except (URLError, TimeoutError, OSError) as error:
+                      last_error = error
+                  if attempt + 1 < attempts:
+                      time.sleep(min(3 * (2 ** attempt), 15))
+              raise RuntimeError(f"request failed after {attempts} attempts: {last_error}")
+
+          # Wake/check the service before the heavier historical queries.
+          fetch_json(base + "/health", timeout=30, attempts=5)
+          coverage = fetch_json(base + "/sports/data/results/coverage", timeout=90, attempts=3)
           rows = coverage.get("by_sport_competition_provider", [])
           competitions = sorted({
               str(row.get("competition_id") or "").strip()
@@ -53,18 +63,21 @@ jobs:
               "status": "completed",
               "method": "strict_chronological_walk_forward_per_competition",
               "odds_used": False,
+              "market_quotes_used": False,
+              "validation_scope": "stored_completed_results_only",
               "competitions_found": len(competitions),
+              "results_in_archive": coverage.get("event_count"),
               "reports": {},
               "errors": [],
           }
+
           for competition_id in competitions:
               url = base + "/sports/predictions/validation?" + urlencode({
                   "competition_id": competition_id,
                   "limit_per_competition": 5000,
               })
               try:
-                  with urlopen(url, timeout=120) as response:
-                      item = json.load(response)
+                  item = fetch_json(url, timeout=90, attempts=2)
                   report["reports"][competition_id] = {
                       "sport_filter": item.get("sport_filter"),
                       "competition_filter": item.get("competition_filter"),
@@ -81,22 +94,28 @@ jobs:
                       "competition_id": competition_id,
                       "error": type(error).__name__ + ": " + str(error)[:240],
                   })
-              time.sleep(0.1)
+              time.sleep(0.25)
+
           if report["errors"]:
               report["status"] = "partial"
+          with open("production-validation.json", "w", encoding="utf-8") as handle:
+              json.dump(report, handle, indent=2, sort_keys=True)
           with open("competition-validation.json", "w", encoding="utf-8") as handle:
               json.dump(report, handle, indent=2, sort_keys=True)
+
           print(json.dumps({
               "status": report["status"],
               "competitions_found": report["competitions_found"],
               "reports_completed": len(report["reports"]),
               "errors": len(report["errors"]),
+              "results_in_archive": report["results_in_archive"],
               "sample_sizes": {
                   key: value.get("results_loaded")
                   for key, value in report["reports"].items()
               },
           }, indent=2))
           PY
+
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
