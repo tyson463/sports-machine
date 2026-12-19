@@ -300,7 +300,7 @@ def ingest_results(*, api_url, token, days_back=7, now=None, client=None, score_
                     headers=headers,
                     timeout=30.0,
                 )
-                if response.status_code in {404, 502, 503, 504}:
+                if response.status_code in {404, 422, 502, 503, 504}:
                     last_error = RuntimeError(f"result candidate API not ready: HTTP {response.status_code}")
                     if attempt < 7:
                         time.sleep(15)
