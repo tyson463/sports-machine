@@ -111,6 +111,7 @@ def fetch_espn_scores(*, sport_key, days_from=3, now=None, client=None):
              for offset in range(days_from, -1, -1)]
 
     last_error = None
+    empty_result = None
     for sport, league in candidates:
         events = []
         try:
@@ -122,7 +123,7 @@ def fetch_espn_scores(*, sport_key, days_from=3, now=None, client=None):
                     response = client.get(url, params={"dates": date, "limit": 500}, timeout=20.0)
                 response.raise_for_status()
                 events.extend(_scoreboard_events(response.json()))
-            return {
+            result = {
                 "provider": "espn",
                 "score_provider": "espn",
                 "sport_key": sport_key,
@@ -133,8 +134,12 @@ def fetch_espn_scores(*, sport_key, days_from=3, now=None, client=None):
                 "completed_count": sum(1 for event in events if event["completed"]),
                 "requests_remaining": None,
             }
+            if result["completed_count"]:
+                return result
+            empty_result = result
         except (httpx.HTTPError, ValueError, ESPNScoreFeedError) as error:
             last_error = error
-            # Try an alternate ESPN league slug only when the first endpoint is unavailable.
             continue
+    if empty_result is not None:
+        return empty_result
     raise ESPNScoreFeedError(str(last_error or "ESPN scoreboard request failed."))
