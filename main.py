@@ -816,7 +816,13 @@ def sports_independent_prediction_validation(
             connection, competitions, limit_per_competition=limit_per_competition
         ) if competitions else []
         report = evaluate_walk_forward(results)
-        report["football_totals_over_2_5"] = evaluate_football_totals_walk_forward(results)
+        totals_by_line = {}
+        for line in (0.5, 1.5, 2.5, 3.5, 4.5):
+            key = "over_" + str(line).replace(".", "_")
+            totals_by_line[key] = evaluate_football_totals_walk_forward(results, line=line)
+        report["football_totals_by_line"] = totals_by_line
+        # Preserve the original response field for existing clients.
+        report["football_totals_over_2_5"] = totals_by_line["over_2_5"]
         return {
             **report,
             "sport_filter": normalized_sport,
