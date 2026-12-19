@@ -83,6 +83,18 @@ def _time(value):
 def _norm(value):
     return " ".join(str(value or "").strip().casefold().split())
 
+
+def _football_1x2_count(legs):
+    """Count football 1X2 legs after independent-model eligibility filtering."""
+    return sum(
+        1 for item in legs
+        if item["sport"] == "football" and item["market"] == "1x2"
+    )
+
+
+def _within_football_1x2_slip_limit(legs):
+    return _football_1x2_count(legs) <= 2
+
 def _is_verified_kenya_bookmaker_pair(books):
     """Allow two-book consensus only for the distinct, verified Kenya operator feeds."""
     expected = {
@@ -895,10 +907,7 @@ def build_multi_sport_slips(
             # Permit up to two independently validated football 1X2 legs.
             # Distinct-event enforcement above prevents pairing the same fixture;
             # model validation remains mandatory before candidates reach this loop.
-            if sum(
-                1 for item in legs
-                if item["sport"] == "football" and item["market"] == "1x2"
-            ) > 2:
+            if not _within_football_1x2_slip_limit(legs):
                 continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
