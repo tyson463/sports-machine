@@ -7,6 +7,10 @@ from sports_market_store import (
     list_market_quotes,
     record_event,
     record_market_quote,
+    record_event_result,
+    list_event_results,
+    result_coverage_report,
+    list_recent_event_observations,
 )
 
 
@@ -491,3 +495,67 @@ def test_event_intelligence_does_not_publish_reference_edge_for_overlapping_mark
         outcome["market_reference_edge_percent"] is None
         for outcome in result["markets"][0]["outcomes"]
     )
+
+
+def _result(**overrides):
+    result = {
+        "event_id": "nba-game-1",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "provider": "espn",
+        "provider_event_id": "espn-evt-1",
+        "start_time": "2026-12-09T19:00:00Z",
+        "participant_a": "Team A",
+        "participant_b": "Team B",
+        "score_a": 105,
+        "score_b": 98,
+        "outcome": "a",
+        "match_method": "canonical_event_id",
+        "observed_at": "2026-12-10T02:00:00Z",
+        "source_url": "https://site.api.espn.com/scoreboard",
+    }
+    result.update(overrides)
+    return result
+
+
+def test_event_result_ledger_is_append_only_and_exact_replays_are_idempotent(tmp_path):
+    connection = connect(tmp_path / "sports-results.sqlite3")
+    first = record_event_result(connection, _result())
+    replay = record_event_result(connection, _result())
+    correction = record_event_result(connection, _result(
+        score_a=104, score_b=98, outcome="a",
+        observed_at="2026-12-10T02:30:00Z",
+    ))
+
+    assert first["inserted"] is True
+    assert replay["inserted"] is False
+    assert replay["result_id"] == first["result_id"]
+    assert correction["inserted"] is True
+    results = list_event_results(connection, "nba-game-1")
+    assert len(results) == 2
+    assert {item["score_a"] for item in results} == {104, 105}
+    report = result_coverage_report(connection)
+    assert report["event_count"] == 1
+    assert report["observation_count"] == 2
+    assert report["score_variant_event_count"] == 1
+    connection.close()
+
+
+def test_event_result_ledger_rejects_inconsistent_score_outcomes(tmp_path):
+    connection = connect(tmp_path / "sports-results-invalid.sqlite3")
+    with pytest.raises(ValueError, match="does not match"):
+        record_event_result(connection, _result(outcome="b"))
+    connection.close()
+
+
+def test_recent_event_observation_list_returns_latest_row_per_event(tmp_path):
+    connection = connect(tmp_path / "sports-results-observations.sqlite3")
+    record_event(connection, _event("2026-12-08T16:00:00Z"))
+    record_event(connection, _event("2026-12-08T17:00:00Z"))
+    events = list_recent_event_observations(
+        connection, "2026-12-08T00:00:00Z", limit=10,
+    )
+    assert len(events) == 1
+    assert events[0]["observed_at"] == "2026-12-08T17:00:00Z"
+    assert events[0]["event"]["event_id"] == "nba-game-1"
+    connection.close()
