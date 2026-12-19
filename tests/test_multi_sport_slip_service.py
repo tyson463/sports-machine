@@ -819,3 +819,41 @@ def test_callers_cannot_lower_global_bookmaker_minimum(db, min_bookmakers):
             now=datetime(2026, 12, 9, 10, tzinfo=timezone.utc),
             min_bookmakers=min_bookmakers,
         )
+
+
+def test_high_confidence_market_side_is_not_hidden_by_higher_edge_audit_side(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for bookmaker in ("book_a", "book_b", "book_c"):
+        seed(
+            db, now, event_id="dc-confidence-fallback", sport="football",
+            competition="eng_premier_league", a="Home", b="Away",
+            market="1x2",
+            outcomes=[
+                ("Home", 2.2222222222, None),
+                ("Draw", 2.8571428571, None),
+                ("Away", 5.0, None),
+            ],
+            bookmakers=(bookmaker,),
+        )
+        seed(
+            db, now, event_id="dc-confidence-fallback", sport="football",
+            competition="eng_premier_league", a="Home", b="Away",
+            market="double_chance",
+            outcomes=[
+                ("1X", 1.3, None),
+                ("12", 1.7, None),
+                ("X2", 1.9, None),
+            ],
+            bookmakers=(bookmaker,),
+        )
+
+    result = build_multi_sport_slips(
+        db, now=now, sports=["football"], allowed_markets=["double_chance"]
+    )
+    candidate = result["candidate_pool"][0]
+    # 12 has the largest raw edge but is below the 68% football floor.
+    # The 1X side still has a positive edge and clears the production floor.
+    assert candidate["selection"] == "Home or Draw"
+    assert candidate["market_consensus_probability"] >= 0.68
+    assert candidate["market_price_edge"] >= 0.02
+    assert candidate["slip_eligible"] is True
