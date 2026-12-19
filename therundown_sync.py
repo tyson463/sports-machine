@@ -314,13 +314,20 @@ def _load_usage(path, now):
     except (OSError, ValueError):
         data = {}
     if data.get("day") != day:
-        data = {"day": day, "daily_datapoints": 0, "monthly_datapoints": data.get("monthly_datapoints", 0), "month": month}
+        data = {
+            "day": day,
+            "daily_datapoints": 0,
+            "monthly_datapoints": data.get("monthly_datapoints", 0),
+            "month": month,
+            "secondary_rotation_index": data.get("secondary_rotation_index", 0),
+        }
     if data.get("month") != month:
         data["month"] = month
         data["monthly_datapoints"] = 0
     data.setdefault("daily_datapoints", 0)
     data.setdefault("monthly_datapoints", 0)
     data.setdefault("requests", 0)
+    data.setdefault("secondary_rotation_index", 0)
     return data
 
 
@@ -848,23 +855,59 @@ def _core_sport_for_slot(slot):
     return CORE_FIXED_SPORT_IDS[int(slot) % len(CORE_FIXED_SPORT_IDS)]
 
 
-def sync_core_set(*, sync_fn=None, now=None):
-    """Refresh the four code-target sports on every 15-minute core cycle.
+def sync_core_set(*, sync_fn=None, now=None, usage_path=None):
+    """Refresh the five core snapshots plus one quota-guarded rotating league.
 
-    NBA and NHL request two upcoming moneyline fixtures; ATP, WTA and Bundesliga request one each.
-    A 15-minute cadence keeps TheRundown's five-minute delayed quotes inside
-    the 15-minute slip freshness limit while remaining inside free-tier quotas.
-    PinnFeed remains an additional football/tennis source. Each event-level
-    request uses TheRundown's non-billable schedule and its own Free quota guard.
+    The five core snapshots keep NBA, NHL, ATP, WTA and Bundesliga fresh on
+    every 15-minute cycle. One additional competition rotates through the
+    remaining registered sports and leagues. It uses only the winner market
+    and at most two fixtures; the existing daily/monthly preflight may skip
+    it when the Free-plan budget is tight. Core snapshots always run first.
     """
     sync_fn = sync_fn or sync
+    effective_now = now or datetime.now(timezone.utc)
+    effective_usage_path = usage_path or os.getenv("THERUNDOWN_USAGE_FILE", "therundown_usage.json")
+
+    def run_snapshot(**kwargs):
+        if now is not None:
+            kwargs["now"] = now
+        if usage_path is not None:
+            kwargs["usage_path"] = usage_path
+        return dict(sync_fn(**kwargs))
+
     snapshots = []
     for sport_id, market_ids, max_events in CORE_SNAPSHOT_CONFIG:
-        snapshots.append(dict(sync_fn(
+        snapshots.append(run_snapshot(
             sport_id=sport_id,
             market_ids=list(market_ids),
             max_events=max_events,
-        )))
+        ))
+
+    secondary_count = max(0, len(SPORT_ROTATION) - CORE_ROTATION_COUNT)
+    secondary_rotation_index = 0
+    secondary_snapshot = None
+    secondary_row = None
+    if secondary_count:
+        usage = _load_usage(effective_usage_path, effective_now)
+        secondary_rotation_index = int(
+            usage.get("secondary_rotation_index", 0) or 0
+        ) % secondary_count
+        secondary_slot = CORE_ROTATION_COUNT + secondary_rotation_index
+        secondary_row = SPORT_ROTATION[secondary_slot]
+        secondary_snapshot = run_snapshot(
+            run_number=secondary_slot,
+            market_ids=["1"],
+            max_events=2,
+        )
+        snapshots.append(secondary_snapshot)
+
+        # Keep a separate pointer: the core snapshots intentionally update
+        # next_rotation_index, but must not reset the secondary league cycle.
+        usage = _load_usage(effective_usage_path, effective_now)
+        usage["secondary_rotation_index"] = (secondary_rotation_index + 1) % secondary_count
+        usage["secondary_last_sport_id"] = secondary_row[0]
+        usage["secondary_last_attempt_at"] = effective_now.isoformat()
+        _write_usage(effective_usage_path, usage)
 
     sum_keys = (
         "sports_checked", "requests_made", "data_points_billed",
@@ -898,14 +941,30 @@ def sync_core_set(*, sync_fn=None, now=None):
     else:
         status = "provider_error"
 
+    core_rows = [
+        next(row for row in SPORT_ROTATION if row[0] == sport_id)
+        for sport_id, _, _ in CORE_SNAPSHOT_CONFIG
+    ]
+    rows = core_rows + ([secondary_row] if secondary_row else [])
     aggregate.update({
         "provider": PROVIDER,
         "status": status,
-        "sport": "basketball,ice_hockey,tennis,football",
-        "competition": "NBA,NHL,ATP Tour,WTA Tour,Bundesliga",
-        "sport_ids": list(CORE_FIXED_SPORT_IDS),
-        "rotation_slot": (now or datetime.now(timezone.utc)).strftime("%Y%m%d%H%M"),
-        "sports_considered": 4,
+        "sport": ",".join(sorted({row[1] for row in rows})),
+        "competition": ",".join(row[3] for row in rows),
+        "sport_ids": [row[0] for row in rows],
+        "sports_considered": len({row[1] for row in rows}),
+        "competitions_considered": len(rows),
+        "registered_competitions_available": len(SPORT_ROTATION),
+        "core_snapshot_count": len(CORE_SNAPSHOT_CONFIG),
+        "secondary_snapshot_attempted": secondary_snapshot is not None,
+        "secondary_sport_id": secondary_row[0] if secondary_row else None,
+        "secondary_competition_id": secondary_row[2] if secondary_row else None,
+        "secondary_status": secondary_snapshot.get("status") if secondary_snapshot else None,
+        "secondary_rotation_index_before": secondary_rotation_index,
+        "secondary_rotation_index_after": (
+            (secondary_rotation_index + 1) % secondary_count if secondary_count else None
+        ),
+        "rotation_slot": effective_now.strftime("%Y%m%d%H%M"),
         "snapshots": snapshots,
         "bookmakers_received": sorted({
             name for snapshot in snapshots
