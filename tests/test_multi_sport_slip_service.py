@@ -770,7 +770,7 @@ def test_three_raw_bookmakers_require_complete_outcomes_from_each(db):
     assert result["candidate_pool"] == []
 
 
-def test_lower_probability_side_is_retained_when_it_has_the_only_positive_price_edge(db):
+def test_lower_probability_side_is_retained_when_it_has_the_better_price_edge(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     event_id = "underdog-value-side"
     observed = now.isoformat()
