@@ -266,3 +266,95 @@ def test_event_intelligence_rejects_invalid_offsets():
 def test_event_intelligence_rejects_naive_or_invalid_as_of_timestamps():
     assert client.get("/sports/intelligence/events?as_of=not-a-date").status_code == 422
     assert client.get("/sports/intelligence/events?as_of=2026-12-19T10:00:00").status_code == 422
+
+
+def _api_result(event_id="nba-api-1"):
+    return {
+        "event_id": event_id,
+        "competition_id": "nba",
+        "sport": "basketball",
+        "provider": "espn",
+        "provider_event_id": "espn-api-result-1",
+        "start_time": "2026-12-09T19:00:00Z",
+        "participant_a": "Boston",
+        "participant_b": "New York",
+        "score_a": 108,
+        "score_b": 101,
+        "outcome": "a",
+        "match_method": "canonical_event_id",
+        "observed_at": "2026-12-10T02:00:00Z",
+        "source_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+    }
+
+
+def test_result_ingestion_requires_auth_and_known_event(tmp_path, monkeypatch):
+    path = tmp_path / "result-ingest.sqlite3"
+    seed = _seed_database(path)
+    seed.close()
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "result-secret")
+
+    payload = {"results": [_api_result()]}
+    assert client.post("/sports/data/ingest/results", json=payload).status_code == 401
+    assert client.post(
+        "/sports/data/ingest/results", json=payload,
+        headers={"Authorization": "Bearer wrong"},
+    ).status_code == 401
+
+    response = client.post(
+        "/sports/data/ingest/results", json=payload,
+        headers={"Authorization": "Bearer result-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["inserted"] == 1
+    replay = client.post(
+        "/sports/data/ingest/results", json=payload,
+        headers={"Authorization": "Bearer result-secret"},
+    )
+    assert replay.status_code == 200
+    assert replay.json()["replayed"] == 1
+
+    unknown = client.post(
+        "/sports/data/ingest/results",
+        json={"results": [_api_result("unknown-event")]},
+        headers={"Authorization": "Bearer result-secret"},
+    )
+    assert unknown.status_code == 422
+    assert client.get("/sports/data/results/coverage").json()["event_count"] == 1
+    detail = client.get("/sports/data/results/nba-api-1")
+    assert detail.status_code == 200
+    assert detail.json()["results"][0]["score_a"] == 108
+
+
+def test_result_candidate_api_returns_recent_completed_fixture_candidates(tmp_path, monkeypatch):
+    path = tmp_path / "result-candidates.sqlite3"
+    connection = connect(path)
+    now = datetime.now(timezone.utc)
+    start = (now - timedelta(hours=2)).isoformat()
+    record_event(connection, {
+        "event_id": "recent-score-candidate",
+        "competition_id": "nba",
+        "sport": "basketball",
+        "start_time": start,
+        "participant_a": "Boston",
+        "participant_b": "New York",
+        "status": "scheduled",
+        "provider": "moviodds",
+        "source_observed_at": (now - timedelta(hours=3)).isoformat(),
+    })
+    connection.close()
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(path))
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "candidate-secret")
+
+    assert client.get("/sports/data/results/candidates").status_code == 401
+    response = client.get(
+        "/sports/data/results/candidates?days_back=3&limit=100",
+        headers={"Authorization": "Bearer candidate-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["total_events"] == 1
+    assert response.json()["events"][0]["event_id"] == "recent-score-candidate"
+    assert client.get(
+        "/sports/data/results/candidates?days_back=4",
+        headers={"Authorization": "Bearer candidate-secret"},
+    ).status_code == 422
