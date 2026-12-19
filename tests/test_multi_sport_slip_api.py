@@ -3,6 +3,7 @@ import json
 import inspect
 
 import pytest
+from fastapi.testclient import TestClient
 
 import main
 from sports_market_store import connect
@@ -318,6 +319,7 @@ def test_slip_api_defaults_enforce_fifteen_minute_quote_freshness():
         main.premium_automatic_slips,
     ):
         assert inspect.signature(endpoint).parameters["max_quote_age_minutes"].default == 15
+        assert inspect.signature(endpoint).parameters["max_combined_odds"].default == 20.0
 
 
 def test_internal_and_public_full_slip_feed_blocks_unvalidated_model_outputs(monkeypatch, tmp_path):
@@ -384,3 +386,13 @@ def test_slip_model_gate_accepts_only_registry_validated_independent_probabiliti
         }],
     }
     assert main._slip_has_validated_independent_model(slip) is True
+
+
+
+def test_public_automatic_slip_http_route_is_registered_and_returns_preview(monkeypatch):
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(":memory:"))
+    response = TestClient(main.app).get("/slips/automatic?preview=true")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["preview"] is True
+    assert payload["premium_access_required_for_full_feed"] is True
