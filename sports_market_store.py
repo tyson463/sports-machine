@@ -382,6 +382,35 @@ def list_event_results(connection, event_id=None, limit=1000):
     return results
 
 
+
+def list_event_results_for_competitions(connection, competitions, limit_per_competition=5000):
+    """Load result history independently for each requested sport/competition.
+
+    A global newest-N query lets high-volume competitions crowd out smaller
+    leagues. This scoped loader gives each requested competition its own
+    history budget so prediction coverage is not determined by global volume.
+    """
+    if not isinstance(limit_per_competition, int) or isinstance(limit_per_competition, bool) or not 1 <= limit_per_competition <= 5000:
+        raise ValueError("limit_per_competition must be an integer between 1 and 5000")
+    normalized = sorted({
+        (str(sport or "").strip().lower(), str(competition or "").strip().lower())
+        for sport, competition in competitions
+        if str(sport or "").strip() and str(competition or "").strip()
+    })
+    results = []
+    for sport, competition in normalized:
+        rows = connection.execute("""
+            SELECT * FROM sport_event_results
+            WHERE sport = ? AND competition_id = ?
+            ORDER BY start_time DESC, observed_at DESC, id DESC
+            LIMIT ?
+        """, (sport, competition, limit_per_competition)).fetchall()
+        for row in rows:
+            item = dict(row)
+            item["payload"] = json.loads(item.pop("payload_json"))
+            results.append(item)
+    return results
+
 def result_coverage_report(connection):
     """Summarize matched final scores and surface conflicting score variants."""
     rows = connection.execute("""
