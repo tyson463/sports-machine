@@ -114,13 +114,17 @@ def match_score_event(score_event, local_events, competition_id, sport):
     if home_score < 0 or away_score < 0:
         return None
 
-    try:
-        exact_id = canonical_event_id(sport, competition_id, home, away, kickoff.isoformat())
-    except ValueError:
-        exact_id = None
+    canonical_ids = set()
+    for first, second in ((home, away), (away, home)):
+        try:
+            canonical_ids.add(
+                canonical_event_id(sport, competition_id, first, second, kickoff.isoformat())
+            )
+        except ValueError:
+            continue
     by_id = [
         item for item in local_events
-        if item.get("event_id") == exact_id
+        if item.get("event_id") in canonical_ids
         and item.get("competition_id") == competition_id
     ]
     if len(by_id) == 1:
