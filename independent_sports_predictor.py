@@ -132,13 +132,14 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES):
     draw_rate = draws / completed
     # Empirical draw frequency is competition-specific and based only on
     # prior results. No draw probability is fabricated for no-draw sports.
-    draw_probability = draw_rate
+    draw_probability = draw_rate if sport == "football" else 0.0
     remaining = 1.0 - draw_probability
     probabilities = {
         "participant_a": round(remaining * expected_a, 6),
-        "draw": round(draw_probability, 6),
         "participant_b": round(remaining * (1.0 - expected_a), 6),
     }
+    if sport == "football":
+        probabilities["draw"] = round(draw_probability, 6)
     pick_key = max(probabilities, key=probabilities.get)
     return {
         "status": "prediction_available",
