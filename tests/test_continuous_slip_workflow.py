@@ -31,7 +31,7 @@ def test_continuous_builder_captures_event_intelligence_without_blocking_slips()
     )[1].split("\n      - name:", 1)[0]
     assert "continue-on-error: true" in step
     assert "/sports/intelligence/events?" in step
-    assert "max_quote_age_minutes=15" in step
+    assert '"max_quote_age_minutes": 15' in step
     assert "sports_event_intelligence.json" in workflow
     assert workflow.index("Capture event-level market intelligence") > workflow.index(
         "Capture production quote-provider diagnostics for generated fixtures"
