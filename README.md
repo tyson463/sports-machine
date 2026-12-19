@@ -83,6 +83,10 @@ uvicorn main:app --reload
 - `GET /sports/intelligence/events/{event_id}` — inspect one event's market intelligence and data-quality diagnostics
 
 
+## Provider coverage rotation
+
+The scheduled TheRundown refresh runs five core snapshots (NBA, NHL, ATP, WTA and Bundesliga) every 15 minutes, then attempts one additional registered competition from a persisted secondary rotation. Secondary snapshots use the winner market and at most two fixtures. The existing daily and monthly Free-plan preflight can skip a secondary snapshot when quota is tight; it never bypasses the provider budget. Across cycles, the rotation visits the other registered competitions rather than permanently ignoring them. MoviOdds remains the separate all-sports board feed.
+
 ## Event-level market intelligence
 
 The event-intelligence endpoints are descriptive market analysis, not a prediction engine. They report the latest event source, fresh/stale quote counts, complete bookmaker snapshots, best available prices, best-price advantage versus the median, and recent movement by bookmaker. No-vig probabilities are shown only when the outcome structure is safely normalizable and at least two complete bookmakers are available.
