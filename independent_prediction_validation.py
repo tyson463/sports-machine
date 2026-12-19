@@ -171,7 +171,10 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
             "competition_id": competition, "start_time": row["start_time"],
             "participant_a": row["participant_a"], "participant_b": row["participant_b"],
         }
-        prediction = predict_event(event, prior, min_team_matches=min_team_matches)
+        prediction = predict_event(
+            event, prior, min_team_matches=min_team_matches,
+            prepared_history=history,
+        )
         if prediction.get("status") != "prediction_available":
             skipped[prediction.get("reason", "prediction_unavailable")] += 1
             continue
@@ -309,6 +312,7 @@ def evaluate_football_totals_walk_forward_many(
             prediction = predict_football_total_goals(
                 event, prior, line=line, min_team_matches=min_team_matches,
                 min_competition_results=min_competition_results,
+                prepared_history=history,
             )
             if prediction.get("status") != "prediction_available":
                 skipped[prediction.get("reason", "prediction_unavailable")] += 1
