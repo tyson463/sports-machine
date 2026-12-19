@@ -87,12 +87,13 @@ uvicorn main:app --reload
 
 The event-intelligence endpoints are descriptive market analysis, not a prediction engine. They report the latest event source, fresh/stale quote counts, complete bookmaker snapshots, best available prices, best-price advantage versus the median, and recent movement by bookmaker. No-vig probabilities are shown only when the outcome structure is safely normalizable and at least two complete bookmakers are available.
 
-Overlapping double-chance markets, push-prone integer totals, incomplete outcome sets, stale quotes, and unsupported settlement structures are not presented as calibrated probabilities. The API keeps the best raw quote distinct from the best price among complete bookmaker snapshots; its leave-one-book-out reference edge is explicitly market-derived, not an independent forecast. The response always identifies the prediction status as unavailable/unvalidated until a model is registered and passes chronological out-of-sample validation.
+Overlapping double-chance markets, push-prone integer totals, incomplete outcome sets, stale quotes, and unsupported settlement structures are not presented as calibrated probabilities. The API keeps the best raw quote distinct from the best price among complete bookmaker snapshots; its leave-one-book-out reference edge is explicitly market-derived, not an independent forecast. The response always identifies the prediction status as unavailable/unvalidated until a model is registered and passes chronological out-of-sample validation. Event listings use round-robin sport ordering and stable as_of pagination; the builder fetches every available page rather than silently truncating the intelligence report to its first 25 events.
 
 Example:
 
 ```text
-GET /sports/intelligence/events?sport=football&horizon_hours=72&max_quote_age_minutes=15&limit=50
+GET /sports/intelligence/events?horizon_hours=72&max_quote_age_minutes=15&limit=100&offset=0
+GET /sports/intelligence/events?horizon_hours=72&max_quote_age_minutes=15&limit=100&offset=100&as_of=<first-page-generated_at>
 GET /sports/intelligence/events/{event_id}
 ```
 
