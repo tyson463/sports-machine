@@ -313,12 +313,14 @@ def test_sync_skips_without_key_and_does_not_request():
     assert report["requests_made"] == 0
 
 
-def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
+def test_sync_core_set_refreshes_core_sports_and_one_rotating_secondary_competition(tmp_path):
     calls = []
 
     def fake_sync(**kwargs):
         calls.append(kwargs)
-        sport_id = kwargs["sport_id"]
+        sport_id = kwargs.get("sport_id")
+        if sport_id is None:
+            sport_id = SPORT_ROTATION[kwargs["run_number"]][0]
         if sport_id == 38:
             return {
                 "status": "no_events",
@@ -341,7 +343,7 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
             }
         events = 2 if sport_id in (4, 6) else (0 if sport_id == 38 else 1)
         quotes_per_event = 6
-        points_per_event = 8 if sport_id in (4, 6) else (6 if sport_id in (38, 39) else (8 if sport_id == 13 else 0))
+        points_per_event = 8 if sport_id in (4, 6, 11) else (6 if sport_id in (38, 39) else (8 if sport_id == 13 else 0))
         quotes = quotes_per_event * events
         points = points_per_event * events
         return {
@@ -364,24 +366,38 @@ def test_sync_core_set_refreshes_all_four_target_sports_every_cycle():
             "daily_budget": 20_000,
         }
 
-    report = sync_core_set(sync_fn=fake_sync, now=NOW)
-    assert calls == [
-        {"sport_id": 4, "market_ids": ["1"], "max_events": 6},
-        {"sport_id": 6, "market_ids": ["1"], "max_events": 6},
-        {"sport_id": 38, "market_ids": ["1"], "max_events": 3},
-        {"sport_id": 39, "market_ids": ["1"], "max_events": 3},
-        {"sport_id": 13, "market_ids": ["3"], "max_events": 3},
-    ]
+    usage_path = tmp_path / "usage.json"
+    usage_path.write_text(json.dumps({
+        "day": NOW.date().isoformat(),
+        "month": NOW.strftime("%Y-%m"),
+        "daily_datapoints": 0,
+        "monthly_datapoints": 0,
+        "secondary_rotation_index": 0,
+    }))
+    report = sync_core_set(sync_fn=fake_sync, now=NOW, usage_path=usage_path)
+    assert [call.get("sport_id") for call in calls[:5]] == [4, 6, 38, 39, 13]
+    assert calls[5]["run_number"] == CORE_ROTATION_COUNT
+    assert calls[5]["market_ids"] == ["1"]
+    assert calls[5]["max_events"] == 2
+    assert calls[5]["usage_path"] == str(usage_path)
+    assert report["secondary_sport_id"] == 11
+    assert report["secondary_competition_id"] == "eng_premier_league"
+    assert report["secondary_rotation_index_before"] == 0
+    assert report["secondary_rotation_index_after"] == 1
+    assert json.loads(usage_path.read_text())["secondary_rotation_index"] == 1
     assert report["status"] == "ingested"
-    assert report["sport_ids"] == [4, 6, 38, 39, 13]
-    assert report["sport"] == "basketball,ice_hockey,tennis,football"
+    assert report["sport_ids"] == [4, 6, 38, 39, 13, 11]
+    assert report["sport"] == "basketball,football,ice_hockey,tennis"
+    assert report["competitions_considered"] == 6
+    assert report["registered_competitions_available"] == len(SPORT_ROTATION)
     assert report["competition"] == "NBA,NHL,ATP Tour,WTA Tour,Bundesliga"
-    assert report["events_received"] == 6
-    assert report["quotes_received"] == 36
-    assert report["data_points_billed"] == 46
+    assert report["events_received"] == 7
+    assert report["quotes_received"] == 42
+    assert report["data_points_billed"] == 54
     assert report["market_ids_used"] == ["1", "3"]
     assert report["sports_considered"] == 4
-    assert len(report["snapshots"]) == 5
+    assert report["core_snapshot_count"] == 5
+    assert len(report["snapshots"]) == 6
     assert report["daily_budget"] == 20_000
     assert report["monthly_budget"] == 200_000
     assert report["booking_code_attempts"] == 0
@@ -410,8 +426,8 @@ def test_sync_core_set_reports_quota_block_without_claiming_ingestion():
             "daily_budget": 20_000,
         }
 
-    report = sync_core_set(sync_fn=fake_sync, now=NOW)
-    assert len(calls) == 5
+    report = sync_core_set(sync_fn=fake_sync, now=NOW, usage_path=tmp_path / "usage.json")
+    assert len(calls) == 6
     assert report["status"] == "quota_budget_reached"
     assert report["data_points_billed"] == 0
     assert report["quotes_received"] == 0
@@ -609,3 +625,49 @@ def test_nba_sync_uses_next_scheduled_season_variant_date():
     assert len(calls) == 3
     client.close()
     connection.close()
+
+
+def test_secondary_rotation_pointer_survives_daily_usage_reset(tmp_path):
+    from therundown_sync import _load_usage
+    usage_path = tmp_path / "usage.json"
+    usage_path.write_text(json.dumps({
+        "day": "2026-12-18",
+        "month": "2026-12",
+        "daily_datapoints": 900,
+        "monthly_datapoints": 8000,
+        "secondary_rotation_index": 7,
+    }))
+    usage = _load_usage(str(usage_path), NOW)
+    assert usage["daily_datapoints"] == 0
+    assert usage["monthly_datapoints"] == 8000
+    assert usage["secondary_rotation_index"] == 7
+
+
+def test_secondary_rotation_advances_after_quota_block(tmp_path):
+    calls = []
+    def fake_sync(**kwargs):
+        calls.append(kwargs)
+        sport_id = kwargs.get("sport_id")
+        if sport_id is None:
+            sport_id = SPORT_ROTATION[kwargs["run_number"]][0]
+        row = next(row for row in SPORT_ROTATION if row[0] == sport_id)
+        return {
+            "status": "quota_budget_reached" if "run_number" in kwargs else "ingested",
+            "sport_id": sport_id, "sport": row[1], "competition": row[3],
+            "sports_checked": 1, "requests_made": 1, "data_points_billed": 0,
+            "estimated_datapoints": 24, "events_seen": 0, "events_received": 0,
+            "events_inserted": 0, "quotes_received": 0, "quotes_inserted": 0,
+            "rejected_quotes": 0, "bookmakers_received": [], "market_ids_used": [],
+            "daily_datapoints_before": 0, "monthly_datapoints_before": 0,
+            "daily_budget": 20000,
+        }
+    usage_path = tmp_path / "usage.json"
+    usage_path.write_text(json.dumps({
+        "day": NOW.date().isoformat(), "month": NOW.strftime("%Y-%m"),
+        "daily_datapoints": 0, "monthly_datapoints": 0,
+        "secondary_rotation_index": 3,
+    }))
+    report = sync_core_set(sync_fn=fake_sync, now=NOW, usage_path=usage_path)
+    assert report["status"] == "partial_quota_budget"
+    assert report["secondary_sport_id"] == SPORT_ROTATION[CORE_ROTATION_COUNT + 3][0]
+    assert json.loads(usage_path.read_text())["secondary_rotation_index"] == 4
