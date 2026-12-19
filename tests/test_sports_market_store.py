@@ -11,6 +11,7 @@ from sports_market_store import (
     list_event_results,
     result_coverage_report,
     list_recent_event_observations,
+    list_recent_event_observations_for_competitions,
     list_event_results_for_competitions,
 )
 
@@ -612,3 +613,41 @@ def test_recent_event_observation_list_returns_latest_row_per_event(tmp_path):
     assert events[0]["observed_at"] == "2026-12-08T17:00:00+00:00"
     assert events[0]["event"]["event_id"] == "nba-game-1"
     connection.close()
+
+
+
+def test_upcoming_event_observations_are_capped_per_competition(tmp_path):
+    connection = connect(tmp_path / "competition-events.sqlite3")
+    try:
+        for competition, sport, prefix in (
+            ("nba", "basketball", "nba"),
+            ("wnba", "basketball", "wnba"),
+        ):
+            for index in range(3):
+                event = _event(f"2026-12-08T16:{index:02d}:00Z")
+                event.update({
+                    "event_id": f"{prefix}-game-{index}",
+                    "competition_id": competition,
+                    "sport": sport,
+                })
+                record_event(connection, event)
+        rows = list_recent_event_observations_for_competitions(
+            connection, "2026-12-08T00:00:00Z", limit_per_competition=2
+        )
+        counts = {}
+        for row in rows:
+            counts[row["competition_id"]] = counts.get(row["competition_id"], 0) + 1
+        assert counts == {"nba": 2, "wnba": 2}
+    finally:
+        connection.close()
+
+
+def test_upcoming_event_competition_loader_rejects_invalid_limit(tmp_path):
+    connection = connect(tmp_path / "competition-events-limit.sqlite3")
+    try:
+        with pytest.raises(ValueError, match="limit"):
+            list_recent_event_observations_for_competitions(
+                connection, "2026-12-08T00:00:00Z", limit_per_competition=True
+            )
+    finally:
+        connection.close()

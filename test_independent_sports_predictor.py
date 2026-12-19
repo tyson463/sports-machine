@@ -52,6 +52,19 @@ class IndependentSportsPredictorTests(unittest.TestCase):
         self.assertFalse(first["market_quotes_used"])
         self.assertEqual(first["probability_source"], "historical_results_only")
 
+    def test_no_draw_sports_return_only_two_outcomes(self):
+        result = predict_event(self.event, self.results)
+        self.assertEqual(result["status"], "prediction_available")
+        self.assertNotIn("draw", result["probabilities"])
+        self.assertAlmostEqual(sum(result["probabilities"].values()), 1.0, places=5)
+
+    def test_tied_scores_are_excluded_from_no_draw_sport_history(self):
+        tied = dict(self.results[0], event_id="tied-basketball", score_a=100, score_b=100)
+        result = predict_event(self.event, self.results + [tied])
+        baseline = predict_event(self.event, self.results)
+        self.assertEqual(result["historical_events"], baseline["historical_events"])
+        self.assertEqual(result["probabilities"], baseline["probabilities"])
+
     def test_future_results_are_excluded(self):
         future = dict(self.results[0], event_id="future-result",
                       start_time=(self.kickoff + timedelta(days=1)).isoformat(),
