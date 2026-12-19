@@ -961,3 +961,56 @@ def test_market_candidate_gets_odds_free_elo_probability_but_stays_unvalidated(d
     assert candidate["model_validation_status"] == "not_validated"
     assert candidate["slip_eligible"] is False
     assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
+
+
+def test_football_totals_candidate_gets_odds_free_poisson_probability_but_stays_unvalidated(db):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(20):
+        if index < 10:
+            participant_a, participant_b = "Home FC", f"Opponent {index}"
+            score_a, score_b = 3, 1
+        else:
+            participant_a, participant_b = f"Opponent {index}", "Away FC"
+            score_a, score_b = 2, 1
+        start = now - timedelta(days=20 - index)
+        record_event_result(db, {
+            "event_id": f"football-history-{index}",
+            "competition_id": "eng_premier_league",
+            "sport": "football",
+            "provider": "espn",
+            "provider_event_id": f"espn-football-{index}",
+            "start_time": start.isoformat(),
+            "participant_a": participant_a,
+            "participant_b": participant_b,
+            "score_a": score_a,
+            "score_b": score_b,
+            "outcome": "a",
+            "match_method": "canonical_event_id",
+            "observed_at": start.isoformat(),
+            "source_url": "https://espn.example/scores",
+        })
+
+    seed(
+        db, now, event_id="epl-upcoming-totals", sport="football",
+        competition="eng_premier_league", a="Home FC", b="Away FC",
+        market="totals",
+        outcomes=[("Over", 1.80, 2.5), ("Under", 2.00, 2.5)],
+    )
+
+    result = build_multi_sport_slips(db, now=now, sports=["football"])
+    candidate = next(
+        item for item in result["candidate_pool"]
+        if item["event_id"] == "epl-upcoming-totals"
+    )
+
+    assert candidate["model_prediction_status"] == "prediction_available"
+    assert candidate["probability_source"] == "independent_model"
+    assert candidate["model_version"] == "football_poisson_totals_v1"
+    assert candidate["model_historical_events"] == 20
+    assert 0 < candidate["model_probability"] < 1
+    assert candidate["model_price_edge"] == pytest.approx(
+        candidate["model_probability"] * candidate["odds"] - 1.0
+    )
+    assert candidate["model_validation_status"] == "not_validated"
+    assert candidate["slip_eligible"] is False
+    assert "no_validated_independent_model" in candidate["slip_exclusion_reasons"]
