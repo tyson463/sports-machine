@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import math
 
 from event_identity import _team_key
+from match_intelligence import build_match_intelligence
 
 DEFAULT_RATING = 1500.0
 ELO_K = 24.0
@@ -270,6 +271,7 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES, prepared
             history, sport, team_a, team_b,
             rating_a=ratings[team_a_key], rating_b=ratings[team_b_key],
         ),
+        "match_intelligence": build_match_intelligence(history, event),
         "probabilities": probabilities,
         "predicted_outcome": {
             "participant_a": team_a,
