@@ -95,6 +95,7 @@ jobs:
               url = base + "/sports/predictions/validation?" + urlencode({
                   "competition_id": competition_id,
                   "limit_per_competition": 5000,
+                  "include_football_totals": "false",
               })
               try:
                   item = fetch_json(url, timeout=600, attempts=1)
@@ -118,6 +119,28 @@ jobs:
               save_checkpoint()
               print(json.dumps({"event": "competition_finished", "index": index, "total": len(competitions), "competition_id": competition_id, "reports_completed": len(report["reports"]), "errors": len(report["errors"])}), flush=True)
               time.sleep(0.25)
+
+          # Football totals are evaluated once across the football archive,
+          # not redundantly for every sport/competition request.
+          print(json.dumps({"event": "football_totals_started"}), flush=True)
+          totals_url = base + "/sports/predictions/validation?" + urlencode({
+              "sport": "football",
+              "limit_per_competition": 5000,
+              "include_football_totals": "true",
+          })
+          try:
+              totals_item = fetch_json(totals_url, timeout=600, attempts=1)
+              report["football_totals"] = {
+                  "results_loaded": totals_item.get("results_loaded"),
+                  "football_totals_over_2_5": totals_item.get("football_totals_over_2_5"),
+                  "football_totals_by_line": totals_item.get("football_totals_by_line"),
+              }
+          except Exception as error:
+              report["errors"].append({
+                  "competition_id": "__football_totals__",
+                  "error": type(error).__name__ + ": " + str(error)[:240],
+              })
+          save_checkpoint()
 
           report["status"] = "partial" if report["errors"] else "completed"
           save_checkpoint()
