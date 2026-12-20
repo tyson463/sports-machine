@@ -829,7 +829,7 @@ jobs:
           SLIPS_JSON: automatic_multi_sport_internal.json
           DAILY_SLIP_QUEUE_ENABLED: "true"
           DAILY_SLIP_QUEUE_JSON: daily_slip_queue.json
-          REBUILD_DAILY_QUEUE: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true }}
+          REBUILD_DAILY_QUEUE: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true) }}
           TELEGRAM_DELIVERY_REPORT: multisport_booking_delivery.json
           TELEGRAM_PUBLISHED_LEDGER: telegram_published_slips.json
           GITHUB_RUN_ID: ${{ github.run_id }}
