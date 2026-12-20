@@ -217,3 +217,48 @@ def test_prepared_history_matches_raw_history_for_both_predictors():
     assert predict_event(elo_event, basketball) == predict_event(
         elo_event, basketball, prepared_history=elo_history
     )
+
+def test_incremental_prior_history_matches_cutoff_deduplication_with_conflicts():
+    from collections import Counter, defaultdict
+    import independent_prediction_validation as validation
+
+    rows = [
+        {
+            "event_id": "one", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-01T12:00:00Z",
+            "participant_a": "A", "participant_b": "B", "score_a": 100, "score_b": 90,
+        },
+        {
+            "event_id": "one", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-01T12:00:00Z",
+            "participant_a": "A", "participant_b": "B", "score_a": 100, "score_b": 90,
+        },
+        {
+            "event_id": "two", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-02T12:00:00Z",
+            "participant_a": "C", "participant_b": "D", "score_a": 80, "score_b": 75,
+        },
+        {
+            "event_id": "two", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-03T12:00:00Z",
+            "participant_a": "C", "participant_b": "D", "score_a": 70, "score_b": 75,
+        },
+    ]
+    indexed = validation._index_prior_results(rows)
+    cursors, accumulated, versions = Counter(), defaultdict(list), defaultdict(dict)
+
+    before_conflict = _time("2026-01-02T18:00:00Z")
+    incremental = validation._prior_rows_for_event(
+        indexed, cursors, accumulated, versions, ("basketball", "nba"), before_conflict
+    )
+    assert incremental == _deduplicate_results(rows, before_conflict)
+    assert [item[0] for item in incremental] == [
+        _time("2026-01-01T12:00:00Z"), _time("2026-01-02T12:00:00Z")
+    ]
+
+    after_conflict = _time("2026-01-04T00:00:00Z")
+    incremental = validation._prior_rows_for_event(
+        indexed, cursors, accumulated, versions, ("basketball", "nba"), after_conflict
+    )
+    assert incremental == _deduplicate_results(rows, after_conflict)
+    assert [item[1] for item in incremental] == ["A", "B"]
