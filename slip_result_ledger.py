@@ -216,6 +216,11 @@ def get_slip_settlement(connection, slip_id):
             "market": leg["market"],
             "market_consensus_probability": probability,
             "probability_source": original_leg.get("probability_source"),
+            "selection_evidence_alignment": (
+                original_leg.get("selection_evidence_alignment")
+                if isinstance(original_leg.get("selection_evidence_alignment"), dict)
+                else None
+            ),
             "selection": leg["selection"],
             "odds": leg["odds"],
             "status": status,
@@ -268,6 +273,7 @@ def slip_ledger_report(connection, *, as_of=None, timezone_name="Africa/Nairobi"
     daily_counts = {"WON": 0, "LOST": 0, "PENDING": 0, "DISPUTED": 0, "VOID_REVIEW": 0}
     by_leg_count = {}
     by_market = {}
+    by_alignment = {}
     gross_return_units = 0.0
     net_units = 0.0
     for row in rows:
@@ -319,6 +325,28 @@ def slip_ledger_report(connection, *, as_of=None, timezone_name="Africa/Nairobi"
                     -math.log(clipped) if won else -math.log(1 - clipped)
                 )
 
+            alignment = leg.get("selection_evidence_alignment")
+            alignment_status = (
+                str(alignment.get("status") or "unknown")
+                if isinstance(alignment, dict) else "not_recorded"
+            )
+            alignment_key = (leg["sport"], leg["market"], alignment_status)
+            alignment_bucket = by_alignment.setdefault(alignment_key, {
+                "sport": leg["sport"],
+                "market": leg["market"],
+                "status": alignment_status,
+                "won": 0,
+                "lost": 0,
+                "settled_legs": 0,
+                "net_units": 0.0,
+                "gross_return_units": 0.0,
+            })
+            alignment_bucket["won" if won else "lost"] += 1
+            alignment_bucket["settled_legs"] += 1
+            gross_leg_return = float(leg["odds"]) if won else 0.0
+            alignment_bucket["gross_return_units"] += gross_leg_return
+            alignment_bucket["net_units"] += gross_leg_return - 1.0
+
     settled = counts["WON"] + counts["LOST"]
     leg_count_report = []
     for bucket in sorted(by_leg_count.values(), key=lambda item: item["leg_count"]):
@@ -330,6 +358,18 @@ def slip_ledger_report(connection, *, as_of=None, timezone_name="Africa/Nairobi"
             "gross_return_units": round(bucket["gross_return_units"], 6),
             "net_units": round(bucket["net_units"], 6),
             "comparison_status": "DESCRIPTIVE_ONLY_NO_SUPERIORITY_CLAIM",
+        })
+
+    alignment_report = []
+    for bucket in sorted(by_alignment.values(), key=lambda item: item["status"]):
+        sample = bucket["settled_legs"]
+        alignment_report.append({
+            **bucket,
+            "win_rate": bucket["won"] / sample if sample else None,
+            "roi_per_unit_stake": bucket["net_units"] / sample if sample else None,
+            "gross_return_units": round(bucket["gross_return_units"], 6),
+            "net_units": round(bucket["net_units"], 6),
+            "comparison_status": "DESCRIPTIVE_ONLY_REQUIRES_LARGER_WALK_FORWARD_SAMPLE",
         })
 
     market_report = []
@@ -394,6 +434,7 @@ def slip_ledger_report(connection, *, as_of=None, timezone_name="Africa/Nairobi"
         "roi_per_unit_stake": net_units / settled if settled else None,
         "performance_by_leg_count": leg_count_report,
         "performance_by_sport_competition_market": market_report,
+        "performance_by_selection_evidence_alignment": alignment_report,
         "note": (
             "Only fully verified WON and LOST slips enter slip hit-rate and ROI. "
             "ROI assumes one unit staked per settled slip and uses recorded decimal odds. "
