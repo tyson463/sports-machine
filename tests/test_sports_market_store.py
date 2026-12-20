@@ -327,6 +327,10 @@ def test_daily_slip_cap_prevents_repeated_fixtures_and_limits_total(tmp_path):
         assert second["daily_slate"]["generated_slips_today"] == 3
         assert second["daily_slate"]["remaining_generation_slots"] == 0
         assert second["daily_slate"]["generation_cap_reached"] is True
+        assert second["daily_slate"]["candidate_slips_before_daily_cap"] == 4
+        assert second["daily_slate"]["accepted_new_slips"] == 2
+        assert second["daily_slate"]["daily_cap_rejected_duplicate_signature_count"] == 1
+        assert second["daily_slate"]["daily_cap_rejected_generation_limit_count"] == 1
 
         record_slip_snapshot(connection, second)
         third = {
