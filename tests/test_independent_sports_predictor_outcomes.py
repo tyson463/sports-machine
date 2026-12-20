@@ -73,7 +73,7 @@ def test_recent_form_hidden_signal_surfaces_improving_team_without_changing_prob
         history.append({
             "event_id": f"form-{index}", "sport": "football", "competition_id": "eng_premier_league",
             "start_time": f"2026-11-{index + 1:02d}T12:00:00Z",
-            "participant_a": "A", "participant_b": f"Opponent {index}",
+            "participant_a": "A", "participant_b": ("B" if index == 9 else f"Opponent {index}"),
             "score_a": 2 if a_wins else 0, "score_b": 0 if a_wins else 2,
         })
     event = {
