@@ -755,6 +755,56 @@ def test_combination_search_cap_is_global_across_two_and_three_leg_combinations(
 
 
 
+
+def test_reuses_fixture_across_different_slips_but_not_within_a_slip(db, monkeypatch):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for event_id, sport, competition, a, b in (
+        ("reuse-nba-a", "basketball", "nba", "Boston A", "New York A"),
+        ("reuse-nba-b", "basketball", "nba", "Boston B", "New York B"),
+        ("reuse-atp", "tennis", "atp_tour", "Player A", "Player B"),
+    ):
+        market = "moneyline" if sport == "basketball" else "match_winner"
+        seed(
+            db, now, event_id=event_id, sport=sport, competition=competition,
+            a=a, b=b, market=market,
+            outcomes=[(a, 1.7, None), (b, 4.0, None)],
+        )
+
+    original_candidate = slip_service._candidate
+
+    def candidate_with_validated_model(*args, **kwargs):
+        candidates = original_candidate(*args, **kwargs)
+        items = candidates if isinstance(candidates, list) else [candidates]
+        for candidate in items:
+            if isinstance(candidate, dict):
+                candidate.update({
+                    "probability_source": "independent_model",
+                    "model_probability": 0.60,
+                    "model_price_edge": 0.03,
+                    "model_version": "test_independent_elo",
+                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                })
+        return candidates
+
+    monkeypatch.setattr(slip_service, "_candidate", candidate_with_validated_model)
+    monkeypatch.setattr(
+        slip_service, "get_validated_market_model",
+        lambda model_version, sport, competition, market: {
+            "status": "validated", "model_version": model_version,
+            "sport": sport, "competition": competition, "market": market,
+        },
+    )
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert len(result["slips"]) >= 2
+    event_sets = [{leg["event_id"] for leg in slip["legs"]} for slip in result["slips"]]
+    assert any(left & right for index, left in enumerate(event_sets) for right in event_sets[index + 1:])
+    assert all(len(event_set) == len(slip["legs"]) for event_set, slip in zip(event_sets, result["slips"]))
+    assert result["filters"]["fixture_reuse_across_slips"] is True
+    assert result["filters"]["distinct_fixtures_within_each_slip"] is True
+
+
 def test_bookmaker_quotes_join_across_independent_providers_for_same_event(db):
     now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
     for provider, bookmaker in (("pinnfeed", "pinnacle"), ("moviodds", "bet365"), ("therundown", "DraftKings")):

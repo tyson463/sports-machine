@@ -1063,16 +1063,13 @@ def build_multi_sport_slips(
         str(size): sum(1 for item in possible if item["leg_count"] == size)
         for size in range(MIN_LEGS, MAX_LEGS + 1)
     }
+    # Fixtures must be distinct inside each slip, but may be reused across
+    # different slips. The previous global used_events set silently prevented
+    # a strong fixture from contributing to more than one valid combination.
     remaining = list(possible)
     used_sports = set()
     while remaining and len(slips) < MAX_SLIPS:
-        eligible = [
-            item for item in remaining
-            if not ({leg["event_id"] for leg in item["legs"]} & used_events)
-        ]
-        if not eligible:
-            break
-        eligible.sort(key=lambda item: (
+        remaining.sort(key=lambda item: (
             -len(set(item["sports"]) - used_sports),
             -len(item["sports"]),
             -min(leg["model_probability"] for leg in item["legs"]),
@@ -1080,11 +1077,9 @@ def build_multi_sport_slips(
             item["combined_odds"],
             [leg["event_id"] for leg in item["legs"]],
         ))
-        chosen = eligible[0]
+        chosen = remaining.pop(0)
         slips.append(chosen)
-        used_events.update(leg["event_id"] for leg in chosen["legs"])
         used_sports.update(chosen["sports"])
-        remaining.remove(chosen)
     for index, slip in enumerate(slips, 1):
         slip["slip_number"] = index
 
@@ -1190,7 +1185,9 @@ def build_multi_sport_slips(
             "legs_per_slip": [MIN_LEGS, MAX_LEGS],
             "candidate_diagnostics": candidate_diagnostics,
             "leg_structure_policy": "two_or_three_distinct_fixtures_required_by_booking_code_workflow",
-            "unique_fixtures_across_slips": True,
+            "unique_fixtures_across_slips": False,
+            "fixture_reuse_across_slips": True,
+            "distinct_fixtures_within_each_slip": True,
             "same_event_multi_market_enabled": False,
             "excluded_football_team_names": sorted(EXCLUDED_FOOTBALL_TEAMS),
         },
