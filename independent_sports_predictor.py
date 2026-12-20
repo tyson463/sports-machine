@@ -64,6 +64,105 @@ def _expected(rating_a, rating_b):
     return 1.0 / (1.0 + 10.0 ** exponent)
 
 
+
+def _recent_form_intelligence(history, sport, team_a, team_b, *, rating_a, rating_b, window=5):
+    """Describe recent results separately from Elo probabilities and betting value.
+
+    This is an evidence layer, not a probability adjustment or eligibility gate.
+    History is chronological and contains only completed events before kickoff.
+    """
+    keys = {"a": _team_key(team_a), "b": _team_key(team_b)}
+    appearances = {"a": [], "b": []}
+    for _, home, away, score_home, score_away in history:
+        home_key, away_key = _team_key(home), _team_key(away)
+        for side, team_key in keys.items():
+            if team_key == home_key:
+                scored, conceded, venue = score_home, score_away, "home"
+            elif team_key == away_key:
+                scored, conceded, venue = score_away, score_home, "away"
+            else:
+                continue
+            if scored > conceded:
+                points, outcome = (3 if sport == "football" else 1), "win"
+            elif scored < conceded:
+                points, outcome = 0, "loss"
+            else:
+                points, outcome = (1 if sport == "football" else None), ("draw" if sport == "football" else "tie_ignored")
+            appearances[side].append({
+                "outcome": outcome, "points": points,
+                "score_difference": scored - conceded, "venue": venue,
+            })
+
+    summary = {}
+    for side, rows in appearances.items():
+        recent, previous = rows[-window:], rows[-2 * window:-window]
+        valid_recent = [row for row in recent if row["points"] is not None]
+        valid_previous = [row for row in previous if row["points"] is not None]
+        summary[side] = {
+            "matches_available": len(rows),
+            "recent_matches": len(recent),
+            "previous_matches": len(previous),
+            "recent_points_per_match": round(sum(row["points"] for row in valid_recent) / len(valid_recent), 3) if valid_recent else None,
+            "previous_points_per_match": round(sum(row["points"] for row in valid_previous) / len(valid_previous), 3) if valid_previous else None,
+            "recent_score_difference_per_match": round(sum(row["score_difference"] for row in recent) / len(recent), 3) if recent else None,
+            "recent_wins": sum(row["outcome"] == "win" for row in recent),
+            "recent_draws": sum(row["outcome"] == "draw" for row in recent),
+            "recent_losses": sum(row["outcome"] == "loss" for row in recent),
+            "recent_home_matches": sum(row["venue"] == "home" for row in recent),
+            "recent_away_matches": sum(row["venue"] == "away" for row in recent),
+        }
+
+    signals = []
+    minimum_signal_matches = 3
+    for side, own, opponent in (("a", summary["a"], summary["b"]), ("b", summary["b"], summary["a"])):
+        recent_rate, opponent_rate = own["recent_points_per_match"], opponent["recent_points_per_match"]
+        prior_rate = own["previous_points_per_match"]
+        if (
+            own["recent_matches"] >= minimum_signal_matches
+            and opponent["recent_matches"] >= minimum_signal_matches
+            and recent_rate is not None and opponent_rate is not None
+            and recent_rate - opponent_rate >= 0.6
+        ):
+            signals.append({"type": "recent_form_advantage", "side": side,
+                            "evidence": "Recent points per match exceed the opponent's by at least 0.6 across at least three recent matches.",
+                            "strength": round(recent_rate - opponent_rate, 3),
+                            "sample_matches": min(own["recent_matches"], opponent["recent_matches"])})
+        if (
+            own["recent_matches"] >= minimum_signal_matches
+            and own["previous_matches"] >= minimum_signal_matches
+            and recent_rate is not None and prior_rate is not None
+            and recent_rate - prior_rate >= 0.6
+        ):
+            signals.append({"type": "form_improvement", "side": side,
+                            "evidence": "Recent points per match improved by at least 0.6 versus the preceding window, with at least three matches in each window.",
+                            "strength": round(recent_rate - prior_rate, 3),
+                            "sample_matches": own["recent_matches"]})
+    # Surface a possible overlooked underdog: the long-run rating trails,
+    # but recent results show a meaningful advantage or improvement.
+    for side, own_rating, opponent_rating in (
+        ("a", rating_a, rating_b), ("b", rating_b, rating_a)
+    ):
+        supporting = [
+            signal["type"] for signal in signals
+            if signal["side"] == side
+            and signal["type"] in {"recent_form_advantage", "form_improvement"}
+        ]
+        if own_rating < opponent_rating and supporting:
+            signals.append({
+                "type": "underdog_recent_form_signal",
+                "side": side,
+                "evidence": "Long-run rating is lower, but recent-form evidence points in this participant's favour.",
+                "supporting_signals": supporting,
+                "rating_gap": round(opponent_rating - own_rating, 2),
+            })
+
+    return {
+        "status": "evidence_available" if any(summary[s]["recent_matches"] for s in summary) else "insufficient_recent_history",
+        "window_matches": window, "teams": summary, "signals": signals,
+        "use": "diagnostic_only_not_a_probability_or_betting_gate",
+    }
+
+
 def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES, prepared_history=None):
     """Predict participant A/draw/participant B from prior same-competition results."""
     if not isinstance(event, dict):
@@ -167,6 +266,10 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES, prepared
         "rating_a": round(ratings[team_a_key], 2),
         "rating_b": round(ratings[team_b_key], 2),
         "rating_difference": round(ratings[team_a_key] - ratings[team_b_key], 2),
+        "recent_form_intelligence": _recent_form_intelligence(
+            history, sport, team_a, team_b,
+            rating_a=ratings[team_a_key], rating_b=ratings[team_b_key],
+        ),
         "probabilities": probabilities,
         "predicted_outcome": {
             "participant_a": team_a,

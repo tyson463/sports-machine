@@ -288,3 +288,29 @@ def test_multi_line_totals_keeps_each_fixture_history_at_its_cutoff(monkeypatch)
     assert observed_history_sizes[8:] == [
         (1.5, f"football-{index}", index) for index in range(20, 28)
     ]
+
+
+def test_walk_forward_measures_recent_form_signal_outcomes():
+    rows = []
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    # Establish a balanced historical baseline, then a losing run for A,
+    # followed by a sustained turnaround for A.
+    outcomes = ([True, False] * 10) + ([False] * 5) + ([True] * 12)
+    for index, a_wins in enumerate(outcomes):
+        rows.append({
+            "event_id": f"signal-measure-{index}", "sport": "basketball",
+            "competition_id": "nba",
+            "start_time": (start + timedelta(days=index)).isoformat(),
+            "participant_a": "A", "participant_b": "B",
+            "score_a": 110 if a_wins else 95,
+            "score_b": 95 if a_wins else 110,
+        })
+
+    report = evaluate_walk_forward(
+        rows, min_team_matches=1, min_competition_results=20
+    )
+    signals = report["recent_form_signal_evaluation"]["basketball"]
+    assert signals["form_improvement"]["samples"] > 0
+    assert signals["recent_form_advantage"]["samples"] > 0
+    assert signals["form_improvement"]["signal_side_model"]["samples"] == signals["form_improvement"]["samples"]
+    assert signals["form_improvement"]["paired_log_loss_improvement_95ci"]["samples"] == signals["form_improvement"]["samples"]

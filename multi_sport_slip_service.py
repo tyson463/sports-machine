@@ -610,6 +610,7 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
         item["probability_source"] = "independent_model"
         item["model_prediction_status"] = "prediction_available"
         item["model_historical_events"] = prediction.get("historical_events", 0)
+        item["model_recent_form_intelligence"] = prediction.get("recent_form_intelligence")
         item["model_price_edge"] = round(float(model_probability) * item["odds"] - 1.0, 6)
         item["model_validation_status"] = "not_validated"
 
