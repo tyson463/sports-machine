@@ -94,14 +94,68 @@ def _index_prior_results(results):
     return indexed
 
 
-def _prior_rows_for_event(indexed, cursors, accumulated, key, kickoff):
-    """Advance a competition cursor, exposing only rows strictly before kickoff."""
+def _prior_rows_for_event(indexed, cursors, accumulated, versions_by_competition, key, kickoff):
+    """Advance a competition cursor and incrementally maintain clean prior history.
+
+    Rows sharing a timestamp are evaluated as one batch so conflicting score
+    versions for the same event are discarded before any later kickoff can use
+    them. This preserves the strict-before-kickoff rule without re-deduplicating
+    the entire accumulated competition history for every fixture.
+    """
     bucket = indexed.get(key, [])
     position = cursors[key]
     prior = accumulated[key]
+    versions = versions_by_competition[key]
+
     while position < len(bucket) and bucket[position][0] < kickoff:
-        prior.append(bucket[position][1])
-        position += 1
+        timestamp = bucket[position][0]
+        batch = []
+        while position < len(bucket) and bucket[position][0] == timestamp and timestamp < kickoff:
+            batch.append(bucket[position][1])
+            position += 1
+
+        updates = {}
+        for row in batch:
+            try:
+                event_key = (
+                    str(row["event_id"]).strip(),
+                    str(row["sport"]).strip().lower(),
+                    str(row["competition_id"]).strip().lower(),
+                )
+                score_pair = (int(row["score_a"]), int(row["score_b"]))
+                a = str(row["participant_a"]).strip()
+                b = str(row["participant_b"]).strip()
+                if not all(event_key) or not a or not b or a.casefold() == b.casefold():
+                    continue
+                if min(score_pair) < 0:
+                    continue
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            state = updates.setdefault(event_key, {"scores": set(), "row": row})
+            state["scores"].add(score_pair)
+            state["row"] = row
+
+        for event_key, update in updates.items():
+            existing = versions.get(event_key)
+            scores = set(existing["scores"]) if existing else set()
+            scores.update(update["scores"])
+            old_entry = existing.get("entry") if existing else None
+            if old_entry is not None and old_entry in prior:
+                prior.remove(old_entry)
+            entry = None
+            if len(scores) == 1:
+                row = update["row"]
+                score_a, score_b = next(iter(scores))
+                entry = (
+                    timestamp,
+                    str(row["participant_a"]).strip(),
+                    str(row["participant_b"]).strip(),
+                    score_a,
+                    score_b,
+                )
+                prior.append(entry)
+            versions[event_key] = {"scores": scores, "entry": entry}
+
     cursors[key] = position
     return prior
 
@@ -138,7 +192,7 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
             events.append(min(valid, key=lambda item: item[0]))
     events.sort(key=lambda item: item[0])
     prior_index = _index_prior_results(results)
-    prior_cursors, accumulated_prior = Counter(), defaultdict(list)
+    prior_cursors, accumulated_prior, prior_versions = Counter(), defaultdict(list), defaultdict(dict)
 
     model_scores = defaultdict(list)
     baseline_scores = defaultdict(list)
@@ -159,9 +213,9 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
             continue
 
         prior = _prior_rows_for_event(
-            prior_index, prior_cursors, accumulated_prior, (sport, competition), kickoff
+            prior_index, prior_cursors, accumulated_prior, prior_versions, (sport, competition), kickoff
         )
-        history = _deduplicate_results(prior, kickoff)
+        history = prior
         if len(history) < min_competition_results:
             skipped["insufficient_prior_history"] += 1
             continue
@@ -286,7 +340,7 @@ def evaluate_football_totals_walk_forward_many(
             continue
         competition = str(row["competition_id"]).strip().lower()
         prior = _prior_rows_for_event(
-            prior_index, prior_cursors, accumulated_prior, ("football", competition), kickoff
+            prior_index, prior_cursors, accumulated_prior, prior_versions, ("football", competition), kickoff
         )
         history = _deduplicate_results(prior, kickoff)
         if len(history) < min_competition_results:
