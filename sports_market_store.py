@@ -809,7 +809,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
     payload["eligible_slip_count"] = len(accepted)
     generated_today = len(existing_signatures)
     daily_cap_rejected_count = (
-        rejected_duplicate_signatures + rejected_used_fixtures
+        rejected_duplicate_signatures
         + rejected_generation_limit + rejected_invalid_event_ids
     )
     payload["daily_slate"] = {
