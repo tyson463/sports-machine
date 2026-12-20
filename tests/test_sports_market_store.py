@@ -612,3 +612,16 @@ def test_recent_event_observation_list_returns_latest_row_per_event(tmp_path):
     assert events[0]["observed_at"] == "2026-12-08T17:00:00+00:00"
     assert events[0]["event"]["event_id"] == "nba-game-1"
     connection.close()
+
+
+def test_result_history_has_competition_scoped_ordering_index(tmp_path):
+    connection = connect(tmp_path / "result-history-index.sqlite3")
+    try:
+        indexes = {
+            row["name"] for row in connection.execute(
+                "PRAGMA index_list(sport_event_results)"
+            ).fetchall()
+        }
+        assert "idx_sport_results_competition_start" in indexes
+    finally:
+        connection.close()

@@ -96,7 +96,7 @@ jobs:
                   "limit_per_competition": 5000,
               })
               try:
-                  item = fetch_json(url, timeout=180, attempts=2)
+                  item = fetch_json(url, timeout=600, attempts=1)
                   report["reports"][competition_id] = {
                       "sport_filter": item.get("sport_filter"),
                       "competition_filter": item.get("competition_filter"),
