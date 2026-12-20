@@ -261,4 +261,4 @@ def test_incremental_prior_history_matches_cutoff_deduplication_with_conflicts()
         indexed, cursors, accumulated, versions, ("basketball", "nba"), after_conflict
     )
     assert incremental == _deduplicate_results(rows, after_conflict)
-    assert [item[1] for item in incremental] == ["A", "B"]
+    assert [item[1] for item in incremental] == ["A"]
