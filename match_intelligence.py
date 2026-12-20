@@ -96,7 +96,10 @@ def _external_signals(context, kickoff):
         except (TypeError, ValueError):
             statuses[signal_type] = "rejected_missing_or_invalid_timestamp"
             continue
-        if side not in {"a", "b"} or not evidence or not source or observed >= kickoff:
+        if (
+            side not in {"a", "b"} or not evidence or not source
+            or item.get("verified") is not True or observed >= kickoff
+        ):
             statuses[signal_type] = "rejected_unverified_or_not_pre_kickoff"
             continue
         signal = {
@@ -106,6 +109,7 @@ def _external_signals(context, kickoff):
             "source": source,
             "observed_at": observed.isoformat(),
             "data_origin": "externally_supplied_pre_kickoff_context",
+            "source_verified": True,
         }
         for field in ("sample_matches", "metric", "change", "availability_impact"):
             if item.get(field) is not None:
