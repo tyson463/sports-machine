@@ -236,7 +236,7 @@ jobs:
                   # is embedded in the Telegram API URL.
                   print(f"Telegram read-only preflight failed: {type(error).__name__}.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("configured=" + ("true" if configured else "false") + "\\n")
+              output.write("configured=" + ("true" if configured else "false") + "\n")
           if not configured:
               print("Telegram publishing will be skipped; the rest of the builder can continue.")
           PY
