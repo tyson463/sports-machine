@@ -13,7 +13,12 @@ on:
         type: boolean
         default: false
       attempt_booking_code:
-        description: "Explicitly allow booking-code creation for this manual run (a successful Manage Bet Codes booking consumes 2 credits)"
+        description: "Explicitly allow a new booking-code attempt and Telegram delivery on this manual run (a successful Manage Bet Codes booking consumes 2 credits)"
+        required: false
+        type: boolean
+        default: false
+      publish_telegram:
+        description: "Send already verified cached booking codes to Telegram without attempting new codes"
         required: false
         type: boolean
         default: false
@@ -805,7 +810,7 @@ jobs:
 # Publish the complete authenticated output. The legacy daily queue is not populated by this builder.
       - name: Publish verified multi-sport booking codes after successful core refresh or manual authorization
         id: multisport_booking_publish
-        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run'))
+        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true && inputs.publish_telegram == true
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -822,7 +827,7 @@ jobs:
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run') }}
+          ATTEMPT_BOOKING_CODE: "false"
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -837,7 +842,7 @@ jobs:
 
       - name: Publish cached verified codes on non-booking scheduled runs
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && github.event_name != 'workflow_run' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
+        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_telegram == true && inputs.attempt_booking_code != true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
