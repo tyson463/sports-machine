@@ -42,9 +42,10 @@ Each context value must be an object with:
 - `evidence`: concise factual description
 - `source`: source/provider identifier
 - `observed_at`: timezone-aware timestamp strictly before kickoff
+- `verified`: boolean set to `true` only by a trusted upstream ingestion adapter
 
 Optional descriptive fields include `sample_matches`, `metric`, `change`,
-and `availability_impact`. Entries without source, valid timestamp, side or
+and `availability_impact`. Entries without verified provenance, source, valid timestamp, side or
 evidence are rejected. Post-kickoff observations are rejected. This code does
 not itself fetch or verify third-party provider data; an upstream ingestion
 adapter must establish provenance before passing context.
