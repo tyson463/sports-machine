@@ -723,7 +723,9 @@ def test_publisher_attempts_only_one_slip_per_run_even_when_first_provider_fails
 
     assert calls == [1]
     assert report["booking_code_attempts"] == 1
-    assert report["slips_skipped_fansport_unavailable"] == 2
+    assert report["slips_skipped_fansport_unavailable"] == 1
+    assert report["slips_skipped_booking_attempt_limit"] == 1
+    assert "per-run booking-attempt limit was reached" in report["message"]
     assert report["messages_sent"] == 0
 
 
