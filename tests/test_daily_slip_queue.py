@@ -187,7 +187,7 @@ def test_daily_queue_refreshes_expired_same_fixture_signature_with_fresh_prices(
     monkeypatch.setattr(daily_slip_queue, "_now", lambda: refreshed_at)
     for leg in slip["legs"]:
         leg["price_checked_at"] = refreshed_at.isoformat()
-    _write(source, {"generated_at": "second", "slips": [slip]})
+    _write(source, {"generated_at": "second", "slips": [], "refresh_slips": [slip]})
     refreshed = prepare_daily_queue(source, queue, ledger)
 
     assert len(refreshed["items"]) == 1
