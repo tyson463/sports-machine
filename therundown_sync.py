@@ -286,7 +286,7 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
     }
 
 
-def _winner_market_coverage(event, sport):
+def _winner_market_coverage(event, sport, now=None):
     """Score complete affiliate coverage for the main winner market in one event snapshot."""
     expected_participants = MAX_PARTICIPANTS.get(sport, {}).get("1", 2)
     for market in event.get("markets") or []:
@@ -314,7 +314,8 @@ def _winner_market_coverage(event, sport):
                         continue
                     if price_row.get("closed_at") or price_row.get("is_closed") is True:
                         continue
-                    if _aware_time(price_row.get("updated_at")) is None:
+                    updated = _aware_time(price_row.get("updated_at"))
+                    if updated is None or (now is not None and updated > now + timedelta(minutes=5)):
                         continue
                     try:
                         american_to_decimal(price_row.get("price"))
@@ -793,7 +794,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                     # quota. Keep the better whole response; never mix snapshots.
                     if "1" in market_ids and len(rows) == 1:
                         original_event = rows[0]
-                        original_coverage = _winner_market_coverage(original_event, sport)
+                        original_coverage = _winner_market_coverage(original_event, sport, now)
                         if original_coverage[0] < len(AFFILIATES):
                             retry_estimate = max(1, event_billed or per_event_estimate)
                             daily_remaining = daily_budget - int(usage.get("daily_datapoints", 0))
@@ -835,7 +836,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                                             )
                                         retry_rows = [item for item in retry_rows if isinstance(item, dict)]
                                         if len(retry_rows) == 1:
-                                            retry_coverage = _winner_market_coverage(retry_rows[0], sport)
+                                            retry_coverage = _winner_market_coverage(retry_rows[0], sport, now)
                                             if retry_coverage > original_coverage:
                                                 rows = retry_rows
                                                 report["snapshot_retry_improvements"] += 1
@@ -1021,7 +1022,8 @@ def sync_core_set(*, sync_fn=None, now=None, usage_path=None):
         "sports_checked", "requests_made", "data_points_billed",
         "estimated_datapoints", "events_seen", "events_received",
         "events_inserted", "quotes_received", "quotes_inserted",
-        "rejected_quotes",
+        "rejected_quotes", "snapshot_retries", "snapshot_retry_improvements",
+        "snapshot_retry_skipped_quota", "snapshot_retry_errors",
     )
     aggregate = {
         key: sum(int(snapshot.get(key, 0) or 0) for snapshot in snapshots)
