@@ -64,7 +64,7 @@ jobs:
               if isinstance(row, dict) and row.get("competition_id")
           })
           report = {
-              "status": "completed",
+              "status": "running",
               "method": "strict_chronological_walk_forward_per_competition",
               "coverage_event_count": coverage.get("event_count"),
               "coverage_observation_count": coverage.get("observation_count"),
@@ -118,8 +118,7 @@ jobs:
               print(json.dumps({"event": "competition_finished", "index": index, "total": len(competitions), "competition_id": competition_id, "reports_completed": len(report["reports"]), "errors": len(report["errors"])}), flush=True)
               time.sleep(0.25)
 
-          if report["errors"]:
-              report["status"] = "partial"
+          report["status"] = "partial" if report["errors"] else "completed"
           save_checkpoint()
 
           print(json.dumps({
