@@ -804,6 +804,7 @@ def sports_independent_prediction_validation(
     sport: str = None,
     competition_id: str = None,
     limit_per_competition: int = 5000,
+    include_football_totals: bool = True,
 ):
     """Evaluate independent predictions chronologically against stored results."""
     if not isinstance(limit_per_competition, int) or isinstance(limit_per_competition, bool) or not 1 <= limit_per_competition <= 5000:
@@ -831,16 +832,18 @@ def sports_independent_prediction_validation(
             connection, competitions, limit_per_competition=limit_per_competition
         ) if competitions else []
         report = evaluate_walk_forward(results)
-        evaluated_totals = evaluate_football_totals_walk_forward_many(
-            results, lines=(0.5, 1.5, 2.5, 3.5, 4.5)
-        )
-        totals_by_line = {
-            "over_" + str(line).replace(".", "_"): evaluated_totals[line]
-            for line in (0.5, 1.5, 2.5, 3.5, 4.5)
-        }
+        totals_by_line = {}
+        if include_football_totals and (normalized_sport in (None, "football")):
+            evaluated_totals = evaluate_football_totals_walk_forward_many(
+                results, lines=(0.5, 1.5, 2.5, 3.5, 4.5)
+            )
+            totals_by_line = {
+                "over_" + str(line).replace(".", "_"): evaluated_totals[line]
+                for line in (0.5, 1.5, 2.5, 3.5, 4.5)
+            }
         report["football_totals_by_line"] = totals_by_line
         # Preserve the original response field for existing clients.
-        report["football_totals_over_2_5"] = totals_by_line["over_2_5"]
+        report["football_totals_over_2_5"] = totals_by_line.get("over_2_5")
         return {
             **report,
             "sport_filter": normalized_sport,
