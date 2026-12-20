@@ -217,3 +217,74 @@ def test_prepared_history_matches_raw_history_for_both_predictors():
     assert predict_event(elo_event, basketball) == predict_event(
         elo_event, basketball, prepared_history=elo_history
     )
+
+def test_incremental_prior_history_matches_cutoff_deduplication_with_conflicts():
+    from collections import Counter, defaultdict
+    import independent_prediction_validation as validation
+
+    rows = [
+        {
+            "event_id": "one", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-01T12:00:00Z",
+            "participant_a": "A", "participant_b": "B", "score_a": 100, "score_b": 90,
+        },
+        {
+            "event_id": "one", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-01T12:00:00Z",
+            "participant_a": "A", "participant_b": "B", "score_a": 100, "score_b": 90,
+        },
+        {
+            "event_id": "two", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-02T12:00:00Z",
+            "participant_a": "C", "participant_b": "D", "score_a": 80, "score_b": 75,
+        },
+        {
+            "event_id": "two", "sport": "basketball", "competition_id": "nba",
+            "start_time": "2026-01-03T12:00:00Z",
+            "participant_a": "C", "participant_b": "D", "score_a": 70, "score_b": 75,
+        },
+    ]
+    indexed = validation._index_prior_results(rows)
+    cursors, accumulated, versions = Counter(), defaultdict(list), defaultdict(dict)
+
+    before_conflict = _time("2026-01-02T18:00:00Z")
+    incremental = validation._prior_rows_for_event(
+        indexed, cursors, accumulated, versions, ("basketball", "nba"), before_conflict
+    )
+    assert incremental == _deduplicate_results(rows, before_conflict)
+    assert [item[0] for item in incremental] == [
+        _time("2026-01-01T12:00:00Z"), _time("2026-01-02T12:00:00Z")
+    ]
+
+    after_conflict = _time("2026-01-04T00:00:00Z")
+    incremental = validation._prior_rows_for_event(
+        indexed, cursors, accumulated, versions, ("basketball", "nba"), after_conflict
+    )
+    assert incremental == _deduplicate_results(rows, after_conflict)
+    assert [item[1] for item in incremental] == ["A"]
+
+def test_multi_line_totals_keeps_each_fixture_history_at_its_cutoff(monkeypatch):
+    import independent_prediction_validation as validation
+
+    rows = _football_rows(count=28)
+    observed_history_sizes = []
+
+    def fake_prediction(event, results, *, line, min_team_matches, min_competition_results, prepared_history):
+        observed_history_sizes.append((line, event["event_id"], len(prepared_history)))
+        return {
+            "status": "prediction_available",
+            "probabilities": {"over": 0.6, "under": 0.4},
+        }
+
+    monkeypatch.setattr(validation, "predict_football_total_goals", fake_prediction)
+    reports = validation.evaluate_football_totals_walk_forward_many(
+        rows, lines=(0.5, 1.5), min_team_matches=1, min_competition_results=20
+    )
+
+    assert set(reports) == {0.5, 1.5}
+    assert observed_history_sizes[:8] == [
+        (0.5, f"football-{index}", index) for index in range(20, 28)
+    ]
+    assert observed_history_sizes[8:] == [
+        (1.5, f"football-{index}", index) for index in range(20, 28)
+    ]
