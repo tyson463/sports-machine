@@ -833,7 +833,7 @@ def sports_independent_prediction_validation(
         ) if competitions else []
         report = evaluate_walk_forward(results)
         totals_by_line = {}
-        if include_football_totals and (normalized_sport in (None, "football")):
+        if include_football_totals and any(sport_id == "football" for sport_id, _ in competitions):
             evaluated_totals = evaluate_football_totals_walk_forward_many(
                 results, lines=(0.5, 1.5, 2.5, 3.5, 4.5)
             )
