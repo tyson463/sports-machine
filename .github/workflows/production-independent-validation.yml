@@ -1,6 +1,9 @@
 name: Production Independent Prediction Validation
 
 on:
+  # Recheck exact-scope models daily after fresh results have accumulated.
+  schedule:
+    - cron: "30 1 * * *"
   workflow_run:
     workflows:
       - "ESPN Historical Results Backfill"
