@@ -300,7 +300,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("has_data=%s\n" % ("true" if report.get("quotes_received", 0) else "false"))
           if report.get("status") == "provider_error":
-              raise SystemExit("TheRundown refresh failed; see therundown_sync.json.")
+              print("WARNING: TheRundown was rate-limited or partially unavailable; continuing with any fresh quotes received and the production store's existing validated data.")
           PY
 
       - name: Push fresh TheRundown observations to production
