@@ -1242,3 +1242,56 @@ def test_selection_evidence_alignment_respects_adverse_and_informational_signal_
     assert result["unclassified_signal_types"] == [
         "match_intelligence:future_signal_type"
     ]
+
+
+def test_allows_valid_same_sport_combinations_and_prioritizes_diversity_at_portfolio_level(db, monkeypatch):
+    now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    for index in range(3):
+        seed(
+            db, now, event_id=f"nba-same-sport-{index}",
+            sport="basketball", competition="nba",
+            a=f"Team A {index}", b=f"Team B {index}",
+            market="moneyline",
+            outcomes=[(f"Team A {index}", 1.70, None), (f"Team B {index}", 4.00, None)],
+        )
+
+    original_candidate = slip_service._candidate
+
+    def candidate_with_validated_model(*args, **kwargs):
+        candidates = original_candidate(*args, **kwargs)
+        items = candidates if isinstance(candidates, list) else [candidates]
+        for candidate in items:
+            if isinstance(candidate, dict):
+                candidate.update({
+                    "probability_source": "independent_model",
+                    "model_probability": 0.60,
+                    "model_price_edge": 0.03,
+                    "model_version": "test_independent_elo",
+                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                })
+        return candidates
+
+    monkeypatch.setattr(slip_service, "_candidate", candidate_with_validated_model)
+    monkeypatch.setattr(
+        slip_service, "get_validated_market_model",
+        lambda model_version, sport, competition, market: {
+            "status": "validated", "model_version": model_version,
+            "sport": sport, "competition": competition, "market": market,
+        },
+    )
+
+    result = build_multi_sport_slips(db, now=now)
+
+    assert result["slip_eligible_candidate_count"] == 3
+    assert result["eligible_slip_count"] == 4
+    assert result["possible_slips_by_leg_count"] == {"2": 3, "3": 1}
+    assert result["combination_diagnostics"]["same_sport_combinations_allowed"] == 4
+    assert result["combination_diagnostics"]["rejected_combinations"] == {
+        "same_event": 0,
+        "football_1x2_limit": 0,
+        "combined_odds_out_of_range": 0,
+    }
+    assert result["filters"]["within_slip_sport_diversity_required"] is False
+    assert result["filters"]["same_sport_slips_allowed"] is True
+    assert all(slip["sports"] == ["basketball"] for slip in result["slips"])
+    assert all(len({leg["event_id"] for leg in slip["legs"]}) == len(slip["legs"]) for slip in result["slips"])
