@@ -26,6 +26,9 @@ def _slip(offset=0, leg_count=3):
             "market": "1x2",
             "selection": "Home",
             "odds": 1.5,
+            "model_price_edge": 0.03,
+            "model_validation_status": "validated",
+            "probability_source": "independent_model",
         })
     return {"leg_count": len(legs), "slip_number": offset + 1, "legs": legs}
 
@@ -145,4 +148,68 @@ def test_daily_queue_accepts_two_leg_slips_and_rejects_single_legs(tmp_path, mon
 
     assert len(state["items"]) == 1
     assert state["items"][0]["slip"]["leg_count"] == 2
+    assert state["queue_rejected_count"] == 1
+
+
+
+def test_daily_queue_expires_pending_slips_when_model_edge_gate_fails(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    invalid = _slip(0)
+    invalid["legs"][0]["model_price_edge"] = -0.24
+    _write(queue, {
+        "version": 1, "timezone": "Africa/Nairobi", "active_date": "2026-12-10",
+        "generated_at": "old", "last_source_generated_at": "same",
+        "items": [{"fingerprint": "old-invalid", "status": "pending", "slip": invalid}],
+        "history": [],
+    })
+    _write(source, {"generated_at": "same", "slips": []})
+
+    state = prepare_daily_queue(source, queue, ledger)
+
+    assert state["items"][0]["status"] == "not_bet_eligible"
+    assert state["items"][0]["reason"] == "independent_model_edge_or_validation_gate_failed"
+    assert state["items"][0]["slip"] == invalid
+
+
+def test_daily_queue_expires_pending_slips_after_kickoff(tmp_path, monkeypatch):
+    import daily_slip_queue
+    now = datetime(2026, 12, 10, 14, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: now)
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    expired = _slip(0)
+    for leg in expired["legs"]:
+        leg["kickoff"] = (now - timedelta(minutes=10)).isoformat()
+    _write(queue, {
+        "version": 1, "timezone": "Africa/Nairobi", "active_date": "2026-12-10",
+        "generated_at": "old", "last_source_generated_at": "same",
+        "items": [{"fingerprint": "old-expired", "status": "pending", "slip": expired}],
+        "history": [],
+    })
+    _write(source, {"generated_at": "same", "slips": []})
+
+    state = prepare_daily_queue(source, queue, ledger)
+
+    assert state["items"][0]["status"] == "expired"
+    assert state["items"][0]["reason"] == "kickoff_expired_or_outside_queue_horizon"
+
+
+def test_daily_queue_rejects_new_slips_below_model_edge_threshold(tmp_path, monkeypatch):
+    import daily_slip_queue
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc))
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    invalid = _slip(0)
+    invalid["legs"][1]["model_price_edge"] = 0.019
+    _write(source, {"generated_at": "edge-gate", "slips": [invalid]})
+
+    state = prepare_daily_queue(source, queue, ledger)
+
+    assert state["items"] == []
     assert state["queue_rejected_count"] == 1
