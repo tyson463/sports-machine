@@ -668,7 +668,7 @@ def provider_coverage_report(connection):
 
 
 def record_slip_snapshot(connection, payload, *, commit=True):
-    """Persist an immutable proposal snapshot; identical slip sets are deduplicated."""
+    """Persist an immutable proposal snapshot; identical slip sets deduplicate within a Nairobi day."""
     if not isinstance(payload, dict):
         raise ValueError("slip snapshot payload must be an object")
     generated_at = payload.get("generated_at")
