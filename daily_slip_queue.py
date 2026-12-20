@@ -92,6 +92,29 @@ def _ledger_states(path):
     return states
 
 
+MIN_MODEL_PRICE_EDGE = 0.02
+
+
+def _valid_model_edge_slip(slip):
+    """Require every queued leg to clear the independent-model price edge gate."""
+    legs = slip.get("legs") if isinstance(slip, dict) else None
+    if not isinstance(legs, list) or len(legs) not in (2, 3):
+        return False
+    for leg in legs:
+        if not isinstance(leg, dict):
+            return False
+        edge = leg.get("model_price_edge")
+        if isinstance(edge, bool) or not isinstance(edge, (int, float)):
+            return False
+        if not math.isfinite(float(edge)) or float(edge) < MIN_MODEL_PRICE_EDGE:
+            return False
+        if str(leg.get("model_validation_status") or "").lower() != "validated":
+            return False
+        if leg.get("probability_source") != "independent_model":
+            return False
+    return True
+
+
 def _valid_future_slip(slip, now):
     legs = slip.get("legs") if isinstance(slip, dict) else None
     if not isinstance(legs, list) or len(legs) not in (2, 3):
@@ -127,7 +150,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         carry, archived = [], []
         for item in old_items:
             slip = item.get("slip") if isinstance(item, dict) else None
-            if isinstance(item, dict) and item.get("status") == "pending" and _valid_future_slip(slip, now):
+            if (isinstance(item, dict) and item.get("status") == "pending"\n                    and _valid_future_slip(slip, now) and _valid_model_edge_slip(slip)):
                 carry.append(item)
             else:
                 archived.append(item)
@@ -148,6 +171,24 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             "history": history[-7:],
         }
         dirty = True
+
+    # Expire pending proposals on every run, not only at Nairobi midnight.
+    # This prevents stale kickoff times or failed model-edge gates lingering in
+    # today's queue and being presented as current opportunities.
+    for item in queue["items"]:
+        if not isinstance(item, dict) or item.get("status") != "pending":
+            continue
+        slip = item.get("slip")
+        if not _valid_future_slip(slip, now):
+            item["status"] = "expired"
+            item["reason"] = "kickoff_expired_or_outside_queue_horizon"
+            item["updated_at"] = now.isoformat()
+            dirty = True
+        elif not _valid_model_edge_slip(slip):
+            item["status"] = "expired"
+            item["reason"] = "independent_model_edge_or_validation_gate_failed"
+            item["updated_at"] = now.isoformat()
+            dirty = True
 
     # Reconcile receipts before ingesting new proposals, so sent/ambiguous slips
     # can never be reintroduced if they are absent from the queue file.
@@ -184,7 +225,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             for slip in slips:
                 try:
                     fingerprint = _fingerprint(slip)
-                    if not _valid_future_slip(slip, now):
+                    if not _valid_future_slip(slip, now) or not _valid_model_edge_slip(slip):
                         rejected += 1
                         continue
                     if fingerprint in existing or fingerprint in states:
