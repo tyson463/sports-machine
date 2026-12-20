@@ -63,3 +63,25 @@ def test_predictor_matches_historical_team_aliases(monkeypatch):
     assert result["status"] == "prediction_available"
     assert result["participant_a_matches"] == 25
     assert result["participant_b_matches"] == 25
+
+
+def test_recent_form_hidden_signal_surfaces_improving_team_without_changing_probabilities(monkeypatch):
+    monkeypatch.setattr(predictor, "MIN_COMPETITION_RESULTS", 1)
+    history = []
+    for index in range(10):
+        a_wins = index >= 5
+        history.append({
+            "event_id": f"form-{index}", "sport": "football", "competition_id": "eng_premier_league",
+            "start_time": f"2026-11-{index + 1:02d}T12:00:00Z",
+            "participant_a": "A", "participant_b": f"Opponent {index}",
+            "score_a": 2 if a_wins else 0, "score_b": 0 if a_wins else 2,
+        })
+    event = {
+        "event_id": "form-upcoming", "sport": "football", "competition_id": "eng_premier_league",
+        "start_time": "2026-12-01T12:00:00Z", "participant_a": "A", "participant_b": "B",
+    }
+    result = predictor.predict_event(event, history, min_team_matches=1)
+    intelligence = result["recent_form_intelligence"]
+    assert intelligence["status"] == "evidence_available"
+    assert any(signal["type"] == "form_improvement" and signal["side"] == "a" for signal in intelligence["signals"])
+    assert intelligence["use"] == "diagnostic_only_not_a_probability_or_betting_gate"
