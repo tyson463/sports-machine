@@ -341,7 +341,9 @@ def evaluate_football_totals_walk_forward_many(
         prior = _prior_rows_for_event(
             prior_index, prior_cursors, accumulated_prior, prior_versions, ("football", competition), kickoff
         )
-        history = prior
+        # Keep an immutable cutoff-specific snapshot; later cursor advances
+        # must not mutate histories already prepared for earlier fixtures.
+        history = list(prior)
         if len(history) < min_competition_results:
             insufficient_prior_history += 1
             continue
