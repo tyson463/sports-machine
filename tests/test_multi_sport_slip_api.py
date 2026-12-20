@@ -139,9 +139,17 @@ def test_repeated_identical_slip_signature_is_new_on_next_nairobi_day(monkeypatc
         "candidate_pool": [],
         "filters": {},
     }
-    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: full_result)
+    from copy import deepcopy
+
+    results = [
+        deepcopy(full_result),
+        {**deepcopy(full_result), "generated_at": "2026-12-10T12:15:00+00:00"},
+    ]
+    monkeypatch.setattr(
+        main, "build_multi_sport_slips",
+        lambda *args, **kwargs: results.pop(0),
+    )
     first = main.build_automatic_multi_sport_slip_proposals()
-    full_result["generated_at"] = "2026-12-10T12:15:00+00:00"
     second = main.build_automatic_multi_sport_slip_proposals()
     assert first["daily_slate"]["date_eat"] == "2026-12-09"
     assert second["daily_slate"]["date_eat"] == "2026-12-10"
