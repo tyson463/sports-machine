@@ -963,6 +963,12 @@ def build_multi_sport_slips(
     slips, evaluated, used_events = [], 0, set()
     possible = []
     combination_search_truncated = False
+    combination_rejections = {
+        "same_event": 0,
+        "football_1x2_limit": 0,
+        "combined_odds_out_of_range": 0,
+        "sport_diversity": 0,
+    }
     for size in range(MIN_LEGS, min(MAX_LEGS, len(slip_candidates)) + 1):
         for legs in combinations(slip_candidates, size):
             if evaluated >= MAX_COMBINATIONS:
@@ -970,14 +976,17 @@ def build_multi_sport_slips(
                 break
             evaluated += 1
             if len({item["event_id"] for item in legs}) != size:
+                combination_rejections["same_event"] += 1
                 continue
             # Permit up to two independently validated football 1X2 legs.
             # Distinct-event enforcement above prevents pairing the same fixture;
             # model validation remains mandatory before candidates reach this loop.
             if not _within_football_1x2_slip_limit(legs):
+                combination_rejections["football_1x2_limit"] += 1
                 continue
             combined_odds = math.prod(item["odds"] for item in legs)
             if not min_combined_odds <= combined_odds <= max_combined_odds:
+                combination_rejections["combined_odds_out_of_range"] += 1
                 continue
             probability = math.prod(item["model_probability"] for item in legs)
             # Retain the arithmetic as a transparent diagnostic only. It does
@@ -985,6 +994,7 @@ def build_multi_sport_slips(
             diagnostic_expected_value = probability * combined_odds - 1.0
             slip_sports = sorted({item["sport"] for item in legs})
             if len(selected_sports) > 1 and len({item["sport"] for item in slip_candidates}) > 1 and len(slip_sports) < 2:
+                combination_rejections["sport_diversity"] += 1
                 continue
             if combined_odds < 3.50:
                 odds_tier = "LOWER_ODDS"
@@ -1115,6 +1125,25 @@ def build_multi_sport_slips(
         "possible_slips_by_leg_count": possible_slips_by_leg_count,
         "combinations_evaluated": evaluated,
         "combination_search_truncated": combination_search_truncated,
+        "combination_diagnostics": {
+            "slip_eligible_candidate_count": len(slip_candidates),
+            "distinct_eligible_event_count": len({item["event_id"] for item in slip_candidates}),
+            "eligible_candidates": [
+                {
+                    "event_id": item.get("event_id"),
+                    "sport": item.get("sport"),
+                    "competition_id": item.get("competition_id"),
+                    "market": item.get("market"),
+                    "selection": item.get("selection"),
+                    "odds": item.get("odds"),
+                    "model_probability": item.get("model_probability"),
+                    "model_price_edge": item.get("model_price_edge"),
+                }
+                for item in slip_candidates
+            ],
+            "rejected_combinations": combination_rejections,
+            "valid_combinations_before_unique_fixture_selection": len(possible),
+        },
         "automated_bet_placement": False,
         "approval_required": True,
         "candidate_pool": candidates,
