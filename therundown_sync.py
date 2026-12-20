@@ -796,7 +796,7 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                         original_event = rows[0]
                         original_coverage = _winner_market_coverage(original_event, sport, now)
                         if original_coverage[0] < len(AFFILIATES):
-                            retry_estimate = max(1, event_billed or per_event_estimate)
+                            retry_estimate = max(1, event_billed, per_event_estimate)
                             daily_remaining = daily_budget - int(usage.get("daily_datapoints", 0))
                             monthly_remaining = FREE_MONTHLY_BUDGET - int(usage.get("monthly_datapoints", 0))
                             if daily_remaining >= retry_estimate and monthly_remaining >= retry_estimate:
