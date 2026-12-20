@@ -695,3 +695,56 @@ def test_market_subset_fallbacks_preserve_multiple_markets_without_forcing_footb
     assert _market_subsets("tennis", ["1", "2", "3"]) == [
         ["1", "2", "3"], ["1", "3"], ["1"]
     ]
+
+
+def test_sync_retries_incomplete_winner_market_and_keeps_better_whole_snapshot(tmp_path):
+    connection = connect(":memory:")
+    calls = []
+    first = _payload()
+    away_prices = first["events"][0]["markets"][0]["participants"][1]["lines"][0]["prices"]
+    away_prices.pop("19")
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path.endswith("/sports/dates"):
+            return httpx.Response(200, json=_sports_dates(4))
+        if "/markets/" in request.url.path:
+            return httpx.Response(200, json=_market_counts())
+        if request.url.path.endswith("/sports/4/schedule"):
+            return httpx.Response(200, json={"schedules": [
+                {"event_id": "event-1", "date_event": "2026-12-16T16:00:00Z", "event_status": "STATUS_SCHEDULED"},
+            ]})
+        if request.url.path.endswith("/events/event-1"):
+            if len([item for item in calls if item.url.path.endswith("/events/event-1")]) == 1:
+                return httpx.Response(
+                    200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "11"},
+                    json=first,
+                )
+            return httpx.Response(
+                200, headers={"X-Data-Delay-Seconds": "300", "X-Datapoints": "13"},
+                json=_payload(),
+            )
+        raise AssertionError(f"Unexpected URL: {request.url}")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    usage_path = tmp_path / "usage.json"
+    report = sync(
+        connection=connection, api_key="secret", now=NOW,
+        sport_id=4, market_ids=["1", "2", "3"], max_events=1,
+        client=client, usage_path=usage_path, sleep_fn=lambda _: None,
+    )
+    assert report["status"] == "ingested"
+    assert report["snapshot_retries"] == 1
+    assert report["snapshot_retry_improvements"] == 1
+    assert report["snapshot_retry_skipped_quota"] == 0
+    assert report["snapshot_retry_errors"] == 0
+    assert report["requests_made"] == 5
+    assert report["data_points_billed"] == 24
+    assert report["quotes_received"] == 12
+    usage = json.loads(usage_path.read_text())
+    assert usage["daily_datapoints"] == 24
+    assert usage["monthly_datapoints"] == 24
+    rows = list_market_quotes(connection, RUNDOWN_EVENT_ID, include_payload=False)
+    assert len(rows) == 12
+    client.close()
+    connection.close()
