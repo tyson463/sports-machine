@@ -729,9 +729,9 @@ def get_slip_snapshot(connection, snapshot_id):
 def apply_daily_slip_cap(connection, payload, *, target=10):
     """Keep one disciplined slate of at most target unique slips per UTC day.
 
-    Repeated 15-minute builder runs may discover new prices, but cannot keep
-    publishing replacement slips that reuse fixtures or exceed the daily cap.
-    This limits generated proposals; it does not count or promise wins.
+    Repeated builder runs may discover new combinations. Fixtures can be reused
+    across different slips, but identical complete slips are deduplicated and the
+    daily proposal cap still applies. This does not count or promise wins.
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("slips"), list):
         raise ValueError("payload must contain a slips list")
