@@ -677,8 +677,28 @@ def record_slip_snapshot(connection, payload, *, commit=True):
     slips = payload.get("slips")
     if not isinstance(slips, list):
         raise ValueError("slip snapshot requires a slips list")
+    daily_slate = payload.get("daily_slate")
+    generation_day = (
+        daily_slate.get("date_eat")
+        if isinstance(daily_slate, dict) else None
+    )
+    if not generation_day:
+        try:
+            generated_datetime = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+            if generated_datetime.tzinfo is not None and generated_datetime.utcoffset() is not None:
+                generation_day = generated_datetime.astimezone(
+                    ZoneInfo("Africa/Nairobi")
+                ).date().isoformat()
+            else:
+                generation_day = generated_at[:10]
+        except ValueError:
+            generation_day = generated_at[:10]
     identity = json.dumps(
-        {"slips": slips, "filters": payload.get("filters", {})},
+        {
+            "generation_day": generation_day,
+            "slips": slips,
+            "filters": payload.get("filters", {}),
+        },
         sort_keys=True, separators=(",", ":"), ensure_ascii=False,
     )
     snapshot_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()
