@@ -484,6 +484,60 @@ def _candidate(
     }
 
 
+def _selection_evidence_alignment(item):
+    """Describe whether directional form/intelligence signals support a model pick.
+
+    This is an audit diagnostic only: it must never alter probabilities,
+    candidate eligibility, slip ranking, or publication decisions.
+    """
+    selected_side = item.get("model_selection_key", item.get("selection_key"))
+    if selected_side not in {"a", "b"}:
+        return {
+            "status": "not_assessed_for_non_participant_selection",
+            "supporting_signal_types": [],
+            "opposing_signal_types": [],
+            "supporting_count": 0,
+            "opposing_count": 0,
+            "use": "diagnostic_only_no_selection_or_eligibility_effect",
+        }
+
+    groups = (
+        ("recent_form", item.get("model_recent_form_intelligence")),
+        ("match_intelligence", item.get("model_match_intelligence")),
+    )
+    supporting, opposing = set(), set()
+    for source, report in groups:
+        if not isinstance(report, dict):
+            continue
+        for signal in report.get("signals", []):
+            if not isinstance(signal, dict) or signal.get("side") not in {"a", "b"}:
+                continue
+            signal_type = str(signal.get("type") or "").strip()
+            if not signal_type:
+                continue
+            label = source + ":" + signal_type
+            (supporting if signal["side"] == selected_side else opposing).add(label)
+
+    supporting_types, opposing_types = sorted(supporting), sorted(opposing)
+    if not supporting and not opposing:
+        status = "no_directional_signals"
+    elif len(supporting) > len(opposing):
+        status = "signals_support_selection"
+    elif len(opposing) > len(supporting):
+        status = "signals_conflict_with_selection"
+    else:
+        status = "mixed_directional_signals"
+    return {
+        "status": status,
+        "selected_side": selected_side,
+        "supporting_signal_types": supporting_types,
+        "opposing_signal_types": opposing_types,
+        "supporting_count": len(supporting_types),
+        "opposing_count": len(opposing_types),
+        "use": "diagnostic_only_no_selection_or_eligibility_effect",
+    }
+
+
 def _attach_independent_model_probabilities(connection, candidates, event_map):
     """Attach odds-free historical predictions to supported market candidates.
 
@@ -612,6 +666,7 @@ def _attach_independent_model_probabilities(connection, candidates, event_map):
         item["model_historical_events"] = prediction.get("historical_events", 0)
         item["model_recent_form_intelligence"] = prediction.get("recent_form_intelligence")
         item["model_match_intelligence"] = prediction.get("match_intelligence")
+        item["selection_evidence_alignment"] = _selection_evidence_alignment(item)
         item["model_price_edge"] = round(float(model_probability) * item["odds"] - 1.0, 6)
         item["model_validation_status"] = "not_validated"
 
@@ -971,6 +1026,22 @@ def build_multi_sport_slips(
                 "probability_method": "validated_independent_model_product_assuming_cross_event_independence",
                 "probability_status": "validated_independent_marginals; joint independence assumption remains unvalidated",
                 "legs": list(legs),
+                "evidence_alignment_summary": {
+                    "conflicting_legs": sum(
+                        leg.get("selection_evidence_alignment", {}).get("status")
+                        == "signals_conflict_with_selection" for leg in legs
+                    ),
+                    "mixed_legs": sum(
+                        leg.get("selection_evidence_alignment", {}).get("status")
+                        == "mixed_directional_signals" for leg in legs
+                    ),
+                    "not_assessed_legs": sum(
+                        leg.get("selection_evidence_alignment", {}).get("status")
+                        in {"no_directional_signals", "not_assessed_for_non_participant_selection"}
+                        for leg in legs
+                    ),
+                    "use": "diagnostic_only_no_selection_or_eligibility_effect",
+                },
                 "sports": slip_sports,
                 "status": "proposed",
                 "approval_required": True,
