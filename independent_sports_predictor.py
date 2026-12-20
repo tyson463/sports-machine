@@ -101,6 +101,7 @@ def _recent_form_intelligence(history, sport, team_a, team_b, *, window=5):
         summary[side] = {
             "matches_available": len(rows),
             "recent_matches": len(recent),
+            "previous_matches": len(previous),
             "recent_points_per_match": round(sum(row["points"] for row in valid_recent) / len(valid_recent), 3) if valid_recent else None,
             "previous_points_per_match": round(sum(row["points"] for row in valid_previous) / len(valid_previous), 3) if valid_previous else None,
             "recent_score_difference_per_match": round(sum(row["score_difference"] for row in recent) / len(recent), 3) if recent else None,
@@ -112,17 +113,30 @@ def _recent_form_intelligence(history, sport, team_a, team_b, *, window=5):
         }
 
     signals = []
+    minimum_signal_matches = 3
     for side, own, opponent in (("a", summary["a"], summary["b"]), ("b", summary["b"], summary["a"])):
         recent_rate, opponent_rate = own["recent_points_per_match"], opponent["recent_points_per_match"]
         prior_rate = own["previous_points_per_match"]
-        if recent_rate is not None and opponent_rate is not None and recent_rate - opponent_rate >= 0.6:
+        if (
+            own["recent_matches"] >= minimum_signal_matches
+            and opponent["recent_matches"] >= minimum_signal_matches
+            and recent_rate is not None and opponent_rate is not None
+            and recent_rate - opponent_rate >= 0.6
+        ):
             signals.append({"type": "recent_form_advantage", "side": side,
-                            "evidence": "Recent points per match exceed the opponent's by at least 0.6.",
-                            "strength": round(recent_rate - opponent_rate, 3)})
-        if recent_rate is not None and prior_rate is not None and recent_rate - prior_rate >= 0.6:
+                            "evidence": "Recent points per match exceed the opponent's by at least 0.6 across at least three recent matches.",
+                            "strength": round(recent_rate - opponent_rate, 3),
+                            "sample_matches": min(own["recent_matches"], opponent["recent_matches"])})
+        if (
+            own["recent_matches"] >= minimum_signal_matches
+            and len(own["previous_matches"]) >= minimum_signal_matches
+            and recent_rate is not None and prior_rate is not None
+            and recent_rate - prior_rate >= 0.6
+        ):
             signals.append({"type": "form_improvement", "side": side,
-                            "evidence": "Recent points per match improved by at least 0.6 versus the preceding window.",
-                            "strength": round(recent_rate - prior_rate, 3)})
+                            "evidence": "Recent points per match improved by at least 0.6 versus the preceding window, with at least three matches in each window.",
+                            "strength": round(recent_rate - prior_rate, 3),
+                            "sample_matches": own["recent_matches"]})
     return {
         "status": "evidence_available" if any(summary[s]["recent_matches"] for s in summary) else "insufficient_recent_history",
         "window_matches": window, "teams": summary, "signals": signals,
