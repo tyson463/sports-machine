@@ -1105,3 +1105,56 @@ def test_non_football_winner_legs_do_not_consume_football_1x2_cap():
         {"sport": "basketball", "market": "moneyline", "event_id": "basketball-c"},
     ]
     assert slip_service._within_football_1x2_slip_limit(legs) is True
+
+
+
+def test_selection_evidence_alignment_flags_opposing_direction_without_gating():
+    item = {
+        "model_selection_key": "a",
+        "model_recent_form_intelligence": {
+            "signals": [
+                {"type": "recent_form_advantage", "side": "b"},
+                {"type": "underdog_recent_form_signal", "side": "b"},
+            ]
+        },
+        "model_match_intelligence": {
+            "signals": [
+                {"type": "defensive_deterioration", "side": "b"},
+                {"type": "rest_advantage", "side": "a"},
+            ]
+        },
+    }
+
+    result = slip_service._selection_evidence_alignment(item)
+
+    assert result["status"] == "signals_conflict_with_selection"
+    assert result["supporting_count"] == 1
+    assert result["opposing_count"] == 3
+    assert result["use"] == "diagnostic_only_no_selection_or_eligibility_effect"
+    # The helper reports disagreement; it does not mutate the chosen outcome.
+    assert item["model_selection_key"] == "a"
+
+
+def test_selection_evidence_alignment_does_not_invent_direction_for_totals():
+    item = {
+        "model_selection_key": "over",
+        "model_recent_form_intelligence": {
+            "signals": [{"type": "recent_form_advantage", "side": "b"}]
+        },
+    }
+
+    result = slip_service._selection_evidence_alignment(item)
+
+    assert result["status"] == "not_assessed_for_non_participant_selection"
+    assert result["supporting_count"] == 0
+    assert result["opposing_count"] == 0
+
+
+def test_selection_evidence_alignment_reports_no_signal_separately():
+    result = slip_service._selection_evidence_alignment({
+        "model_selection_key": "b",
+        "model_recent_form_intelligence": {"signals": []},
+        "model_match_intelligence": {"signals": []},
+    })
+
+    assert result["status"] == "no_directional_signals"
