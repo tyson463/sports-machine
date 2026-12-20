@@ -23,9 +23,9 @@ def _history():
         rows.append((_dt(day), f"B-opponent-{day}", "B", 3, 2))
     # Three prior meetings; A has the matchup advantage.
     rows.extend([
-        (_dt(12), "A", "B", 2, 0),
-        (_dt(13), "A", "B", 1, 0),
-        (_dt(14), "A", "B", 2, 1),
+        (_dt(12), "A", "B", 5, 0),
+        (_dt(13), "A", "B", 5, 0),
+        (_dt(14), "A", "B", 5, 0),
         (_dt(15), "A", "A-late-opponent-1", 5, 0),
         (_dt(16), "A", "A-late-opponent-2", 5, 0),
         (_dt(17), "A", "A-late-opponent-3", 5, 0),
