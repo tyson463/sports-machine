@@ -262,3 +262,29 @@ def test_incremental_prior_history_matches_cutoff_deduplication_with_conflicts()
     )
     assert incremental == _deduplicate_results(rows, after_conflict)
     assert [item[1] for item in incremental] == ["A"]
+
+def test_multi_line_totals_keeps_each_fixture_history_at_its_cutoff(monkeypatch):
+    import independent_prediction_validation as validation
+
+    rows = _football_rows(count=28)
+    observed_history_sizes = []
+
+    def fake_prediction(event, results, *, line, min_team_matches, min_competition_results, prepared_history):
+        observed_history_sizes.append((line, event["event_id"], len(prepared_history)))
+        return {
+            "status": "prediction_available",
+            "probabilities": {"over": 0.6, "under": 0.4},
+        }
+
+    monkeypatch.setattr(validation, "predict_football_total_goals", fake_prediction)
+    reports = validation.evaluate_football_totals_walk_forward_many(
+        rows, lines=(0.5, 1.5), min_team_matches=1, min_competition_results=20
+    )
+
+    assert set(reports) == {0.5, 1.5}
+    assert observed_history_sizes[:8] == [
+        (0.5, f"football-{index}", index) for index in range(20, 28)
+    ]
+    assert observed_history_sizes[8:] == [
+        (1.5, f"football-{index}", index) for index in range(20, 28)
+    ]
