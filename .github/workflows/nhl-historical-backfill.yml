@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/nhl-historical-backfill.yml"
+      - "tests/test_espn_historical_backfill.py"
   workflow_dispatch:
     inputs:
       days_back:

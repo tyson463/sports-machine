@@ -215,3 +215,46 @@ def test_historical_backfill_skips_participants_that_cannot_form_a_canonical_ide
         observed_at=NOW.isoformat(),
         source_url="https://espn.example/scoreboard",
     ) is None
+
+
+def test_nhl_historical_backfill_normalizes_final_scores_and_maps_the_league():
+    from datetime import date
+    from espn_score_api import _scoreboard_events, ESPN_LEAGUES
+
+    assert ESPN_LEAGUES["icehockey_nhl"] == [("hockey", "nhl")]
+    payload = {
+        "events": [{
+            "id": "nhl-espn-2026-12-18",
+            "date": "2026-12-18T00:00:00Z",
+            "status": {"type": {"state": "post", "completed": True, "detail": "Final/OT"}},
+            "competitions": [{
+                "competitors": [
+                    {"homeAway": "home", "team": {"displayName": "Boston Bruins"}, "score": "4"},
+                    {"homeAway": "away", "team": {"displayName": "Montreal Canadiens"}, "score": "3"},
+                ]
+            }],
+        }]
+    }
+    normalized = _scoreboard_events(payload)
+    assert len(normalized) == 1
+    assert normalized[0]["completed"] is True
+    assert normalized[0]["scores"] == [
+        {"name": "Boston Bruins", "score": 4},
+        {"name": "Montreal Canadiens", "score": 3},
+    ]
+
+    pair = backfill._completed_records(
+        normalized[0],
+        competition_id="nhl",
+        sport="ice_hockey",
+        observed_at=NOW.isoformat(),
+        source_url="https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard",
+    )
+    assert pair is not None
+    event, result = pair
+    assert event["sport"] == "ice_hockey"
+    assert result["sport"] == "ice_hockey"
+    assert result["competition_id"] == "nhl"
+    assert result["score_a"] == 4
+    assert result["score_b"] == 3
+    assert result["outcome"] == "a"
