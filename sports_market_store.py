@@ -485,8 +485,12 @@ def list_recent_event_observations(connection, since, limit=2000):
     ]
 
 
-def record_event(connection, event, *, commit=True):
-    """Append a validated event observation; exact replay is idempotent."""
+def record_event(connection, event, *, commit=True, return_id=True):
+    """Append a validated event observation; exact replay is idempotent.
+
+    Set return_id=False for bulk ingestion paths that only need insert/replay
+    counts; this avoids an additional database round trip per event.
+    """
     normalized = validate_event_payload(event)
     provider = normalized.get("provider")
     observed_at = normalized.get("source_observed_at")
@@ -503,6 +507,8 @@ def record_event(connection, event, *, commit=True):
     if commit:
         connection.commit()
     inserted = cursor.rowcount == 1
+    if not return_id:
+        return {"inserted": inserted}
     row = connection.execute(
         "SELECT id FROM sport_event_observations WHERE event_id = ? AND provider = ? AND observed_at = ?",
         (normalized["event_id"], provider, observed_at),
@@ -510,7 +516,7 @@ def record_event(connection, event, *, commit=True):
     return {"inserted": inserted, "observation_id": row["id"]}
 
 
-def record_market_quote(connection, quote, *, commit=True):
+def record_market_quote(connection, quote, *, commit=True, return_id=True):
     """Append a validated market quote; exact replay is idempotent."""
     normalized = validate_market_quote(quote)
     bookmaker = normalized.get("bookmaker") or ""
@@ -529,6 +535,8 @@ def record_market_quote(connection, quote, *, commit=True):
     if commit:
         connection.commit()
     inserted = cursor.rowcount == 1
+    if not return_id:
+        return {"inserted": inserted}
     row = connection.execute(
         """SELECT id FROM sport_market_quotes
         WHERE event_id = ? AND market = ? AND selection = ? AND provider = ?
