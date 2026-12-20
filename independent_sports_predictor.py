@@ -65,7 +65,7 @@ def _expected(rating_a, rating_b):
 
 
 
-def _recent_form_intelligence(history, sport, team_a, team_b, *, window=5):
+def _recent_form_intelligence(history, sport, team_a, team_b, *, rating_a, rating_b, window=5):
     """Describe recent results separately from Elo probabilities and betting value.
 
     This is an evidence layer, not a probability adjustment or eligibility gate.
@@ -137,6 +137,25 @@ def _recent_form_intelligence(history, sport, team_a, team_b, *, window=5):
                             "evidence": "Recent points per match improved by at least 0.6 versus the preceding window, with at least three matches in each window.",
                             "strength": round(recent_rate - prior_rate, 3),
                             "sample_matches": own["recent_matches"]})
+    # Surface a possible overlooked underdog: the long-run rating trails,
+    # but recent results show a meaningful advantage or improvement.
+    for side, own_rating, opponent_rating in (
+        ("a", rating_a, rating_b), ("b", rating_b, rating_a)
+    ):
+        supporting = [
+            signal["type"] for signal in signals
+            if signal["side"] == side
+            and signal["type"] in {"recent_form_advantage", "form_improvement"}
+        ]
+        if own_rating < opponent_rating and supporting:
+            signals.append({
+                "type": "underdog_recent_form_signal",
+                "side": side,
+                "evidence": "Long-run rating is lower, but recent-form evidence points in this participant's favour.",
+                "supporting_signals": supporting,
+                "rating_gap": round(opponent_rating - own_rating, 2),
+            })
+
     return {
         "status": "evidence_available" if any(summary[s]["recent_matches"] for s in summary) else "insufficient_recent_history",
         "window_matches": window, "teams": summary, "signals": signals,
@@ -247,7 +266,10 @@ def predict_event(event, results, *, min_team_matches=MIN_TEAM_MATCHES, prepared
         "rating_a": round(ratings[team_a_key], 2),
         "rating_b": round(ratings[team_b_key], 2),
         "rating_difference": round(ratings[team_a_key] - ratings[team_b_key], 2),
-        "recent_form_intelligence": _recent_form_intelligence(history, sport, team_a, team_b),
+        "recent_form_intelligence": _recent_form_intelligence(
+            history, sport, team_a, team_b,
+            rating_a=ratings[team_a_key], rating_b=ratings[team_b_key],
+        ),
         "probabilities": probabilities,
         "predicted_outcome": {
             "participant_a": team_a,
