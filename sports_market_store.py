@@ -160,6 +160,10 @@ def initialize(connection):
             CREATE INDEX IF NOT EXISTS idx_sport_results_sport_observed
             ON sport_event_results(sport, observed_at)
         """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sport_results_competition_start
+            ON sport_event_results(sport, competition_id, start_time, observed_at, id)
+        """)
         connection.commit()
         return
 
@@ -287,6 +291,10 @@ def initialize(connection):
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_sport_results_sport_observed
         ON sport_event_results(sport, observed_at)
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_sport_results_competition_start
+        ON sport_event_results(sport, competition_id, start_time, observed_at, id)
     """)
     connection.commit()
 
