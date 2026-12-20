@@ -314,3 +314,16 @@ def test_walk_forward_measures_recent_form_signal_outcomes():
     assert signals["recent_form_advantage"]["samples"] > 0
     assert signals["form_improvement"]["signal_side_model"]["samples"] == signals["form_improvement"]["samples"]
     assert signals["form_improvement"]["paired_log_loss_improvement_95ci"]["samples"] == signals["form_improvement"]["samples"]
+
+
+def test_nhl_walk_forward_is_two_way_and_excludes_tied_final_scores():
+    rows = _rows("ice_hockey", "nhl", count=32)
+    rows[25] = dict(rows[25], score_a=3, score_b=3)
+    report = evaluate_walk_forward(
+        rows, min_team_matches=1, min_competition_results=20
+    )
+    metrics = report["by_sport"]["ice_hockey"]
+    assert metrics["outcome_classes"] == ["participant_a", "participant_b"]
+    assert metrics["model"]["samples"] > 0
+    assert report["skipped"]["tie_in_no_draw_sport"] == 1
+    assert report["odds_used"] is False
