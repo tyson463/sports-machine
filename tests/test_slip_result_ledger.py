@@ -259,3 +259,65 @@ def test_daily_mission_does_not_count_yesterday_generated_slips(tmp_path):
         assert report["daily_mission"]["target_met"] is False
     finally:
         connection.close()
+
+
+
+def test_settled_leg_performance_is_grouped_by_selection_evidence_alignment(tmp_path):
+    connection = connect(tmp_path / "ledger-alignment-cohorts.sqlite3")
+    try:
+        slip = _slip()
+        slip["legs"][0]["selection_evidence_alignment"] = {
+            "status": "signals_support_selection",
+            "use": "diagnostic_only_no_selection_or_eligibility_effect",
+        }
+        slip["legs"][1]["selection_evidence_alignment"] = {
+            "status": "signals_conflict_with_selection",
+            "use": "diagnostic_only_no_selection_or_eligibility_effect",
+        }
+        record_proposed_slip(
+            connection,
+            slip_id="alignment-cohort-slip",
+            source_snapshot_id="alignment-snapshot",
+            generated_at="2026-12-13T18:00:00Z",
+            slip=slip,
+        )
+        legs = connection.execute(
+            "SELECT leg_id, leg_number FROM settled_slip_legs "
+            "WHERE slip_id = ? ORDER BY leg_number",
+            ("alignment-cohort-slip",),
+        ).fetchall()
+        _observe(connection, legs[0]["leg_id"], "won")
+        _observe(connection, legs[1]["leg_id"], "lost")
+
+        report = slip_ledger_report(connection)
+        cohorts = {
+            row["status"]: row
+            for row in report["performance_by_selection_evidence_alignment"]
+        }
+        assert cohorts["signals_support_selection"]["settled_legs"] == 1
+        assert cohorts["signals_support_selection"]["win_rate"] == 1.0
+        assert cohorts["signals_support_selection"]["roi_per_unit_stake"] == pytest.approx(0.75)
+        assert cohorts["signals_conflict_with_selection"]["settled_legs"] == 1
+        assert cohorts["signals_conflict_with_selection"]["win_rate"] == 0.0
+        assert cohorts["signals_conflict_with_selection"]["roi_per_unit_stake"] == -1.0
+        assert all(
+            row["comparison_status"] == "DESCRIPTIVE_ONLY_REQUIRES_LARGER_WALK_FORWARD_SAMPLE"
+            for row in cohorts.values()
+        )
+    finally:
+        connection.close()
+
+
+def test_legacy_settled_legs_are_reported_as_alignment_not_recorded(tmp_path):
+    connection = connect(tmp_path / "ledger-alignment-legacy.sqlite3")
+    try:
+        legs = _record(connection)
+        _observe(connection, legs[0], "won")
+        _observe(connection, legs[1], "lost")
+        report = slip_ledger_report(connection)
+        cohorts = report["performance_by_selection_evidence_alignment"]
+        assert len(cohorts) == 1
+        assert cohorts[0]["status"] == "not_recorded"
+        assert cohorts[0]["settled_legs"] == 2
+    finally:
+        connection.close()
