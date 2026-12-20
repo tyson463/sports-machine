@@ -129,7 +129,7 @@ def _recent_form_intelligence(history, sport, team_a, team_b, *, rating_a, ratin
                             "sample_matches": min(own["recent_matches"], opponent["recent_matches"])})
         if (
             own["recent_matches"] >= minimum_signal_matches
-            and len(own["previous_matches"]) >= minimum_signal_matches
+            and own["previous_matches"] >= minimum_signal_matches
             and recent_rate is not None and prior_rate is not None
             and recent_rate - prior_rate >= 0.6
         ):
