@@ -321,8 +321,9 @@ def test_legacy_settled_legs_are_reported_as_alignment_not_recorded(tmp_path):
         _observe(connection, legs[1], "lost")
         report = slip_ledger_report(connection)
         cohorts = report["performance_by_selection_evidence_alignment"]
-        assert len(cohorts) == 1
-        assert cohorts[0]["status"] == "not_recorded"
-        assert cohorts[0]["settled_legs"] == 2
+        assert len(cohorts) == 2
+        assert {row["status"] for row in cohorts} == {"not_recorded"}
+        assert sum(row["settled_legs"] for row in cohorts) == 2
+        assert {row["sport"] for row in cohorts} == {"basketball", "tennis"}
     finally:
         connection.close()
