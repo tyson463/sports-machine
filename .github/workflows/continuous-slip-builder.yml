@@ -194,19 +194,52 @@ jobs:
               raise SystemExit("No validated competition has sufficient production history; prediction generation is blocked.")
           PY
 
-      - name: Check Telegram credentials
+      - name: Verify Telegram bot and destination access (read-only)
         id: credentials
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         shell: bash
         run: |
-          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Telegram credentials are missing; no publication will be attempted."
-          fi
+          python - <<'PY'
+          import json
+          import os
+          from urllib.error import HTTPError
+          from urllib.parse import urlencode
+          from urllib.request import urlopen
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          configured = False
+          if not token or not chat_id:
+              print("Telegram bot token or destination chat ID is missing.")
+          else:
+              try:
+                  for method, params in (
+                      ("getMe", None),
+                      ("getChat", {"chat_id": chat_id}),
+                  ):
+                      url = f"https://api.telegram.org/bot{token}/{method}"
+                      if params:
+                          url += "?" + urlencode(params)
+                      try:
+                          with urlopen(url, timeout=15) as response:
+                              payload = json.loads(response.read().decode("utf-8"))
+                      except HTTPError as error:
+                          raise RuntimeError(f"{method} returned HTTP {error.code}") from None
+                      if not isinstance(payload, dict) or payload.get("ok") is not True:
+                          raise RuntimeError(f"{method} was not confirmed by Telegram")
+                  configured = True
+                  print("Telegram bot authentication and destination-chat access are confirmed.")
+              except Exception as error:
+                  # Never print request URLs or provider response bodies: the bot token
+                  # is embedded in the Telegram API URL.
+                  print(f"Telegram read-only preflight failed: {type(error).__name__}.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("configured=" + ("true" if configured else "false") + "\\n")
+          if not configured:
+              print("Telegram publishing will be skipped; the rest of the builder can continue.")
+          PY
 
       - name: Refresh free SportyBet Kenya multi-market quotes into shared storage
         id: sportybet_sync
