@@ -103,3 +103,59 @@ def test_preserves_existing_multisport_slips_when_football_feed_is_empty():
     assert result["slips"] == [existing]
     assert result["candidate_count"] == 1
     assert result["football_slips_merged_count"] == 0
+
+
+def test_unified_feed_never_exceeds_daily_cap_when_both_streams_produce_slips():
+    multi_slips = [
+        _slip(
+            number,
+            _leg(f"multi-{number}-a", f"Home {number}", f"Away {number}"),
+            _leg(f"multi-{number}-b", f"Other {number}", f"Rival {number}"),
+        )
+        for number in range(1, 10)
+    ]
+    football_slips = [
+        _slip(
+            number,
+            _leg(f"football-{number}-a", f"Club {number}", f"Opponent {number}"),
+            _leg(f"football-{number}-b", f"Side {number}", f"OtherSide {number}"),
+        )
+        for number in range(1, 4)
+    ]
+
+    result = merge_proposals(
+        {"slips": multi_slips, "candidate_pool": []},
+        {"slips": football_slips, "candidate_pool": []},
+    )
+
+    assert len(result["slips"]) == 10
+    assert result["eligible_slip_count"] == 10
+    assert result["total_eligible_slip_count"] == 10
+    assert result["daily_slip_cap"] == 10
+    assert result["football_slips_merged_count"] == 1
+    assert result["football_slips_capped_count"] == 2
+
+
+def test_unified_feed_caps_oversized_multi_sport_input_before_football():
+    multi_slips = [
+        _slip(
+            number,
+            _leg(f"multi-{number}-a", f"Home {number}", f"Away {number}"),
+            _leg(f"multi-{number}-b", f"Other {number}", f"Rival {number}"),
+        )
+        for number in range(1, 12)
+    ]
+    football_slip = _slip(
+        99,
+        _leg("football-99-a", "Club 99", "Opponent 99"),
+        _leg("football-99-b", "Side 99", "OtherSide 99"),
+    )
+
+    result = merge_proposals(
+        {"slips": multi_slips, "candidate_pool": []},
+        {"slips": [football_slip], "candidate_pool": []},
+    )
+
+    assert len(result["slips"]) == 10
+    assert result["multi_sport_slips_capped_count"] == 1
+    assert result["football_slips_capped_count"] == 1
