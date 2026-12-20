@@ -729,9 +729,9 @@ def get_slip_snapshot(connection, snapshot_id):
 def apply_daily_slip_cap(connection, payload, *, target=10):
     """Keep one disciplined slate of at most target unique slips per UTC day.
 
-    Repeated 15-minute builder runs may discover new prices, but cannot keep
-    publishing replacement slips that reuse fixtures or exceed the daily cap.
-    This limits generated proposals; it does not count or promise wins.
+    Repeated builder runs may discover new combinations. Fixtures can be reused
+    across different slips, but identical complete slips are deduplicated and the
+    daily proposal cap still applies. This does not count or promise wins.
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("slips"), list):
         raise ValueError("payload must contain a slips list")
@@ -759,7 +759,9 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         ORDER BY generated_at, snapshot_id""",
         (day,),
     ).fetchall()
-    used_events = set()
+    # A fixture may legitimately appear in multiple different slips. Only an
+    # identical complete slip signature is a duplicate; per-slip distinct-event
+    # validation remains the generator/booking workflow's responsibility.
     existing_signatures = set()
     for row in rows:
         try:
@@ -775,12 +777,10 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
                 if isinstance(leg, dict) and leg.get("event_id") is not None
             }
             if event_ids:
-                used_events.update(event_ids)
                 existing_signatures.add(tuple(sorted(event_ids)))
 
     accepted = []
     rejected_duplicate_signatures = 0
-    rejected_used_fixtures = 0
     rejected_generation_limit = 0
     rejected_invalid_event_ids = 0
     candidate_slip_count = len(payload["slips"])
@@ -799,21 +799,17 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         if signature in existing_signatures:
             rejected_duplicate_signatures += 1
             continue
-        if event_ids & used_events:
-            rejected_used_fixtures += 1
-            continue
         if len(existing_signatures) >= target:
             rejected_generation_limit += 1
             continue
         accepted.append(slip)
-        used_events.update(event_ids)
         existing_signatures.add(signature)
 
     payload["slips"] = accepted
     payload["eligible_slip_count"] = len(accepted)
     generated_today = len(existing_signatures)
     daily_cap_rejected_count = (
-        rejected_duplicate_signatures + rejected_used_fixtures
+        rejected_duplicate_signatures
         + rejected_generation_limit + rejected_invalid_event_ids
     )
     payload["daily_slate"] = {
@@ -822,20 +818,20 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         "accepted_new_slips": len(accepted),
         "daily_cap_rejected_count": daily_cap_rejected_count,
         "daily_cap_rejected_duplicate_signature_count": rejected_duplicate_signatures,
-        "daily_cap_rejected_used_fixture_count": rejected_used_fixtures,
+        "daily_cap_rejected_used_fixture_count": 0,
         "daily_cap_rejected_generation_limit_count": rejected_generation_limit,
         "daily_cap_rejected_invalid_event_ids_count": rejected_invalid_event_ids,
         "generated_slips_today": generated_today,
         "daily_generation_cap": target,
         "remaining_generation_slots": max(0, target - generated_today),
         "generation_cap_reached": generated_today >= target,
-        "note": "Generation cap limits repeated proposals; used fixtures are not recycled into new slips. Only settled results count toward the ten-win performance mission.",
+        "note": "Generation cap limits repeated proposals; fixtures may be reused across different slips, while identical complete slip signatures are deduplicated. Only settled results count toward the ten-win performance mission.",
     }
     payload["status"] = (
         "proposed" if accepted
         else "daily_generation_cap_reached" if rejected_generation_limit and generated_today >= target
-        else "no_new_daily_slips_due_to_used_fixtures"
-        if rejected_duplicate_signatures or rejected_used_fixtures
+        else "no_new_daily_slips_due_to_duplicate_signatures"
+        if rejected_duplicate_signatures
         else payload.get("status", "no_qualifying_slips")
     )
     return payload
