@@ -170,8 +170,9 @@ def test_daily_queue_expires_pending_slips_when_model_edge_gate_fails(tmp_path, 
 
     state = prepare_daily_queue(source, queue, ledger)
 
-    assert state["items"][0]["status"] == "expired"
+    assert state["items"][0]["status"] == "not_bet_eligible"
     assert state["items"][0]["reason"] == "independent_model_edge_or_validation_gate_failed"
+    assert state["items"][0]["slip"] == invalid
 
 
 def test_daily_queue_expires_pending_slips_after_kickoff(tmp_path, monkeypatch):
