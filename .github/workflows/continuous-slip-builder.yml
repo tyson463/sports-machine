@@ -399,31 +399,66 @@ jobs:
           KENYA_BOOKMAKER_PAUSE_SECONDS: "0.75"
           KENYA_BOOKMAKER_BATCH_FILE: kenya_bookmaker_batch.json
           KENYA_BOOKMAKER_REPORT_FILE: kenya_bookmaker_sync.json
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
         run: |
+          set -euo pipefail
           if [ -f market-inputs/kenya_bookmaker_batch.json ]; then
             cp market-inputs/kenya_bookmaker_batch.json kenya_bookmaker_batch.json
             cp market-inputs/kenya_bookmaker_sync.json kenya_bookmaker_sync.json
           fi
+          # The upstream Kenya sync may finish before a lengthy historical backfill.
+          # Reuse its batch only when both market coverage and the 15-minute quote
+          # freshness contract still hold at the point predictions are generated.
           if python - <<'PY'
           import json
+          from datetime import datetime, timezone
           from pathlib import Path
           report_path = Path("kenya_bookmaker_sync.json")
           report = json.loads(report_path.read_text()) if report_path.exists() else {}
           markets = set(report.get("markets_prepared") or [])
           required = {"totals", "both_teams_to_score"}
+          observed_at = report.get("observed_at")
+          fresh = False
+          age_seconds = None
+          try:
+              observed = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+              if observed.tzinfo is not None and observed.utcoffset() is not None:
+                  age_seconds = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+                  fresh = 0 <= age_seconds <= 15 * 60
+          except (TypeError, ValueError):
+              pass
           print("Downloaded Kenya market coverage:", sorted(markets))
-          raise SystemExit(0 if required.issubset(markets) else 1)
+          print("Downloaded Kenya quote age seconds:", age_seconds)
+          print("Downloaded Kenya batch fresh:", fresh)
+          raise SystemExit(0 if required.issubset(markets) and fresh else 1)
           PY
           then
-            echo "Reusing the verified paired market batch."
+            echo "Reusing the verified, fresh paired market batch."
           else
-            echo "Latest artifact lacks goals and BTTS prices; refreshing with the expanded market request."
+            echo "Paired Kenya batch is stale or incomplete; refreshing both bookmakers immediately before slip generation."
             if ! python kenya_bookmaker_sync.py; then
-              echo "Live market refresh was blocked; suppressing football slip generation rather than using stale winner-only quotes."
+              echo "Live paired refresh was blocked; suppressing Kenya slip candidates rather than using stale quotes."
               printf '{"events":[],"quotes":[]}' > kenya_bookmaker_batch.json
+              printf '{"status":"no_matched_fixtures","markets_prepared":[],"observed_at":null}' > kenya_bookmaker_sync.json
             fi
           fi
           test -s kenya_bookmaker_batch.json
+          # The local generation steps and production API must use the same fresh
+          # pair. Re-ingestion is idempotent and never places bets or creates codes.
+          if python - <<'PY'
+          import json
+          from pathlib import Path
+          batch = json.loads(Path("kenya_bookmaker_batch.json").read_text())
+          quotes = batch.get("quotes") or []
+          print("Fresh paired Kenya quotes ready for production:", len(quotes))
+          raise SystemExit(0 if quotes else 1)
+          PY
+          then
+            python ingest_kenya_batch_remote.py
+          else
+            echo "No fresh paired Kenya quotes are available; production will reject stale quotes by its normal freshness filter."
+          fi
 
       - name: Ingest Kenya bookmaker batch into local market store
         env:
