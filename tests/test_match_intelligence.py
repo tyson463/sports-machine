@@ -60,7 +60,7 @@ def test_external_context_requires_source_and_pre_kickoff_timestamp():
     context = {
         "comeback_ability": {
             "side": "a", "evidence": "Recovered from losing positions in prior matches",
-            "source": "verified_event_timeline", "observed_at": "2026-12-19T10:00:00Z",
+            "source": "verified_event_timeline", "verified": True, "observed_at": "2026-12-19T10:00:00Z",
             "sample_matches": 8,
         },
         "tactical_mismatch": {
@@ -69,12 +69,13 @@ def test_external_context_requires_source_and_pre_kickoff_timestamp():
         },
         "market_movement": {
             "side": "a", "evidence": "Price shortened after lineup news",
-            "source": "bookmaker_snapshot", "observed_at": "2026-12-21T10:00:00Z",
+            "source": "bookmaker_snapshot", "verified": True, "observed_at": "2026-12-21T10:00:00Z",
         },
     }
     result = build_match_intelligence(_history(), _event(context))
     signals = {signal["type"]: signal for signal in result["signals"]}
     assert signals["comeback_ability"]["source"] == "verified_event_timeline"
+    assert signals["comeback_ability"]["source_verified"] is True
     assert "tactical_mismatch" not in signals
     assert "market_movement" not in signals
     assert result["signal_status"]["tactical_mismatch"] == "rejected_unverified_or_not_pre_kickoff"
