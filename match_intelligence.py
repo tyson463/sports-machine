@@ -58,7 +58,7 @@ def _elo_expected(a, b):
     return 1.0 / (1.0 + 10.0 ** (max(-12.0, min(12.0, (b - a) / 400.0))))
 
 
-def _opponent_adjusted_residuals(clean_history):
+def _opponent_adjusted_residuals(history):
     ratings = defaultdict(lambda: 1500.0)
     residuals = defaultdict(list)
     for start, home, away, score_home, score_away in history:
@@ -197,7 +197,7 @@ def build_match_intelligence(history, event, *, window=5, context=None):
 
     # Opponent-quality-adjusted performance: actual results minus pre-match
     # Elo expectation, calculated without using the target event or future rows.
-    residuals = _opponent_adjusted_residuals(history)
+    residuals = _opponent_adjusted_residuals(clean_history)
     for side in ("a", "b"):
         values = [value for _, value in residuals.get(keys[side], [])[-window:]]
         if len(values) >= 3:
