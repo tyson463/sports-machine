@@ -197,6 +197,11 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
     baseline_scores = defaultdict(list)
     paired_log_loss_improvements = defaultdict(list)
     paired_brier_improvements = defaultdict(list)
+    signal_scores = defaultdict(list)
+    signal_baseline_scores = defaultdict(list)
+    signal_probability_sums = defaultdict(float)
+    signal_side_wins = Counter()
+    signal_observations = Counter()
     skipped = Counter()
     for kickoff, row in events:
         sport = str(row["sport"]).strip().lower()
@@ -254,6 +259,39 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
         paired_log_loss_improvements[sport].append(baseline_score[0] - model_score[0])
         paired_brier_improvements[sport].append(baseline_score[1] - model_score[1])
 
+        intelligence = prediction.get("recent_form_intelligence") or {}
+        for signal in intelligence.get("signals", []):
+            signal_type = signal.get("type")
+            side = signal.get("side")
+            if signal_type not in {
+                "recent_form_advantage", "form_improvement",
+                "underdog_recent_form_signal",
+            } or side not in {"a", "b"}:
+                continue
+            selected_class = "participant_a" if side == "a" else "participant_b"
+            selected_probability = probabilities[selected_class]
+            signal_probabilities = {
+                "signal_side": selected_probability,
+                "other": 1.0 - selected_probability,
+            }
+            signal_actual = "signal_side" if actual == selected_class else "other"
+            signal_baseline_probability = base_rate[selected_class]
+            signal_base = {
+                "signal_side": signal_baseline_probability,
+                "other": 1.0 - signal_baseline_probability,
+            }
+            key = (sport, signal_type)
+            signal_scores[key].append(_score(
+                signal_probabilities, signal_actual, ("signal_side", "other")
+            ))
+            signal_baseline_scores[key].append(_score(
+                signal_base, signal_actual, ("signal_side", "other")
+            ))
+            signal_probability_sums[key] += selected_probability
+            signal_observations[key] += 1
+            if signal_actual == "signal_side":
+                signal_side_wins[key] += 1
+
     report = {}
     for sport in sorted(set(model_scores) | set(baseline_scores)):
         model = _summarize(model_scores[sport])
@@ -273,6 +311,31 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
                 paired_brier_improvements[sport]
             ),
         }
+    signal_report = {}
+    for (sport, signal_type in sorted(signal_scores):
+        rows = signal_scores[(sport, signal_type)]
+        baseline_rows = signal_baseline_scores[(sport, signal_type)]
+        model_metrics = _summarize(rows)
+        baseline_metrics = _summarize(baseline_rows)
+        count = signal_observations[(sport, signal_type)]
+        signal_report.setdefault(sport, {})[signal_type] = {
+            "samples": count,
+            "signal_side_win_rate": round(signal_side_wins[(sport, signal_type)] / count, 6) if count else None,
+            "mean_model_probability_for_signal_side": round(signal_probability_sums[(sport, signal_type)] / count, 6) if count else None,
+            "signal_side_model": model_metrics,
+            "historical_base_rate_baseline": baseline_metrics,
+            "log_loss_improvement_vs_base_rate": (
+                round(baseline_metrics["log_loss"] - model_metrics["log_loss"], 6)
+                if model_metrics["log_loss"] is not None and baseline_metrics["log_loss"] is not None else None
+            ),
+            "paired_log_loss_improvement_95ci": _paired_bootstrap_ci([
+                baseline[0] - model[0] for baseline, model in zip(baseline_rows, rows)
+            ]),
+            "paired_brier_improvement_95ci": _paired_bootstrap_ci([
+                baseline[1] - model[1] for baseline, model in zip(baseline_rows, rows)
+            ]),
+        }
+
     return {
         "status": "completed",
         "method": "strict_chronological_walk_forward",
@@ -280,6 +343,7 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
         "model_version": "independent_elo_v1",
         "events_considered": len(events),
         "by_sport": report,
+        "recent_form_signal_evaluation": signal_report,
         "skipped": dict(skipped),
         "warning": "Diagnostic only; not a betting selector. Require substantial out-of-sample evidence before deployment in slip decisions.",
     }
