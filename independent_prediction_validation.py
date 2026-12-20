@@ -4,7 +4,7 @@ import random
 from collections import Counter, defaultdict
 
 from independent_sports_predictor import (
-    _deduplicate_results, _time, predict_event, predict_football_total_goals,
+    _time, predict_event, predict_football_total_goals,
 )
 
 DRAW_CAPABLE_SPORTS = {"football"}
