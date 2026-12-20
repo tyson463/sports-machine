@@ -299,16 +299,19 @@ def test_daily_slip_cap_prevents_repeated_fixtures_and_limits_total(tmp_path):
 
     connection = connect(tmp_path / "daily-slip-cap.sqlite3")
     try:
-        def slip(event_id):
+        def slip(*event_ids):
             return {
-                "legs": [{"event_id": event_id, "candidate_id": "candidate-" + event_id}],
+                "legs": [
+                    {"event_id": event_id, "candidate_id": "candidate-" + event_id}
+                    for event_id in event_ids
+                ],
                 "status": "proposed",
             }
 
         first = {
             "generated_at": "2026-12-13T08:00:00+00:00",
             "date_utc": "2026-12-13",
-            "slips": [slip("event-a")],
+            "slips": [slip("event-a", "event-b")],
         }
         apply_daily_slip_cap(connection, first, target=3)
         assert connection.in_transaction is True
@@ -318,18 +321,25 @@ def test_daily_slip_cap_prevents_repeated_fixtures_and_limits_total(tmp_path):
         second = {
             "generated_at": "2026-12-13T08:15:00+00:00",
             "date_utc": "2026-12-13",
-            "slips": [slip("event-a"), slip("event-b"), slip("event-c"), slip("event-d")],
+            "slips": [
+                slip("event-b", "event-a"),
+                slip("event-a", "event-c"),
+                slip("event-c", "event-d"),
+                slip("event-e", "event-f"),
+            ],
         }
         apply_daily_slip_cap(connection, second, target=3)
-        assert [item["legs"][0]["event_id"] for item in second["slips"]] == [
-            "event-b", "event-c"
-        ]
+        assert [
+            [leg["event_id"] for leg in item["legs"]]
+            for item in second["slips"]
+        ] == [["event-a", "event-c"], ["event-c", "event-d"]]
         assert second["daily_slate"]["generated_slips_today"] == 3
         assert second["daily_slate"]["remaining_generation_slots"] == 0
         assert second["daily_slate"]["generation_cap_reached"] is True
         assert second["daily_slate"]["candidate_slips_before_daily_cap"] == 4
         assert second["daily_slate"]["accepted_new_slips"] == 2
         assert second["daily_slate"]["daily_cap_rejected_duplicate_signature_count"] == 1
+        assert second["daily_slate"]["daily_cap_rejected_used_fixture_count"] == 0
         assert second["daily_slate"]["daily_cap_rejected_generation_limit_count"] == 1
 
         record_slip_snapshot(connection, second)
