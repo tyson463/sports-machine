@@ -19,7 +19,7 @@ jobs:
   fetch-report:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300
     steps:
       - name: Capture competition-scoped walk-forward metrics
         env:
@@ -76,15 +76,27 @@ jobs:
               "competitions_found": len(competitions),
               "reports": {},
               "errors": [],
+              "completed_competition_ids": [],
           }
 
-          for competition_id in competitions:
+          def save_checkpoint():
+              report["last_checkpoint_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+              with open("production-validation.json", "w", encoding="utf-8") as handle:
+                  json.dump(report, handle, indent=2, sort_keys=True)
+              with open("competition-validation.json", "w", encoding="utf-8") as handle:
+                  json.dump(report, handle, indent=2, sort_keys=True)
+
+          save_checkpoint()
+          print(json.dumps({"event": "validation_started", "competitions_found": len(competitions), "results_in_archive": report["results_in_archive"]}), flush=True)
+
+          for index, competition_id in enumerate(competitions, start=1):
+              print(json.dumps({"event": "competition_started", "index": index, "total": len(competitions), "competition_id": competition_id}), flush=True)
               url = base + "/sports/predictions/validation?" + urlencode({
                   "competition_id": competition_id,
                   "limit_per_competition": 5000,
               })
               try:
-                  item = fetch_json(url, timeout=150, attempts=3)
+                  item = fetch_json(url, timeout=180, attempts=2)
                   report["reports"][competition_id] = {
                       "sport_filter": item.get("sport_filter"),
                       "competition_filter": item.get("competition_filter"),
@@ -96,19 +108,19 @@ jobs:
                       "football_totals_over_2_5": item.get("football_totals_over_2_5"),
                       "football_totals_by_line": item.get("football_totals_by_line"),
                   }
+                  report["completed_competition_ids"].append(competition_id)
               except Exception as error:
                   report["errors"].append({
                       "competition_id": competition_id,
                       "error": type(error).__name__ + ": " + str(error)[:240],
                   })
+              save_checkpoint()
+              print(json.dumps({"event": "competition_finished", "index": index, "total": len(competitions), "competition_id": competition_id, "reports_completed": len(report["reports"]), "errors": len(report["errors"])}), flush=True)
               time.sleep(0.25)
 
           if report["errors"]:
               report["status"] = "partial"
-          with open("production-validation.json", "w", encoding="utf-8") as handle:
-              json.dump(report, handle, indent=2, sort_keys=True)
-          with open("competition-validation.json", "w", encoding="utf-8") as handle:
-              json.dump(report, handle, indent=2, sort_keys=True)
+          save_checkpoint()
 
           print(json.dumps({
               "status": report["status"],
