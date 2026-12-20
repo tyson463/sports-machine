@@ -29,9 +29,12 @@ def test_full_generation_and_actual_delivery_report_are_archived():
     assert 'report_path = Path("multisport_booking_delivery.json")' in WORKFLOW
 
 
-def test_validated_football_proposals_are_merged_before_the_publisher_runs():
-    merge_step = WORKFLOW.index("Merge validated football proposals into unified publishing feed")
-    publisher_step = WORKFLOW.index("run: python telegram_slip_publisher.py")
-    assert merge_step < publisher_step
-    assert "run: python merge_validated_football_slips.py" in WORKFLOW
-    assert "REQUIRE_VALIDATED_MODEL_FOR_BOOKING: \"true\"" in WORKFLOW
+def test_full_multi_sport_generation_runs_after_fresh_kenya_ingestion():
+    ingestion_step = WORKFLOW.index("Ingest Kenya bookmaker batch into local market store")
+    generation_step = WORKFLOW.index("Generate full authenticated multi-sport slips from production prediction engine")
+    football_diagnostic_step = WORKFLOW.index("Generate football proposals from the production prediction engine")
+    publisher_step = WORKFLOW.index("Publish verified multi-sport booking codes")
+    assert ingestion_step < generation_step < football_diagnostic_step < publisher_step
+    assert "Merge validated football proposals into unified publishing feed" not in WORKFLOW
+    assert "Verify single unified multi-sport feed and daily generation cap" in WORKFLOW
+    assert 'REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"' in WORKFLOW
