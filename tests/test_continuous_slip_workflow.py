@@ -40,7 +40,7 @@ def test_continuous_builder_captures_event_intelligence_without_blocking_slips()
 
 def test_builder_runs_only_after_core_then_kenya_refresh():
     kenya = Path(".github/workflows/kenya-bookmaker-market-sync.yml").read_text()
-    assert 'cron: "7,37 * * * *"' in kenya
+    assert 'cron: "*/10 * * * *"' in kenya
     assert "- Sports Machine TheRundown Core-Sport Refresh" in kenya
 
     builder = Path(".github/workflows/continuous-slip-builder.yml").read_text()
