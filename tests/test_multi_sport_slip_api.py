@@ -366,6 +366,56 @@ def test_internal_and_public_full_slip_feed_blocks_unvalidated_model_outputs(mon
     assert snapshot["payload"]["slips"] == []
 
 
+def test_empty_daily_filtered_slips_are_not_mislabeled_as_model_failure(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPORTS_MACHINE_INGEST_TOKEN", "internal-test-token")
+    monkeypatch.setenv("REQUIRE_VALIDATED_MODEL_FOR_PUBLICATION", "true")
+    database_path = tmp_path / "daily-filter-model-gate.sqlite3"
+    monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
+
+    def daily_cap(connection, result, target):
+        result["slips"] = []
+        result["eligible_slip_count"] = 0
+        result["status"] = "no_new_daily_slips_due_to_used_fixtures"
+        result["daily_slate"] = {
+            "candidate_slips_before_daily_cap": 4,
+            "accepted_new_slips": 0,
+            "daily_cap_rejected_count": 4,
+            "daily_cap_rejected_used_fixture_count": 4,
+            "generation_cap_reached": False,
+        }
+        return result
+
+    monkeypatch.setattr(main, "apply_daily_slip_cap", daily_cap)
+    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: {
+        "generated_at": "2026-12-20T13:45:00+00:00",
+        "date_utc": "2026-12-20",
+        "status": "proposed",
+        "eligible_slip_count": 4,
+        "candidate_count": 3,
+        "slips": [{
+            "slip_number": 1,
+            "leg_count": 2,
+            "legs": [{"event_id": "event-a"}, {"event_id": "event-b"}],
+        }],
+        "candidate_pool": [],
+        "filters": {},
+    })
+
+    result = main.build_automatic_multi_sport_slip_proposals(
+        preview=False,
+        authorization="Bearer internal-test-token",
+    )
+
+    assert result["status"] == "no_new_daily_slips_due_to_used_fixtures"
+    assert result["eligible_slip_count"] == 0
+    assert result["model_validation_gate"] == {
+        "required": True,
+        "validated_slips": 0,
+        "rejected_unvalidated_slips": 0,
+        "status": "no_new_slips_due_to_daily_fixture_uniqueness",
+    }
+
+
 def test_slip_model_gate_accepts_only_registry_validated_independent_probabilities(monkeypatch):
     monkeypatch.setattr(main, "get_validated_market_model", lambda *args: {"status": "validated"})
     slip = {

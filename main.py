@@ -1423,21 +1423,39 @@ def build_automatic_multi_sport_slip_proposals(
             )
             if require_validated_model:
                 original_slips = result.get("slips", [])
-                valid_slips = [
-                    slip for slip in original_slips
-                    if _slip_has_validated_independent_model(slip)
-                ]
-                rejected = len(original_slips) - len(valid_slips)
-                result["slips"] = valid_slips
-                result["eligible_slip_count"] = len(valid_slips)
+                if original_slips:
+                    valid_slips = [
+                        slip for slip in original_slips
+                        if _slip_has_validated_independent_model(slip)
+                    ]
+                    rejected = len(original_slips) - len(valid_slips)
+                    result["slips"] = valid_slips
+                    result["eligible_slip_count"] = len(valid_slips)
+                    gate_status = "passed" if valid_slips else "blocked_no_validated_independent_model"
+                    if not valid_slips:
+                        result["status"] = "no_validated_independent_model"
+                else:
+                    # The daily uniqueness/cap filter may remove otherwise valid
+                    # proposals before publication validation. An empty list is
+                    # not evidence that the independent model failed validation.
+                    valid_slips = []
+                    rejected = 0
+                    daily_slate = result.get("daily_slate", {})
+                    if (
+                        daily_slate.get("daily_cap_rejected_duplicate_signature_count", 0)
+                        or daily_slate.get("daily_cap_rejected_used_fixture_count", 0)
+                    ):
+                        gate_status = "no_new_slips_due_to_daily_fixture_uniqueness"
+                    elif daily_slate.get("generation_cap_reached"):
+                        gate_status = "daily_generation_cap_reached"
+                    else:
+                        gate_status = "no_slips_to_validate"
                 result["model_validation_gate"] = {
                     "required": True,
                     "validated_slips": len(valid_slips),
                     "rejected_unvalidated_slips": rejected,
-                    "status": "passed" if valid_slips else "blocked_no_validated_independent_model",
+                    "status": gate_status,
                 }
-                if not valid_slips:
-                    result["status"] = "no_validated_independent_model"
             archive = record_slip_snapshot(connection, result)
             archived_snapshot = get_slip_snapshot(connection, archive["snapshot_id"])
             if archived_snapshot is None:
