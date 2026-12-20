@@ -27,3 +27,32 @@ jobs:
       - name: Run all tests
         run: python -m pytest -v
         
+
+
+  historical-measurement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run 180-day chronological ESPN measurement
+        run: python validate_recent_form_signals.py --days-back 180
+
+      - name: Upload historical measurement report
+        uses: actions/upload-artifact@v4
+        with:
+          name: recent-form-signal-validation
+          path: recent-form-signal-validation.json
+          if-no-files-found: error
+          retention-days: 30
