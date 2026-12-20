@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from match_intelligence import build_match_intelligence
 
 
@@ -83,3 +85,26 @@ def test_insufficient_history_does_not_invent_historical_signals():
     result = build_match_intelligence([], _event())
     assert result["signals"] == []
     assert result["status"] == "no_verified_signal"
+
+
+def test_independent_predictor_exposes_match_intelligence_without_replacing_probabilities(monkeypatch):
+    import independent_sports_predictor as predictor
+
+    monkeypatch.setattr(predictor, "MIN_COMPETITION_RESULTS", 1)
+    rows = []
+    for index, (start, home, away, score_home, score_away) in enumerate(_history()):
+        rows.append({
+            "event_id": f"history-{index}",
+            "sport": "football",
+            "competition_id": "test_league",
+            "start_time": start.isoformat(),
+            "participant_a": home,
+            "participant_b": away,
+            "score_a": score_home,
+            "score_b": score_away,
+        })
+    event = _event()
+    result = predictor.predict_event(event, rows, min_team_matches=1)
+    assert result["status"] == "prediction_available"
+    assert result["match_intelligence"]["use"] == "diagnostic_only_not_a_probability_or_betting_gate"
+    assert sum(result["probabilities"].values()) == pytest.approx(1.0)
