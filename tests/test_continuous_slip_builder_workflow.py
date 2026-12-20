@@ -49,6 +49,6 @@ def test_daily_queue_persists_independently_of_telegram_credentials():
     assert queue_step < publisher_step < persist_step
     assert "if: always()" in queue_block
     assert "prepare_daily_queue" in queue_block
-    assert "max_quote_age_minutes=15" in queue_block
+    assert 'QUEUE_MAX_QUOTE_AGE_MINUTES: "15"' in queue_block
     assert "if: always()" in persist_block
     assert "steps.credentials.outputs.configured == 'true'" not in persist_block
