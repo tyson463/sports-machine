@@ -133,7 +133,6 @@ def _prior_rows_for_event(indexed, cursors, accumulated, versions_by_competition
                 continue
             state = updates.setdefault(event_key, {"scores": set(), "row": row})
             state["scores"].add(score_pair)
-            state["row"] = row
 
         for event_key, update in updates.items():
             existing = versions.get(event_key)
