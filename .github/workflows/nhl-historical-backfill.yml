@@ -92,7 +92,7 @@ jobs:
               "- Model approval: not automatic; independent validation must pass first.",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
-              handle.write("\\n".join(lines) + "\\n")
+              handle.write("\n".join(lines) + "\n")
           PY
 
       - name: Upload NHL historical backfill report
