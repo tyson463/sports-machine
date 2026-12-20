@@ -143,6 +143,8 @@ def test_repeated_identical_slip_signature_is_new_on_next_nairobi_day(monkeypatc
     first = main.build_automatic_multi_sport_slip_proposals()
     full_result["generated_at"] = "2026-12-10T12:15:00+00:00"
     second = main.build_automatic_multi_sport_slip_proposals()
+    assert first["daily_slate"]["date_eat"] == "2026-12-09"
+    assert second["daily_slate"]["date_eat"] == "2026-12-10"
     assert first["archive"]["snapshot_id"] != second["archive"]["snapshot_id"]
     assert second["settlement_ledger"]["recorded_slips"] == 1
     connection = connect(database_path)
