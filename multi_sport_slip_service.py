@@ -1002,8 +1002,8 @@ def build_multi_sport_slips(
         "same_event": 0,
         "football_1x2_limit": 0,
         "combined_odds_out_of_range": 0,
-        "sport_diversity": 0,
     }
+    same_sport_combinations_allowed = 0
     for size in range(MIN_LEGS, min(MAX_LEGS, len(slip_candidates)) + 1):
         for legs in combinations(slip_candidates, size):
             if evaluated >= MAX_COMBINATIONS:
@@ -1028,9 +1028,12 @@ def build_multi_sport_slips(
             # not participate in eligibility, ranking, or outcome selection.
             diagnostic_expected_value = probability * combined_odds - 1.0
             slip_sports = sorted({item["sport"] for item in legs})
-            if len(selected_sports) > 1 and len({item["sport"] for item in slip_candidates}) > 1 and len(slip_sports) < 2:
-                combination_rejections["sport_diversity"] += 1
-                continue
+            # Sport diversity is optimized across the daily portfolio, not
+            # forced inside every slip. A same-sport combination is valid when
+            # each leg has an exact validated model, fresh quotes, sufficient
+            # bookmaker breadth, positive model price edge, and a distinct event.
+            if len(slip_sports) == 1:
+                same_sport_combinations_allowed += 1
             if combined_odds < 3.50:
                 odds_tier = "LOWER_ODDS"
             elif combined_odds < 6.00:
@@ -1172,6 +1175,7 @@ def build_multi_sport_slips(
                 for item in slip_candidates
             ],
             "rejected_combinations": combination_rejections,
+            "same_sport_combinations_allowed": same_sport_combinations_allowed,
             "valid_combinations_before_unique_fixture_selection": len(possible),
         },
         "automated_bet_placement": False,
@@ -1201,7 +1205,9 @@ def build_multi_sport_slips(
             "event_horizon_hours": horizon_hours,
             "diagnostic_minimum_market_consensus_probability": MIN_SLIP_MARKET_PROBABILITY,
             "minimum_independent_model_probability": 0.35,
-            "selection_ranking": "sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_lower_combined_odds",
+            "selection_ranking": "portfolio_sport_diversity_then_weakest_leg_independent_probability_then_mean_independent_probability_then_lower_combined_odds",
+            "within_slip_sport_diversity_required": False,
+            "same_sport_slips_allowed": True,
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
             "minimum_independent_model_price_edge": MIN_PRICE_EDGE,
