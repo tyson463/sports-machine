@@ -26,7 +26,9 @@ def _history():
         (_dt(12), "A", "B", 2, 0),
         (_dt(13), "A", "B", 1, 0),
         (_dt(14), "A", "B", 2, 1),
-        (_dt(18), "B-opponent-latest", "B", 2, 1),
+        (_dt(15), "A", "A-late-opponent-1", 3, 0),
+        (_dt(16), "A", "A-late-opponent-2", 3, 0),
+        (_dt(17), "A", "A-late-opponent-3", 3, 0),
     ])
     return sorted(rows, key=lambda row: row[0])
 
