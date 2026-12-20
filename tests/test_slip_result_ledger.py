@@ -270,6 +270,9 @@ def test_settled_leg_performance_is_grouped_by_selection_evidence_alignment(tmp_
             "status": "signals_support_selection",
             "use": "diagnostic_only_no_selection_or_eligibility_effect",
         }
+        slip["legs"][1]["sport"] = "basketball"
+        slip["legs"][1]["competition"] = "NBA"
+        slip["legs"][1]["market"] = "moneyline"
         slip["legs"][1]["selection_evidence_alignment"] = {
             "status": "signals_conflict_with_selection",
             "use": "diagnostic_only_no_selection_or_eligibility_effect",
@@ -294,6 +297,8 @@ def test_settled_leg_performance_is_grouped_by_selection_evidence_alignment(tmp_
             row["status"]: row
             for row in report["performance_by_selection_evidence_alignment"]
         }
+        assert cohorts["signals_support_selection"]["sport"] == "basketball"
+        assert cohorts["signals_support_selection"]["market"] == "moneyline"
         assert cohorts["signals_support_selection"]["settled_legs"] == 1
         assert cohorts["signals_support_selection"]["win_rate"] == 1.0
         assert cohorts["signals_support_selection"]["roi_per_unit_stake"] == pytest.approx(0.75)
