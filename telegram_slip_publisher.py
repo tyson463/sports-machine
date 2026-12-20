@@ -593,8 +593,8 @@ def main():
             raise RuntimeError(report["message"])
         else:
             max_quote_age_minutes = int(os.getenv("MAX_QUOTE_AGE_MINUTES", "15"))
-            if not 1 <= max_quote_age_minutes <= 525600:
-                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 525600.")
+            if not 1 <= max_quote_age_minutes <= 1440:
+                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 1440.")
             queue_enabled = os.getenv("DAILY_SLIP_QUEUE_ENABLED", "false").strip().lower() == "true"
             queue_path = Path(os.getenv("DAILY_SLIP_QUEUE_JSON", "daily_slip_queue.json"))
             if queue_enabled:
