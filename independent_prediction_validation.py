@@ -259,38 +259,39 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
         paired_log_loss_improvements[sport].append(baseline_score[0] - model_score[0])
         paired_brier_improvements[sport].append(baseline_score[1] - model_score[1])
 
-        intelligence = prediction.get("recent_form_intelligence") or {}
-        for signal in intelligence.get("signals", []):
-            signal_type = signal.get("type")
-            side = signal.get("side")
-            if signal_type not in {
-                "recent_form_advantage", "form_improvement",
-                "underdog_recent_form_signal",
-            } or side not in {"a", "b"}:
-                continue
-            selected_class = "participant_a" if side == "a" else "participant_b"
-            selected_probability = probabilities[selected_class]
-            signal_probabilities = {
-                "signal_side": selected_probability,
-                "other": 1.0 - selected_probability,
-            }
-            signal_actual = "signal_side" if actual == selected_class else "other"
-            signal_baseline_probability = base_rate[selected_class]
-            signal_base = {
-                "signal_side": signal_baseline_probability,
-                "other": 1.0 - signal_baseline_probability,
-            }
-            key = (sport, signal_type)
-            signal_scores[key].append(_score(
-                signal_probabilities, signal_actual, ("signal_side", "other")
-            ))
-            signal_baseline_scores[key].append(_score(
-                signal_base, signal_actual, ("signal_side", "other")
-            ))
-            signal_probability_sums[key] += selected_probability
-            signal_observations[key] += 1
-            if signal_actual == "signal_side":
-                signal_side_wins[key] += 1
+        intelligence_layers = (
+            prediction.get("recent_form_intelligence") or {},
+            prediction.get("match_intelligence") or {},
+        )
+        for intelligence in intelligence_layers:
+            for signal in intelligence.get("signals", []):
+                signal_type = signal.get("type")
+                side = signal.get("side")
+                if not signal_type or side not in {"a", "b"}:
+                    continue
+                selected_class = "participant_a" if side == "a" else "participant_b"
+                selected_probability = probabilities[selected_class]
+                signal_probabilities = {
+                    "signal_side": selected_probability,
+                    "other": 1.0 - selected_probability,
+                }
+                signal_actual = "signal_side" if actual == selected_class else "other"
+                signal_baseline_probability = base_rate[selected_class]
+                signal_base = {
+                    "signal_side": signal_baseline_probability,
+                    "other": 1.0 - signal_baseline_probability,
+                }
+                key = (sport, signal_type)
+                signal_scores[key].append(_score(
+                    signal_probabilities, signal_actual, ("signal_side", "other")
+                ))
+                signal_baseline_scores[key].append(_score(
+                    signal_base, signal_actual, ("signal_side", "other")
+                ))
+                signal_probability_sums[key] += selected_probability
+                signal_observations[key] += 1
+                if signal_actual == "signal_side":
+                    signal_side_wins[key] += 1
 
     report = {}
     for sport in sorted(set(model_scores) | set(baseline_scores)):
