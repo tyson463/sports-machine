@@ -187,7 +187,7 @@ def test_daily_queue_refreshes_expired_same_fixture_signature_with_fresh_prices(
     monkeypatch.setattr(daily_slip_queue, "_now", lambda: refreshed_at)
     for leg in slip["legs"]:
         leg["price_checked_at"] = refreshed_at.isoformat()
-    _write(source, {"generated_at": "second", "slips": [slip]})
+    _write(source, {"generated_at": "second", "slips": [], "refresh_slips": [slip]})
     refreshed = prepare_daily_queue(source, queue, ledger)
 
     assert len(refreshed["items"]) == 1
@@ -195,3 +195,20 @@ def test_daily_queue_refreshes_expired_same_fixture_signature_with_fresh_prices(
     assert refreshed["items"][0]["status"] == "pending"
     assert refreshed["items"][0]["slip"]["legs"][0]["price_checked_at"] == refreshed_at.isoformat()
     assert refreshed["last_run_refreshed_count"] == 1
+
+
+def test_daily_queue_can_restore_an_already_counted_refresh_slip_not_yet_queued(tmp_path, monkeypatch):
+    import daily_slip_queue
+    now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(daily_slip_queue, "_now", lambda: now)
+    source = tmp_path / "source.json"
+    queue = tmp_path / "daily_slip_queue.json"
+    ledger = tmp_path / "telegram_published_slips.json"
+    _write(source, {"generated_at": "refresh-only", "slips": [], "refresh_slips": [_slip(0)]})
+
+    state = prepare_daily_queue(source, queue, ledger)
+
+    assert len(state["items"]) == 1
+    assert state["items"][0]["status"] == "pending"
+    assert state["generator_candidate_count"] == 0
+    assert state["generator_refresh_candidate_count"] == 1
