@@ -782,9 +782,29 @@ jobs:
             printf '%s\n' '{"status":"blocked_database_or_data_unavailable","generated_at":null,"candidate_count":0,"eligible_slip_count":0,"slips":[]}' > football_booking_slips.json
           fi
 
-      - name: Merge validated football proposals into unified publishing feed
+      - name: Verify single unified multi-sport feed and daily generation cap
         if: always()
-        run: python merge_validated_football_slips.py
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("automatic_multi_sport_internal.json").read_text())
+          slate = data.get("daily_slate") if isinstance(data.get("daily_slate"), dict) else {}
+          slips = data.get("slips") or []
+          cap = int(slate.get("daily_generation_cap", 10))
+          generated = int(slate.get("generated_slips_today", 0))
+          remaining = int(slate.get("remaining_generation_slots", 0))
+          if cap > 10 or len(slips) > 10:
+              raise SystemExit("Unified multi-sport feed exceeded the ten-slip daily cap.")
+          print(json.dumps({
+              "status": data.get("status"),
+              "slips_in_unified_feed": len(slips),
+              "daily_generation_cap": cap,
+              "generated_slips_today": generated,
+              "remaining_generation_slots": remaining,
+              "football_only_stream": "diagnostic_only_not_appended",
+          }, indent=2))
+          PY
 
       - name: Refresh Telegram duplicate ledger from latest main
         if: steps.credentials.outputs.configured == 'true'
