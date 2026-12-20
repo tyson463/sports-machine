@@ -57,7 +57,7 @@ def _elo_expected(a, b):
     return 1.0 / (1.0 + 10.0 ** (max(-12.0, min(12.0, (b - a) / 400.0))))
 
 
-def _opponent_adjusted_residuals(history):
+def _opponent_adjusted_residuals(clean_history):
     ratings = defaultdict(lambda: 1500.0)
     residuals = defaultdict(list)
     for start, home, away, score_home, score_away in history:
@@ -128,9 +128,30 @@ def build_match_intelligence(history, event, *, window=5, context=None):
         "b": str(event.get("participant_b") or event.get("away_or_player_b") or ""),
     }
     keys = {side: _team_key(name) for side, name in names.items()}
+    # Enforce the temporal boundary here as well as in the predictor. This
+    # protects direct callers and prepared-history paths from future leakage.
+    # Sorting also makes Elo residuals and rolling windows deterministic.
+    clean_history = []
+    for row in history or []:
+        try:
+            start, home, away, score_home, score_away = row
+            start = _parse_time(start)
+            score_home, score_away = float(score_home), float(score_away)
+            if (
+                start >= kickoff or not str(home).strip() or not str(away).strip()
+                or _team_key(home) == _team_key(away)
+                or score_home < 0 or score_away < 0
+                or not math.isfinite(score_home) or not math.isfinite(score_away)
+            ):
+                continue
+            clean_history.append((start, str(home), str(away), score_home, score_away))
+        except (TypeError, ValueError, OverflowError):
+            continue
+    clean_history.sort(key=lambda row: row[0])
+
     appearances = {"a": [], "b": []}
     h2h = []
-    for start, home, away, score_home, score_away in history:
+    for start, home, away, score_home, score_away in clean_history:
         home_key, away_key = _team_key(home), _team_key(away)
         if home_key == keys["a"] and away_key == keys["b"]:
             h2h.append((start, score_home, score_away))
