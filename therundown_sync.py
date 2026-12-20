@@ -286,6 +286,49 @@ def normalize_snapshot(payload, *, sport_id, sport, competition_id,
     }
 
 
+def _winner_market_coverage(event, sport, now=None):
+    """Score complete affiliate coverage for the main winner market in one event snapshot."""
+    expected_participants = MAX_PARTICIPANTS.get(sport, {}).get("1", 2)
+    for market in event.get("markets") or []:
+        if not isinstance(market, dict) or str(market.get("market_id")) != "1":
+            continue
+        if market.get("period_id") not in (None, 0, "0"):
+            continue
+        participants = [
+            item for item in (market.get("participants") or [])
+            if isinstance(item, dict) and str(item.get("name") or "").strip()
+        ]
+        if len(participants) < expected_participants:
+            continue
+        affiliate_sets = []
+        for participant in participants[:expected_participants]:
+            available = set()
+            for line in participant.get("lines") or []:
+                if not isinstance(line, dict):
+                    continue
+                prices = line.get("prices") or {}
+                if not isinstance(prices, dict):
+                    continue
+                for affiliate_id, price_row in prices.items():
+                    if str(affiliate_id) not in AFFILIATES or not isinstance(price_row, dict):
+                        continue
+                    if price_row.get("closed_at") or price_row.get("is_closed") is True:
+                        continue
+                    updated = _aware_time(price_row.get("updated_at"))
+                    if updated is None or (now is not None and updated > now + timedelta(minutes=5)):
+                        continue
+                    try:
+                        american_to_decimal(price_row.get("price"))
+                    except (TypeError, ValueError):
+                        continue
+                    available.add(str(affiliate_id))
+            affiliate_sets.append(available)
+        if len(affiliate_sets) == expected_participants:
+            complete = set.intersection(*affiliate_sets) if affiliate_sets else set()
+            return len(complete), sum(len(values) for values in affiliate_sets)
+    return 0, 0
+
+
 def selected_sport(run_number=None, sport_id=None, rotation_index=None):
     if sport_id is not None:
         requested = int(sport_id)
@@ -486,6 +529,10 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
         "monthly_budget": FREE_MONTHLY_BUDGET,
         "booking_code_attempts": 0,
         "credits_consumed": 0,
+        "snapshot_retries": 0,
+        "snapshot_retry_improvements": 0,
+        "snapshot_retry_skipped_quota": 0,
+        "snapshot_retry_errors": 0,
     }
     if not api_key:
         return report
@@ -742,6 +789,61 @@ def sync(*, connection=None, api_key=None, now=None, run_number=None,
                             rows = [body]
                         else:
                             raise ValueError("TheRundown event detail response is malformed")
+
+                    # Retry a partial main winner market once within the free-plan
+                    # quota. Keep the better whole response; never mix snapshots.
+                    if "1" in market_ids and len(rows) == 1:
+                        original_event = rows[0]
+                        original_coverage = _winner_market_coverage(original_event, sport, now)
+                        if original_coverage[0] < len(AFFILIATES):
+                            retry_estimate = max(1, event_billed or per_event_estimate)
+                            daily_remaining = daily_budget - int(usage.get("daily_datapoints", 0))
+                            monthly_remaining = FREE_MONTHLY_BUDGET - int(usage.get("monthly_datapoints", 0))
+                            if daily_remaining >= retry_estimate and monthly_remaining >= retry_estimate:
+                                sleep_fn(1.1)
+                                try:
+                                    retry_response = http.get(
+                                        "%s/events/%s" % (BASE_URL, event_id),
+                                        params=params,
+                                        headers={"X-TheRundown-Key": api_key},
+                                    )
+                                    report["requests_made"] += 1
+                                    retry_response.raise_for_status()
+                                    retry_delay = retry_response.headers.get("X-Data-Delay-Seconds")
+                                    retry_points_header = retry_response.headers.get("X-Datapoints")
+                                    try:
+                                        retry_points = int(retry_points_header) if retry_points_header is not None else per_event_estimate
+                                    except (TypeError, ValueError):
+                                        retry_points = per_event_estimate
+                                    retry_points = max(0, retry_points)
+                                    usage["daily_datapoints"] = int(usage.get("daily_datapoints", 0)) + retry_points
+                                    usage["monthly_datapoints"] = int(usage.get("monthly_datapoints", 0)) + retry_points
+                                    usage["requests"] = int(usage.get("requests", 0)) + 1
+                                    usage["last_sync_at"] = now.isoformat()
+                                    usage["last_sport_id"] = target_sport_id
+                                    usage["last_data_points"] = retry_points
+                                    _write_usage(usage_path, usage)
+                                    billed += retry_points
+                                    header_values.append(retry_points_header)
+                                    report["snapshot_retries"] += 1
+                                    if retry_delay == "300":
+                                        retry_body = retry_response.json()
+                                        retry_rows = retry_body.get("events") if isinstance(retry_body, dict) else None
+                                        if not isinstance(retry_rows, list):
+                                            retry_event = retry_body.get("event") if isinstance(retry_body, dict) else None
+                                            retry_rows = [retry_event] if isinstance(retry_event, dict) else (
+                                                [retry_body] if isinstance(retry_body, dict) and retry_body.get("event_id") else []
+                                            )
+                                        retry_rows = [item for item in retry_rows if isinstance(item, dict)]
+                                        if len(retry_rows) == 1:
+                                            retry_coverage = _winner_market_coverage(retry_rows[0], sport, now)
+                                            if retry_coverage > original_coverage:
+                                                rows = retry_rows
+                                                report["snapshot_retry_improvements"] += 1
+                                except (httpx.HTTPError, ValueError, TypeError):
+                                    report["snapshot_retry_errors"] += 1
+                            else:
+                                report["snapshot_retry_skipped_quota"] += 1
                     payload["events"].extend(row for row in rows if isinstance(row, dict))
                 delay_seconds = 300
                 header_points = ",".join(str(value) for value in header_values if value is not None)
@@ -920,7 +1022,8 @@ def sync_core_set(*, sync_fn=None, now=None, usage_path=None):
         "sports_checked", "requests_made", "data_points_billed",
         "estimated_datapoints", "events_seen", "events_received",
         "events_inserted", "quotes_received", "quotes_inserted",
-        "rejected_quotes",
+        "rejected_quotes", "snapshot_retries", "snapshot_retry_improvements",
+        "snapshot_retry_skipped_quota", "snapshot_retry_errors",
     )
     aggregate = {
         key: sum(int(snapshot.get(key, 0) or 0) for snapshot in snapshots)
