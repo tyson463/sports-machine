@@ -111,3 +111,24 @@ def test_recent_form_does_not_emit_advantage_from_too_few_matches(monkeypatch):
     }
     result = predictor.predict_event(event, history, min_team_matches=1)
     assert result["recent_form_intelligence"]["signals"] == []
+
+
+def test_recently_improving_lower_rated_team_is_flagged_as_hidden_underdog():
+    history = []
+    for index in range(6):
+        # A was improving earlier, then declined; B has turned its form around.
+        if index < 3:
+            history.append((f"2026-11-{index + 1:02d}", "A", f"A-opponent-{index}", 3, 0))
+            history.append((f"2026-11-{index + 1:02d}", "B", f"B-opponent-{index}", 0, 2))
+        else:
+            history.append((f"2026-11-{index + 1:02d}", "A", f"A-opponent-{index}", 0, 2))
+            history.append((f"2026-11-{index + 1:02d}", "B", f"B-opponent-{index}", 2, 0))
+    history.sort(key=lambda row: row[0])
+
+    intelligence = predictor._recent_form_intelligence(
+        history, "football", "A", "B", rating_a=1600, rating_b=1400,
+    )
+    assert any(
+        signal["type"] == "underdog_recent_form_signal" and signal["side"] == "b"
+        for signal in intelligence["signals"]
+    )
