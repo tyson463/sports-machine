@@ -113,3 +113,14 @@ def test_independent_predictor_exposes_match_intelligence_without_replacing_prob
     assert result["status"] == "prediction_available"
     assert result["match_intelligence"]["use"] == "diagnostic_only_not_a_probability_or_betting_gate"
     assert sum(result["probabilities"].values()) == pytest.approx(1.0)
+
+
+def test_future_and_out_of_order_history_cannot_change_intelligence():
+    history = _history()
+    baseline = build_match_intelligence(history, _event())
+    future_contamination = history + [
+        (_dt(20), "A", "B", 0, 20),
+        (_dt(21), "B", "A", 0, 20),
+    ]
+    contaminated = build_match_intelligence(list(reversed(future_contamination)), _event())
+    assert contaminated == baseline
