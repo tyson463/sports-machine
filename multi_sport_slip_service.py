@@ -485,27 +485,46 @@ def _candidate(
 
 
 def _selection_evidence_alignment(item):
-    """Describe whether directional form/intelligence signals support a model pick.
+    """Compare model selections with signals using each signal's actual polarity.
 
-    This is an audit diagnostic only: it must never alter probabilities,
-    candidate eligibility, slip ranking, or publication decisions.
+    A signal's side identifies the participant described; it does not always
+    mean that participant is advantaged. Fatigue is adverse, while consistency
+    is descriptive rather than directional. This remains an audit diagnostic
+    only and never changes probabilities or eligibility.
     """
     selected_side = item.get("model_selection_key", item.get("selection_key"))
+    empty = {
+        "supporting_signal_types": [],
+        "opposing_signal_types": [],
+        "informational_signal_types": [],
+        "unclassified_signal_types": [],
+        "supporting_count": 0,
+        "opposing_count": 0,
+        "informational_count": 0,
+        "unclassified_count": 0,
+        "use": "diagnostic_only_no_selection_or_eligibility_effect",
+    }
     if selected_side not in {"a", "b"}:
         return {
             "status": "not_assessed_for_non_participant_selection",
-            "supporting_signal_types": [],
-            "opposing_signal_types": [],
-            "supporting_count": 0,
-            "opposing_count": 0,
-            "use": "diagnostic_only_no_selection_or_eligibility_effect",
+            **empty,
         }
 
+    positive_types = {
+        "recent_form_advantage", "form_improvement", "underdog_recent_form_signal",
+        "opponent_quality_adjusted_performance", "home_away_split",
+        "scoring_momentum", "defensive_deterioration", "head_to_head_matchup",
+        "rest_advantage", "comeback_ability", "performance_vs_results",
+        "squad_availability", "market_movement", "tactical_mismatch",
+        "situational_motivation",
+    }
+    negative_types = {"short_rest_fatigue", "travel_fatigue"}
+    informational_types = {"performance_consistency"}
     groups = (
         ("recent_form", item.get("model_recent_form_intelligence")),
         ("match_intelligence", item.get("model_match_intelligence")),
     )
-    supporting, opposing = set(), set()
+    supporting, opposing, informational, unclassified = set(), set(), set(), set()
     for source, report in groups:
         if not isinstance(report, dict):
             continue
@@ -516,9 +535,21 @@ def _selection_evidence_alignment(item):
             if not signal_type:
                 continue
             label = source + ":" + signal_type
-            (supporting if signal["side"] == selected_side else opposing).add(label)
+            if signal_type in informational_types:
+                informational.add(label)
+                continue
+            if signal_type not in positive_types and signal_type not in negative_types:
+                unclassified.add(label)
+                continue
+            advantaged_side = (
+                "b" if signal["side"] == "a" else "a"
+            ) if signal_type in negative_types else signal["side"]
+            (supporting if advantaged_side == selected_side else opposing).add(label)
 
-    supporting_types, opposing_types = sorted(supporting), sorted(opposing)
+    supporting_types = sorted(supporting)
+    opposing_types = sorted(opposing)
+    informational_types_list = sorted(informational)
+    unclassified_types = sorted(unclassified)
     if not supporting and not opposing:
         status = "no_directional_signals"
     elif len(supporting) > len(opposing):
@@ -532,8 +563,12 @@ def _selection_evidence_alignment(item):
         "selected_side": selected_side,
         "supporting_signal_types": supporting_types,
         "opposing_signal_types": opposing_types,
+        "informational_signal_types": informational_types_list,
+        "unclassified_signal_types": unclassified_types,
         "supporting_count": len(supporting_types),
         "opposing_count": len(opposing_types),
+        "informational_count": len(informational_types_list),
+        "unclassified_count": len(unclassified_types),
         "use": "diagnostic_only_no_selection_or_eligibility_effect",
     }
 

@@ -639,3 +639,20 @@ def test_result_history_has_competition_scoped_ordering_index(tmp_path):
         assert "idx_sport_results_competition_start" in indexes
     finally:
         connection.close()
+
+
+
+def test_bulk_ingest_helpers_can_skip_unneeded_database_id_lookups(tmp_path):
+    connection = connect(tmp_path / "bulk-ingest-no-id.sqlite3")
+    try:
+        event_result = record_event(connection, _event(), return_id=False)
+        quote_result = record_market_quote(connection, _quote(), return_id=False)
+        event_replay = record_event(connection, _event(), return_id=False)
+        quote_replay = record_market_quote(connection, _quote(), return_id=False)
+
+        assert event_result == {"inserted": True}
+        assert quote_result == {"inserted": True}
+        assert event_replay == {"inserted": False}
+        assert quote_replay == {"inserted": False}
+    finally:
+        connection.close()

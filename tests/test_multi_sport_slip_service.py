@@ -1208,3 +1208,37 @@ def test_selection_evidence_alignment_reports_no_signal_separately():
     })
 
     assert result["status"] == "no_directional_signals"
+
+
+
+def test_selection_evidence_alignment_respects_adverse_and_informational_signal_polarity():
+    item = {
+        "model_selection_key": "a",
+        "model_recent_form_intelligence": {
+            "signals": [
+                {"type": "recent_form_advantage", "side": "b"},
+            ]
+        },
+        "model_match_intelligence": {
+            "signals": [
+                {"type": "short_rest_fatigue", "side": "b"},
+                {"type": "travel_fatigue", "side": "a"},
+                {"type": "performance_consistency", "side": "b"},
+                {"type": "future_signal_type", "side": "a"},
+            ]
+        },
+    }
+
+    result = slip_service._selection_evidence_alignment(item)
+
+    assert result["status"] == "signals_conflict_with_selection"
+    assert result["supporting_count"] == 1
+    assert result["opposing_count"] == 2
+    assert result["informational_count"] == 1
+    assert result["unclassified_count"] == 1
+    assert result["informational_signal_types"] == [
+        "match_intelligence:performance_consistency"
+    ]
+    assert result["unclassified_signal_types"] == [
+        "match_intelligence:future_signal_type"
+    ]
