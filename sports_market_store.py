@@ -771,34 +771,12 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
     # identical complete slip signature is a duplicate; per-slip distinct-event
     # validation remains the generator/booking workflow's responsibility.
     existing_signatures = set()
-    ignored_unqualified_snapshots = 0
     for row in rows:
         try:
             archived = json.loads(row["payload_json"])
         except (TypeError, ValueError, KeyError):
-            ignored_unqualified_snapshots += 1
             continue
-        daily_slate = archived.get("daily_slate")
-        if not isinstance(daily_slate, dict):
-            # Older snapshots may contain raw candidates rejected by the cap.
-            # Without an explicit accepted count they must never consume slots.
-            ignored_unqualified_snapshots += 1
-            continue
-        accepted_count = daily_slate.get("accepted_new_slips")
-        if (
-            isinstance(accepted_count, bool)
-            or not isinstance(accepted_count, int)
-            or accepted_count < 0
-        ):
-            ignored_unqualified_snapshots += 1
-            continue
-        archived_slips = archived.get("slips", [])
-        if not isinstance(archived_slips, list):
-            ignored_unqualified_snapshots += 1
-            continue
-        # Count only the prefix explicitly recorded as accepted by the cap.
-        # Any excess entries are legacy/rejected candidates, not generated slips.
-        for slip in archived_slips[:accepted_count]:
+        for slip in archived.get("slips", []):
             if not isinstance(slip, dict):
                 continue
             legs = slip.get("legs", [])
@@ -809,7 +787,9 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
             if event_ids:
                 existing_signatures.add(tuple(sorted(event_ids)))
 
+    previous_signatures = set(existing_signatures)
     accepted = []
+    refresh_slips = []
     rejected_duplicate_signatures = 0
     rejected_generation_limit = 0
     rejected_invalid_event_ids = 0
@@ -828,6 +808,8 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         signature = tuple(sorted(event_ids))
         if signature in existing_signatures:
             rejected_duplicate_signatures += 1
+            if signature in previous_signatures:
+                refresh_slips.append(slip)
             continue
         if len(existing_signatures) >= target:
             rejected_generation_limit += 1
@@ -836,6 +818,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         existing_signatures.add(signature)
 
     payload["slips"] = accepted
+    payload["refresh_slips"] = refresh_slips
     payload["eligible_slip_count"] = len(accepted)
     generated_today = len(existing_signatures)
     daily_cap_rejected_count = (
@@ -848,11 +831,11 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         "accepted_new_slips": len(accepted),
         "daily_cap_rejected_count": daily_cap_rejected_count,
         "daily_cap_rejected_duplicate_signature_count": rejected_duplicate_signatures,
+        "refreshable_duplicate_signature_count": len(refresh_slips),
         "daily_cap_rejected_used_fixture_count": 0,
         "daily_cap_rejected_generation_limit_count": rejected_generation_limit,
         "daily_cap_rejected_invalid_event_ids_count": rejected_invalid_event_ids,
         "generated_slips_today": generated_today,
-        "ignored_unqualified_historical_snapshot_count": ignored_unqualified_snapshots,
         "daily_generation_cap": target,
         "remaining_generation_slots": max(0, target - generated_today),
         "generation_cap_reached": generated_today >= target,
