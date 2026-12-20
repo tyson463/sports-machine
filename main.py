@@ -489,23 +489,37 @@ def ingest_provider_batch(
     connection = connect_sports_market_db()
     events_inserted = events_replayed = quotes_inserted = quotes_replayed = 0
     try:
-        for event in events:
-            result = record_event(connection, event, commit=False)
-            if result["inserted"]:
-                events_inserted += 1
-            else:
-                events_replayed += 1
-        for quote in quotes:
-            normalized = validate_market_quote(quote)
+        # Validate the batch once and check references in bulk. The old loop
+        # performed one database SELECT for every quote, then each insert helper
+        # performed another SELECT just to return an ID the API never uses.
+        normalized_events = [validate_event_payload(event) for event in events]
+        normalized_quotes = [validate_market_quote(quote) for quote in quotes]
+        supplied_event_keys = {
+            (event["event_id"], event["competition_id"], event["sport"], event["provider"])
+            for event in normalized_events
+        }
+        referenced_event_keys = {
+            (quote["event_id"], quote["competition_id"], quote["sport"], quote["provider"])
+            for quote in normalized_quotes
+        }
+        for event_key in sorted(referenced_event_keys - supplied_event_keys):
             matching_event = connection.execute(
                 """SELECT 1 FROM sport_event_observations
                 WHERE event_id = ? AND competition_id = ? AND sport = ? AND provider = ?
                 LIMIT 1""",
-                (normalized["event_id"], normalized["competition_id"], normalized["sport"], normalized["provider"]),
+                event_key,
             ).fetchone()
             if matching_event is None:
                 raise ValueError("quote must reference an event included in this provider batch or already ingested")
-            result = record_market_quote(connection, normalized, commit=False)
+
+        for event in normalized_events:
+            result = record_event(connection, event, commit=False, return_id=False)
+            if result["inserted"]:
+                events_inserted += 1
+            else:
+                events_replayed += 1
+        for quote in normalized_quotes:
+            result = record_market_quote(connection, quote, commit=False, return_id=False)
             if result["inserted"]:
                 quotes_inserted += 1
             else:
