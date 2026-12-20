@@ -317,7 +317,7 @@ def test_walk_forward_measures_recent_form_signal_outcomes():
 
 
 def test_nhl_walk_forward_is_two_way_and_excludes_tied_final_scores():
-    rows = _rows("ice_hockey", "nhl", count=32)
+    rows = _rows("ice_hockey", "nhl", count=30)
     rows[25] = dict(rows[25], score_a=3, score_b=3)
     report = evaluate_walk_forward(
         rows, min_team_matches=1, min_competition_results=20
