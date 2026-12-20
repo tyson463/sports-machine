@@ -807,7 +807,7 @@ jobs:
           PY
 
       - name: Refresh Telegram duplicate ledger from latest main
-        if: steps.credentials.outputs.configured == 'true'
+        if: always()
         run: |
           git fetch origin main
           if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
@@ -815,6 +815,41 @@ jobs:
           else
           printf '%s\n' '{"version": 1, "published": []}' > telegram_published_slips.json
           fi
+
+      - name: Persist fresh proposals to daily queue independently of Telegram
+        if: always()
+        env:
+          QUEUE_SOURCE_JSON: automatic_multi_sport_internal.json
+          QUEUE_FILE: daily_slip_queue.json
+          PUBLISHED_LEDGER_FILE: telegram_published_slips.json
+          QUEUE_MAX_QUOTE_AGE_MINUTES: "15"
+          FORCE_REBUILD_DAILY_QUEUE: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true) }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from daily_slip_queue import prepare_daily_queue
+          state = prepare_daily_queue(
+              os.getenv("QUEUE_SOURCE_JSON", "automatic_multi_sport_internal.json"),
+              os.getenv("QUEUE_FILE", "daily_slip_queue.json"),
+              os.getenv("PUBLISHED_LEDGER_FILE", "telegram_published_slips.json"),
+              force_rebuild=os.getenv("FORCE_REBUILD_DAILY_QUEUE", "false").strip().lower() == "true",
+              max_quote_age_minutes=int(os.getenv("QUEUE_MAX_QUOTE_AGE_MINUTES", "15")),
+          )
+          pending = sum(
+              1 for item in state.get("items", [])
+              if isinstance(item, dict) and item.get("status") == "pending"
+          )
+          print(json.dumps({
+              "active_date": state.get("active_date"),
+              "pending": pending,
+              "total": len(state.get("items", [])),
+              "last_run_added": state.get("last_run_added_count", 0),
+              "last_run_refreshed": state.get("last_run_refreshed_count", 0),
+              "last_run_rejected": state.get("last_run_rejected_count", 0),
+              "max_quote_age_minutes": 15,
+          }, indent=2))
+          PY
 
       - name: Probe SportyBet Kenya public fixtures endpoint (read-only)
         id: sportybet_region
@@ -888,7 +923,7 @@ jobs:
 
 
       - name: Persist publication ledger
-        if: always() && steps.credentials.outputs.configured == 'true'
+        if: always()
         shell: bash
         run: |
           if [ -f telegram_published_slips.json ]; then
