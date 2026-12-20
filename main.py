@@ -1474,8 +1474,8 @@ def build_automatic_multi_sport_slip_proposals(
             archived_snapshot = get_slip_snapshot(connection, archive["snapshot_id"])
             if archived_snapshot is None:
                 raise ValueError("saved slip snapshot could not be reloaded")
-            # Snapshot identity intentionally deduplicates identical slip sets across
-            # repeated builder runs. Reuse the immutable archived timestamp on replay.
+            # Snapshot identity deduplicates identical slip sets within one Nairobi day.
+            # The same signature on a later local day is a new proposal record.
             ledger_generated_at = archived_snapshot["generated_at"]
             ledger_records = []
             for index, slip in enumerate(result.get("slips", []), 1):
