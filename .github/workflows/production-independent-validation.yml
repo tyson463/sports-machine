@@ -8,6 +8,7 @@ on:
     workflows:
       - "ESPN Historical Results Backfill"
       - "ESPN 365-Day Historical Backfill"
+      - "ESPN NHL Historical Results Backfill"
     types: [completed]
     branches: [main]
   workflow_dispatch:
