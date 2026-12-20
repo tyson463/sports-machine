@@ -355,6 +355,85 @@ def test_daily_slip_cap_prevents_repeated_fixtures_and_limits_total(tmp_path):
         connection.close()
 
 
+
+
+def test_daily_slip_cap_ignores_rejected_or_legacy_snapshot_candidates(tmp_path):
+    from sports_market_store import apply_daily_slip_cap, record_slip_snapshot
+
+    connection = connect(tmp_path / "daily-slip-cap-legacy.sqlite3")
+    try:
+        # Simulate ten old snapshots that archived raw candidates even though
+        # the daily cap accepted none of them.
+        for index in range(10):
+            record_slip_snapshot(connection, {
+                "generated_at": f"2026-12-13T0{index}:00:00+00:00",
+                "date_utc": "2026-12-13",
+                "slips": [{
+                    "legs": [
+                        {"event_id": f"rejected-{index}-a"},
+                        {"event_id": f"rejected-{index}-b"},
+                    ],
+                }],
+                "daily_slate": {
+                    "candidate_slips_before_daily_cap": 1,
+                    "accepted_new_slips": 0,
+                    "daily_cap_rejected_count": 1,
+                },
+            })
+
+        candidate = {
+            "generated_at": "2026-12-13T11:00:00+00:00",
+            "date_utc": "2026-12-13",
+            "slips": [{
+                "legs": [
+                    {"event_id": "new-event-a"},
+                    {"event_id": "new-event-b"},
+                ],
+            }],
+        }
+        apply_daily_slip_cap(connection, candidate, target=10)
+
+        assert len(candidate["slips"]) == 1
+        assert candidate["daily_slate"]["accepted_new_slips"] == 1
+        assert candidate["daily_slate"]["generated_slips_today"] == 1
+        assert candidate["daily_slate"]["remaining_generation_slots"] == 9
+        assert candidate["daily_slate"]["ignored_unqualified_historical_snapshot_count"] == 0
+    finally:
+        connection.close()
+
+
+def test_daily_slip_cap_ignores_legacy_snapshots_without_acceptance_metadata(tmp_path):
+    from sports_market_store import apply_daily_slip_cap, record_slip_snapshot
+
+    connection = connect(tmp_path / "daily-slip-cap-unqualified-legacy.sqlite3")
+    try:
+        record_slip_snapshot(connection, {
+            "generated_at": "2026-12-13T08:00:00+00:00",
+            "date_utc": "2026-12-13",
+            "slips": [{
+                "legs": [
+                    {"event_id": "legacy-a"},
+                    {"event_id": "legacy-b"},
+                ],
+            }],
+        })
+        candidate = {
+            "generated_at": "2026-12-13T09:00:00+00:00",
+            "date_utc": "2026-12-13",
+            "slips": [{
+                "legs": [
+                    {"event_id": "new-a"},
+                    {"event_id": "new-b"},
+                ],
+            }],
+        }
+        apply_daily_slip_cap(connection, candidate, target=10)
+        assert len(candidate["slips"]) == 1
+        assert candidate["daily_slate"]["generated_slips_today"] == 1
+        assert candidate["daily_slate"]["ignored_unqualified_historical_snapshot_count"] == 1
+    finally:
+        connection.close()
+
 def test_daily_slip_cap_validates_target_and_timestamp(tmp_path):
     from sports_market_store import apply_daily_slip_cap
 

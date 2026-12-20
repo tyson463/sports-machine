@@ -771,12 +771,34 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
     # identical complete slip signature is a duplicate; per-slip distinct-event
     # validation remains the generator/booking workflow's responsibility.
     existing_signatures = set()
+    ignored_unqualified_snapshots = 0
     for row in rows:
         try:
             archived = json.loads(row["payload_json"])
         except (TypeError, ValueError, KeyError):
+            ignored_unqualified_snapshots += 1
             continue
-        for slip in archived.get("slips", []):
+        daily_slate = archived.get("daily_slate")
+        if not isinstance(daily_slate, dict):
+            # Older snapshots may contain raw candidates rejected by the cap.
+            # Without an explicit accepted count they must never consume slots.
+            ignored_unqualified_snapshots += 1
+            continue
+        accepted_count = daily_slate.get("accepted_new_slips")
+        if (
+            isinstance(accepted_count, bool)
+            or not isinstance(accepted_count, int)
+            or accepted_count < 0
+        ):
+            ignored_unqualified_snapshots += 1
+            continue
+        archived_slips = archived.get("slips", [])
+        if not isinstance(archived_slips, list):
+            ignored_unqualified_snapshots += 1
+            continue
+        # Count only the prefix explicitly recorded as accepted by the cap.
+        # Any excess entries are legacy/rejected candidates, not generated slips.
+        for slip in archived_slips[:accepted_count]:
             if not isinstance(slip, dict):
                 continue
             legs = slip.get("legs", [])
@@ -830,6 +852,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         "daily_cap_rejected_generation_limit_count": rejected_generation_limit,
         "daily_cap_rejected_invalid_event_ids_count": rejected_invalid_event_ids,
         "generated_slips_today": generated_today,
+        "ignored_unqualified_historical_snapshot_count": ignored_unqualified_snapshots,
         "daily_generation_cap": target,
         "remaining_generation_slots": max(0, target - generated_today),
         "generation_cap_reached": generated_today >= target,
