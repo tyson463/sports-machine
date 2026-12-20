@@ -6,6 +6,10 @@ on:
     paths:
       - ".github/workflows/nhl-historical-backfill.yml"
       - "tests/test_espn_historical_backfill.py"
+  schedule:
+    # Refresh the rolling one-year NHL results archive weekly. The independent
+    # validation workflow runs after this backfill completes successfully.
+    - cron: "15 2 * * 1"
   workflow_dispatch:
     inputs:
       days_back:
@@ -93,7 +97,7 @@ jobs:
               "- Model approval: not automatic; independent validation must pass first.",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
-              handle.write("\n".join(lines) + "\n")
+              handle.write("\\n".join(lines) + "\\n")
           PY
 
       - name: Upload NHL historical backfill report
