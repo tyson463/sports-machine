@@ -312,7 +312,7 @@ def evaluate_walk_forward(results, *, min_team_matches=5, min_competition_result
             ),
         }
     signal_report = {}
-    for (sport, signal_type in sorted(signal_scores):
+    for (sport, signal_type) in sorted(signal_scores):
         rows = signal_scores[(sport, signal_type)]
         baseline_rows = signal_baseline_scores[(sport, signal_type)]
         model_metrics = _summarize(rows)
