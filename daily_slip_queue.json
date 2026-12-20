@@ -1,8 +1,8 @@
 {
   "active_date": "2026-12-21",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
-  "generator_candidate_count": 4,
-  "generator_refresh_candidate_count": 0,
+  "generator_candidate_count": 0,
+  "generator_refresh_candidate_count": 4,
   "history": [
     {
       "date": "2026-12-11",
@@ -25134,14 +25134,14 @@
   ],
   "items": [
     {
-      "added_at": "2026-12-20T22:25:15.671937+00:00",
+      "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "f1680897069ff74d89424ad8f90464cd939607ff0f7edeb73bf9fa579f6513a2",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 3.2104,
-        "estimated_expected_value_diagnostic_only": 0.314614,
+        "combined_odds": 3.1504,
+        "estimated_expected_value_diagnostic_only": 0.290053,
         "estimated_probability": 0.409483,
         "evidence_alignment_summary": {
           "conflicting_legs": 1,
@@ -25154,9 +25154,10 @@
           {
             "away_team": "GS Warriors",
             "best_price_bookmaker": "DraftKings",
-            "bookmaker_count": 3,
+            "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
+              "betmgm",
               "draftkings",
               "fanduel"
             ],
@@ -25168,15 +25169,15 @@
             "kickoff": "2026-12-21T01:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.0347,
-            "market_consensus_probability": 0.594226,
+            "market_consensus_price_edge": -0.033821,
+            "market_consensus_probability": 0.59494,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.0347,
+            "market_price_edge": -0.033821,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.6173,
-            "model_historical_events": 1432,
+            "median_market_odds": 1.6135,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -25308,13 +25309,14 @@
             "participant_a": "MIL Bucks",
             "participant_b": "GS Warriors",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:19.717771+00:00",
+            "price_checked_at": "2026-12-20T23:05:34.688013+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
+              "betmgm",
               "fanduel"
             ],
-            "price_reference_probability": 0.595453,
+            "price_reference_probability": 0.595996,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "GS Warriors",
@@ -25344,7 +25346,7 @@
           },
           {
             "away_team": "OKC Thunder",
-            "best_price_bookmaker": "bet365",
+            "best_price_bookmaker": "FanDuel",
             "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
@@ -25360,15 +25362,15 @@
             "kickoff": "2026-12-21T00:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.03009,
-            "market_consensus_probability": 0.487977,
+            "market_consensus_price_edge": -0.009443,
+            "market_consensus_probability": 0.506165,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.03009,
+            "market_price_edge": -0.009443,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.9615,
-            "model_historical_events": 1432,
+            "median_market_odds": 1.9303,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -25467,7 +25469,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.142245,
+            "model_price_edge": 0.120905,
             "model_probability": 0.576775,
             "model_recent_form_intelligence": {
               "signals": [
@@ -25541,18 +25543,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 1.9804,
+            "odds": 1.9434,
             "participant_a": "ATL Hawks",
             "participant_b": "OKC Thunder",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:18.857030+00:00",
+            "price_checked_at": "2026-12-20T23:05:32.678626+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
+              "bet365",
               "betmgm",
-              "draftkings",
-              "fanduel"
+              "draftkings"
             ],
-            "price_reference_probability": 0.489757,
+            "price_reference_probability": 0.509704,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "ATL Hawks",
@@ -25599,17 +25601,18 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "pending",
+      "updated_at": "2026-12-20T23:08:09.443419+00:00"
     },
     {
-      "added_at": "2026-12-20T22:25:15.671937+00:00",
+      "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "221086b542e248f9b2cc4a26bd061cf70f03ff552438bb260fcb7552df5f162c",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 4.1662,
-        "estimated_expected_value_diagnostic_only": 0.358356,
+        "combined_odds": 4.15,
+        "estimated_expected_value_diagnostic_only": 0.35307,
         "estimated_probability": 0.32604,
         "evidence_alignment_summary": {
           "conflicting_legs": 1,
@@ -25637,15 +25640,15 @@
             "kickoff": "2026-12-21T03:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.027208,
-            "market_consensus_probability": 0.377363,
+            "market_consensus_price_edge": -0.028544,
+            "market_consensus_probability": 0.378419,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.027208,
+            "market_price_edge": -0.028544,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
             "median_market_odds": 2.55,
-            "model_historical_events": 1432,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -25716,7 +25719,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.180252,
+            "model_price_edge": 0.17566,
             "model_probability": 0.459242,
             "model_recent_form_intelligence": {
               "signals": [
@@ -25781,18 +25784,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 2.57,
+            "odds": 2.56,
             "participant_a": "LA Clippers",
             "participant_b": "IND Pacers",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:27.438108+00:00",
+            "price_checked_at": "2026-12-20T23:05:27.611692+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "betmgm",
               "draftkings",
               "fanduel"
             ],
-            "price_reference_probability": 0.378518,
+            "price_reference_probability": 0.379475,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "LA Clippers",
@@ -25823,9 +25826,10 @@
           {
             "away_team": "GS Warriors",
             "best_price_bookmaker": "DraftKings",
-            "bookmaker_count": 3,
+            "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
+              "betmgm",
               "draftkings",
               "fanduel"
             ],
@@ -25837,15 +25841,15 @@
             "kickoff": "2026-12-21T01:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.0347,
-            "market_consensus_probability": 0.594226,
+            "market_consensus_price_edge": -0.033821,
+            "market_consensus_probability": 0.59494,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.0347,
+            "market_price_edge": -0.033821,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.6173,
-            "model_historical_events": 1432,
+            "median_market_odds": 1.6135,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -25977,13 +25981,14 @@
             "participant_a": "MIL Bucks",
             "participant_b": "GS Warriors",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:19.717771+00:00",
+            "price_checked_at": "2026-12-20T23:05:34.688013+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
+              "betmgm",
               "fanduel"
             ],
-            "price_reference_probability": 0.595453,
+            "price_reference_probability": 0.595996,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "GS Warriors",
@@ -26024,17 +26029,18 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "pending",
+      "updated_at": "2026-12-20T23:08:09.443419+00:00"
     },
     {
-      "added_at": "2026-12-20T22:25:15.671937+00:00",
+      "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "e35e249ab4882ba582bcaa11e1c81389d59d160bbbff7e9dd3497930f8fe87c4",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 8.2508,
-        "estimated_expected_value_diagnostic_only": 0.551575,
+        "combined_odds": 8.0651,
+        "estimated_expected_value_diagnostic_only": 0.516663,
         "estimated_probability": 0.188052,
         "evidence_alignment_summary": {
           "conflicting_legs": 2,
@@ -26062,15 +26068,15 @@
             "kickoff": "2026-12-21T03:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.027208,
-            "market_consensus_probability": 0.377363,
+            "market_consensus_price_edge": -0.028544,
+            "market_consensus_probability": 0.378419,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.027208,
+            "market_price_edge": -0.028544,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
             "median_market_odds": 2.55,
-            "model_historical_events": 1432,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -26141,7 +26147,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.180252,
+            "model_price_edge": 0.17566,
             "model_probability": 0.459242,
             "model_recent_form_intelligence": {
               "signals": [
@@ -26206,18 +26212,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 2.57,
+            "odds": 2.56,
             "participant_a": "LA Clippers",
             "participant_b": "IND Pacers",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:27.438108+00:00",
+            "price_checked_at": "2026-12-20T23:05:27.611692+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "betmgm",
               "draftkings",
               "fanduel"
             ],
-            "price_reference_probability": 0.378518,
+            "price_reference_probability": 0.379475,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "LA Clippers",
@@ -26248,9 +26254,10 @@
           {
             "away_team": "GS Warriors",
             "best_price_bookmaker": "DraftKings",
-            "bookmaker_count": 3,
+            "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
+              "betmgm",
               "draftkings",
               "fanduel"
             ],
@@ -26262,15 +26269,15 @@
             "kickoff": "2026-12-21T01:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.0347,
-            "market_consensus_probability": 0.594226,
+            "market_consensus_price_edge": -0.033821,
+            "market_consensus_probability": 0.59494,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.0347,
+            "market_price_edge": -0.033821,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.6173,
-            "model_historical_events": 1432,
+            "median_market_odds": 1.6135,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -26402,13 +26409,14 @@
             "participant_a": "MIL Bucks",
             "participant_b": "GS Warriors",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:19.717771+00:00",
+            "price_checked_at": "2026-12-20T23:05:34.688013+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
+              "betmgm",
               "fanduel"
             ],
-            "price_reference_probability": 0.595453,
+            "price_reference_probability": 0.595996,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "GS Warriors",
@@ -26438,7 +26446,7 @@
           },
           {
             "away_team": "OKC Thunder",
-            "best_price_bookmaker": "bet365",
+            "best_price_bookmaker": "FanDuel",
             "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
@@ -26454,15 +26462,15 @@
             "kickoff": "2026-12-21T00:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.03009,
-            "market_consensus_probability": 0.487977,
+            "market_consensus_price_edge": -0.009443,
+            "market_consensus_probability": 0.506165,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.03009,
+            "market_price_edge": -0.009443,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.9615,
-            "model_historical_events": 1432,
+            "median_market_odds": 1.9303,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -26561,7 +26569,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.142245,
+            "model_price_edge": 0.120905,
             "model_probability": 0.576775,
             "model_recent_form_intelligence": {
               "signals": [
@@ -26635,18 +26643,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 1.9804,
+            "odds": 1.9434,
             "participant_a": "ATL Hawks",
             "participant_b": "OKC Thunder",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:18.857030+00:00",
+            "price_checked_at": "2026-12-20T23:05:32.678626+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
+              "bet365",
               "betmgm",
-              "draftkings",
-              "fanduel"
+              "draftkings"
             ],
-            "price_reference_probability": 0.489757,
+            "price_reference_probability": 0.509704,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "ATL Hawks",
@@ -26693,17 +26701,18 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "pending",
+      "updated_at": "2026-12-20T23:08:09.443419+00:00"
     },
     {
-      "added_at": "2026-12-20T22:25:15.671937+00:00",
+      "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "a281909e4ebd1706c2a59dc9606fde28743f81d36f125689f41164a82cdb35b0",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 5.0896,
-        "estimated_expected_value_diagnostic_only": 0.348137,
+        "combined_odds": 4.9751,
+        "estimated_expected_value_diagnostic_only": 0.317802,
         "estimated_probability": 0.264879,
         "evidence_alignment_summary": {
           "conflicting_legs": 2,
@@ -26731,15 +26740,15 @@
             "kickoff": "2026-12-21T03:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.027208,
-            "market_consensus_probability": 0.377363,
+            "market_consensus_price_edge": -0.028544,
+            "market_consensus_probability": 0.378419,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.027208,
+            "market_price_edge": -0.028544,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
             "median_market_odds": 2.55,
-            "model_historical_events": 1432,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -26810,7 +26819,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.180252,
+            "model_price_edge": 0.17566,
             "model_probability": 0.459242,
             "model_recent_form_intelligence": {
               "signals": [
@@ -26875,18 +26884,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 2.57,
+            "odds": 2.56,
             "participant_a": "LA Clippers",
             "participant_b": "IND Pacers",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:27.438108+00:00",
+            "price_checked_at": "2026-12-20T23:05:27.611692+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "betmgm",
               "draftkings",
               "fanduel"
             ],
-            "price_reference_probability": 0.378518,
+            "price_reference_probability": 0.379475,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "LA Clippers",
@@ -26916,7 +26925,7 @@
           },
           {
             "away_team": "OKC Thunder",
-            "best_price_bookmaker": "bet365",
+            "best_price_bookmaker": "FanDuel",
             "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
@@ -26932,15 +26941,15 @@
             "kickoff": "2026-12-21T00:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.03009,
-            "market_consensus_probability": 0.487977,
+            "market_consensus_price_edge": -0.009443,
+            "market_consensus_probability": 0.506165,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.03009,
+            "market_price_edge": -0.009443,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.9615,
-            "model_historical_events": 1432,
+            "median_market_odds": 1.9303,
+            "model_historical_events": 1433,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
               "signal_status": {
@@ -27039,7 +27048,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.142245,
+            "model_price_edge": 0.120905,
             "model_probability": 0.576775,
             "model_recent_form_intelligence": {
               "signals": [
@@ -27113,18 +27122,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 1.9804,
+            "odds": 1.9434,
             "participant_a": "ATL Hawks",
             "participant_b": "OKC Thunder",
             "point": null,
-            "price_checked_at": "2026-12-20T22:23:18.857030+00:00",
+            "price_checked_at": "2026-12-20T23:05:32.678626+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
+              "bet365",
               "betmgm",
-              "draftkings",
-              "fanduel"
+              "draftkings"
             ],
-            "price_reference_probability": 0.489757,
+            "price_reference_probability": 0.509704,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "ATL Hawks",
@@ -27171,18 +27180,19 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "pending",
+      "updated_at": "2026-12-20T23:08:09.443419+00:00"
     }
   ],
-  "last_run_added_count": 4,
-  "last_run_refreshed_count": 0,
+  "last_run_added_count": 0,
+  "last_run_refreshed_count": 4,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-20T22:24:39.548804+00:00",
-  "queue_added_count": 4,
+  "last_source_generated_at": "2026-12-20T23:07:27.971628+00:00",
+  "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 4,
-  "total_refreshed_count": 0,
-  "updated_at": "2026-12-20T22:25:15.671937+00:00",
+  "total_refreshed_count": 4,
+  "updated_at": "2026-12-20T23:08:09.443419+00:00",
   "version": 1
 }
