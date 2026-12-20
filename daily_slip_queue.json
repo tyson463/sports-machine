@@ -2,7 +2,7 @@
   "active_date": "2026-12-21",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
   "generator_candidate_count": 0,
-  "generator_refresh_candidate_count": 4,
+  "generator_refresh_candidate_count": 0,
   "history": [
     {
       "date": "2026-12-11",
@@ -25136,6 +25136,7 @@
     {
       "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "f1680897069ff74d89424ad8f90464cd939607ff0f7edeb73bf9fa579f6513a2",
+      "reason": "Quote snapshot is stale or fixture is outside the valid future window.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -25601,12 +25602,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending",
-      "updated_at": "2026-12-20T23:08:09.443419+00:00"
+      "status": "expired",
+      "updated_at": "2026-12-20T23:46:42.106044+00:00"
     },
     {
       "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "221086b542e248f9b2cc4a26bd061cf70f03ff552438bb260fcb7552df5f162c",
+      "reason": "Quote snapshot is stale or fixture is outside the valid future window.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -26029,12 +26031,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending",
-      "updated_at": "2026-12-20T23:08:09.443419+00:00"
+      "status": "expired",
+      "updated_at": "2026-12-20T23:46:42.106044+00:00"
     },
     {
       "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "e35e249ab4882ba582bcaa11e1c81389d59d160bbbff7e9dd3497930f8fe87c4",
+      "reason": "Quote snapshot is stale or fixture is outside the valid future window.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -26701,12 +26704,13 @@
         ],
         "status": "proposed"
       },
-      "status": "pending",
-      "updated_at": "2026-12-20T23:08:09.443419+00:00"
+      "status": "expired",
+      "updated_at": "2026-12-20T23:46:42.106044+00:00"
     },
     {
       "added_at": "2026-12-20T23:08:09.443419+00:00",
       "fingerprint": "a281909e4ebd1706c2a59dc9606fde28743f81d36f125689f41164a82cdb35b0",
+      "reason": "Quote snapshot is stale or fixture is outside the valid future window.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -27180,19 +27184,19 @@
         ],
         "status": "proposed"
       },
-      "status": "pending",
-      "updated_at": "2026-12-20T23:08:09.443419+00:00"
+      "status": "expired",
+      "updated_at": "2026-12-20T23:46:42.106044+00:00"
     }
   ],
   "last_run_added_count": 0,
-  "last_run_refreshed_count": 4,
+  "last_run_refreshed_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-20T23:07:27.971628+00:00",
+  "last_source_generated_at": "2026-12-20T23:46:21.799850+00:00",
   "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 4,
   "total_refreshed_count": 4,
-  "updated_at": "2026-12-20T23:08:09.443419+00:00",
+  "updated_at": "2026-12-20T23:46:42.106044+00:00",
   "version": 1
 }
