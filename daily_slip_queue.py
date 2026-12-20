@@ -92,7 +92,7 @@ def _ledger_states(path):
     return states
 
 
-def _valid_future_slip(slip, now):
+def _valid_future_slip(slip, now, max_quote_age_minutes=15):
     legs = slip.get("legs") if isinstance(slip, dict) else None
     if not isinstance(legs, list) or len(legs) not in (2, 3):
         return False
@@ -101,11 +101,31 @@ def _valid_future_slip(slip, now):
         return False
     earliest = now + timedelta(minutes=MIN_KICKOFF_BUFFER_MINUTES)
     latest = now + timedelta(hours=MAX_QUEUE_HORIZON_HOURS)
-    return all(value is not None and earliest < value <= latest for value in kickoffs)
+    if not all(value is not None and earliest < value <= latest for value in kickoffs):
+        return False
+    oldest_allowed = now - timedelta(minutes=max_quote_age_minutes)
+    newest_allowed = now + timedelta(minutes=5)
+    for leg in legs:
+        checked_at = _parse_time(leg.get("price_checked_at") or leg.get("captured_at"))
+        if checked_at is None or checked_at < oldest_allowed or checked_at > newest_allowed:
+            return False
+    return True
 
 
-def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=False):
+def _latest_price_time(slip):
+    legs = slip.get("legs") if isinstance(slip, dict) else []
+    values = [
+        _parse_time(leg.get("price_checked_at") or leg.get("captured_at"))
+        for leg in legs if isinstance(leg, dict)
+    ]
+    valid = [value for value in values if value is not None]
+    return min(valid) if valid else None
+
+
+def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=False, max_quote_age_minutes=15):
     """Incrementally top up today's Nairobi queue and reconcile delivery receipts."""
+    if isinstance(max_quote_age_minutes, bool) or not isinstance(max_quote_age_minutes, int) or not 1 <= max_quote_age_minutes <= 1440:
+        raise ValueError("max_quote_age_minutes must be between 1 and 1440.")
     now = _now()
     today = now.astimezone(NAIROBI).date().isoformat()
     queue_file_exists = Path(queue_path).exists()
@@ -127,7 +147,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         carry, archived = [], []
         for item in old_items:
             slip = item.get("slip") if isinstance(item, dict) else None
-            if isinstance(item, dict) and item.get("status") == "pending" and _valid_future_slip(slip, now):
+            if isinstance(item, dict) and item.get("status") == "pending" and _valid_future_slip(slip, now, max_quote_age_minutes):
                 carry.append(item)
             else:
                 archived.append(item)
@@ -149,13 +169,20 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         }
         dirty = True
 
-    # Reconcile receipts before ingesting new proposals, so sent/ambiguous slips
-    # can never be reintroduced if they are absent from the queue file.
+    # Reconcile receipts and expire stale pending snapshots before ingesting
+    # new proposals. A queue item is not usable once its quote timestamp ages out.
     states = _ledger_states(ledger_path)
     for item in queue["items"]:
         state = states.get(item.get("fingerprint"))
         if state in {"sent", "unknown"} and item.get("status") == "pending":
             item["status"] = state
+            item["updated_at"] = now.isoformat()
+            dirty = True
+        elif item.get("status") == "pending" and not _valid_future_slip(
+            item.get("slip"), now, max_quote_age_minutes
+        ):
+            item["status"] = "expired"
+            item["reason"] = "Quote snapshot is stale or fixture is outside the valid future window."
             item["updated_at"] = now.isoformat()
             dirty = True
 
@@ -176,26 +203,51 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         )
         if should_ingest:
             existing = {
-                item.get("fingerprint") for item in queue["items"]
-                if isinstance(item, dict)
+                item.get("fingerprint"): item for item in queue["items"]
+                if isinstance(item, dict) and item.get("fingerprint")
             }
             added = 0
+            refreshed = 0
             rejected = 0
             for slip in slips:
                 try:
                     fingerprint = _fingerprint(slip)
-                    if not _valid_future_slip(slip, now):
+                    if not _valid_future_slip(slip, now, max_quote_age_minutes):
                         rejected += 1
                         continue
-                    if fingerprint in existing or fingerprint in states:
+                    if fingerprint in states:
                         continue
-                    queue["items"].append({
+                    existing_item = existing.get(fingerprint)
+                    if existing_item is not None:
+                        if existing_item.get("status") in {"sent", "unknown"}:
+                            continue
+                        old_price_time = _latest_price_time(existing_item.get("slip"))
+                        new_price_time = _latest_price_time(slip)
+                        should_refresh = (
+                            existing_item.get("status") == "expired"
+                            or (new_price_time is not None and (
+                                old_price_time is None or new_price_time > old_price_time
+                            ))
+                        )
+                        if should_refresh:
+                            existing_item.update({
+                                "status": "pending",
+                                "slip": slip,
+                                "added_at": now.isoformat(),
+                                "updated_at": now.isoformat(),
+                            })
+                            existing_item.pop("reason", None)
+                            refreshed += 1
+                            dirty = True
+                        continue
+                    new_item = {
                         "fingerprint": fingerprint,
                         "status": "pending",
                         "added_at": now.isoformat(),
                         "slip": slip,
-                    })
-                    existing.add(fingerprint)
+                    }
+                    queue["items"].append(new_item)
+                    existing[fingerprint] = new_item
                     added += 1
                 except (KeyError, TypeError, ValueError):
                     rejected += 1
@@ -203,10 +255,12 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
                 queue["generated_at"] = source_generated_at or now.isoformat()
             queue["last_source_generated_at"] = source_generated_at or now.isoformat()
             queue["last_run_added_count"] = added
+            queue["last_run_refreshed_count"] = refreshed
             queue["last_run_rejected_count"] = rejected
             queue["queue_rejected_count"] = rejected
             queue["queue_added_count"] = added
             queue["total_added_count"] = int(queue.get("total_added_count", 0)) + added
+            queue["total_refreshed_count"] = int(queue.get("total_refreshed_count", 0)) + refreshed
             queue["generator_candidate_count"] = len(slips)
             queue.pop("awaiting_daily_generation", None)
             dirty = True
