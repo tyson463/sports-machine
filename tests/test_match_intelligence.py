@@ -24,6 +24,7 @@ def _history():
         (_dt(12), "A", "B", 2, 0),
         (_dt(13), "A", "B", 1, 0),
         (_dt(14), "A", "B", 2, 1),
+        (_dt(18), "B-opponent-latest", "B", 2, 1),
     ])
     return sorted(rows, key=lambda row: row[0])
 
@@ -74,7 +75,7 @@ def test_external_context_requires_source_and_pre_kickoff_timestamp():
     assert signals["comeback_ability"]["source"] == "verified_event_timeline"
     assert "tactical_mismatch" not in signals
     assert "market_movement" not in signals
-    assert result["signal_status"]["tactical_mismatch"] == "rejected_missing_or_invalid_timestamp"
+    assert result["signal_status"]["tactical_mismatch"] == "rejected_unverified_or_not_pre_kickoff"
     assert result["signal_status"]["market_movement"] == "rejected_unverified_or_not_pre_kickoff"
 
 
