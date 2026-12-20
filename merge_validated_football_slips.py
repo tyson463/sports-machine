@@ -55,15 +55,19 @@ def _fixture_signature(slip):
     ))
 
 
-def merge_proposals(multi_sport, football, *, generated_at=None):
-    """Return one publishing payload, admitting only validated football slips."""
+def merge_proposals(multi_sport, football, *, generated_at=None, max_slips=10):
+    """Return one publishing payload, admitting validated football slips under the daily cap."""
+    if not isinstance(max_slips, int) or isinstance(max_slips, bool) or max_slips < 0:
+        raise ValueError("max_slips must be a non-negative integer.")
     result = dict(multi_sport) if isinstance(multi_sport, dict) else {}
-    result_slips = list(result.get("slips") or [])
-    if not all(isinstance(item, dict) for item in result_slips):
+    raw_result_slips = list(result.get("slips") or [])
+    if not all(isinstance(item, dict) for item in raw_result_slips):
         raise ValueError("Multi-sport slips collection is invalid.")
+    result_slips = raw_result_slips[:max_slips]
+    multi_sport_capped = len(raw_result_slips) - len(result_slips)
 
     signatures = {_fixture_signature(slip) for slip in result_slips}
-    accepted, rejected, duplicates = [], 0, 0
+    accepted, rejected, duplicates, capped = [], 0, 0, 0
     football_slips = football.get("slips", []) if isinstance(football, dict) else []
     if not isinstance(football_slips, list):
         raise ValueError("Football slips collection is invalid.")
@@ -77,6 +81,9 @@ def merge_proposals(multi_sport, football, *, generated_at=None):
             duplicates += 1
             continue
         signatures.add(signature)
+        if len(result_slips) + len(accepted) >= max_slips:
+            capped += 1
+            continue
         accepted.append(slip)
 
     result["slips"] = result_slips + accepted
@@ -90,6 +97,9 @@ def merge_proposals(multi_sport, football, *, generated_at=None):
     result["football_slips_merged_count"] = len(accepted)
     result["football_slips_rejected_unvalidated_count"] = rejected
     result["football_slips_duplicate_count"] = duplicates
+    result["football_slips_capped_count"] = capped
+    result["multi_sport_slips_capped_count"] = multi_sport_capped
+    result["daily_slip_cap"] = max_slips
     result["source_streams"] = ["multi_sport", "validated_football_1x2"]
     result["generated_at"] = generated_at or datetime.now(timezone.utc).isoformat()
     result["preview"] = False
@@ -117,6 +127,9 @@ def main():
         "football_slips_merged": merged["football_slips_merged_count"],
         "football_slips_rejected_unvalidated": merged["football_slips_rejected_unvalidated_count"],
         "football_slips_duplicate": merged["football_slips_duplicate_count"],
+        "football_slips_capped": merged["football_slips_capped_count"],
+        "multi_sport_slips_capped": merged["multi_sport_slips_capped_count"],
+        "daily_slip_cap": merged["daily_slip_cap"],
         "unified_slip_count": len(merged["slips"]),
     }, indent=2))
 
