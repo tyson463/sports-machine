@@ -690,7 +690,8 @@ def test_daily_slip_cap_resets_at_nairobi_midnight_not_utc(tmp_path):
         assert after_midnight["daily_slate"]["date_utc"] == "2026-12-20"
         assert after_midnight["daily_slate"]["date_eat"] == "2026-12-21"
         assert after_midnight["daily_slate"]["generated_slips_today"] == 1
-        record_slip_snapshot(connection, after_midnight)
+        next_day_snapshot = record_slip_snapshot(connection, after_midnight)
+        assert next_day_snapshot["inserted"] is True
 
         same_nairobi_day = {
             "generated_at": "2026-12-20T21:15:00+00:00",
