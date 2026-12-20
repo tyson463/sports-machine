@@ -563,6 +563,7 @@ def main():
         "slips_rejected_invalid_timing": 0,
         "slips_skipped_duplicate": 0,
         "slips_skipped_fansport_unavailable": 0,
+        "slips_skipped_booking_attempt_limit": 0,
         "slips_skipped_booking_attempt_disabled": 0,
         "booking_errors": [],
         "booking_code_attempts": 0,
@@ -768,6 +769,8 @@ def main():
                     if require_code and not (booking.get("verified") and booking.get("code")):
                         if not attempt_booking_code:
                             report["slips_skipped_booking_attempt_disabled"] += 1
+                        elif booking.get("error") == "Per-run booking-code attempt limit reached.":
+                            report["slips_skipped_booking_attempt_limit"] += 1
                         else:
                             report["slips_skipped_fansport_unavailable"] += 1
                         continue
@@ -837,10 +840,19 @@ def main():
                         status="booking_code_attempt_not_authorized",
                         message="No Telegram slip was published because booking-code creation was not authorized for this run. No booking provider was contacted.",
                     )
-                elif report["slips_skipped_fansport_unavailable"]:
+                elif report["slips_skipped_fansport_unavailable"] or report["slips_skipped_booking_attempt_limit"]:
+                    limit_skips = report["slips_skipped_booking_attempt_limit"]
+                    detail = (
+                        f" {limit_skips} additional slip(s) were skipped because the per-run "
+                        "booking-attempt limit was reached."
+                        if limit_skips else ""
+                    )
                     report.update(
                         status="no_verified_booking_code",
-                        message="Booking-code creation was attempted, but no configured provider returned a verified code.",
+                        message=(
+                            "Booking-code creation was attempted, but no configured provider "
+                            "returned a verified code." + detail
+                        ),
                     )
                 else:
                     report.update(status="no_publishable_slips", message="No eligible slip was published.")
