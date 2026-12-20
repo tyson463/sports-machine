@@ -8,6 +8,8 @@ import json
 import os
 import re
 import sqlite3
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sports_data_contracts import validate_event_payload, validate_market_quote
 from sport_market_registry import COMPETITIONS
@@ -735,7 +737,7 @@ def get_slip_snapshot(connection, snapshot_id):
 
 
 def apply_daily_slip_cap(connection, payload, *, target=10):
-    """Keep one disciplined slate of at most target unique slips per UTC day.
+    """Keep one disciplined slate of at most target unique slips per Nairobi day.
 
     Repeated builder runs may discover new combinations. Fixtures can be reused
     across different slips, but identical complete slips are deduplicated and the
@@ -748,9 +750,21 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
     generated_at = payload.get("generated_at")
     if not isinstance(generated_at, str) or len(generated_at) < 10:
         raise ValueError("payload requires an ISO generated_at timestamp")
-    day = payload.get("date_utc") or generated_at[:10]
-    if not isinstance(day, str) or len(day) != 10:
-        raise ValueError("payload requires an ISO UTC date")
+    try:
+        generated_datetime = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("payload requires an ISO generated_at timestamp") from error
+    if generated_datetime.tzinfo is None or generated_datetime.utcoffset() is None:
+        raise ValueError("generated_at must include a timezone offset")
+    nairobi = ZoneInfo("Africa/Nairobi")
+    day = generated_datetime.astimezone(nairobi).date().isoformat()
+    utc_day = generated_datetime.astimezone(timezone.utc).date().isoformat()
+    local_start = datetime.combine(
+        generated_datetime.astimezone(nairobi).date(), time.min, tzinfo=nairobi
+    )
+    local_end = local_start + timedelta(days=1)
+    utc_start = local_start.astimezone(timezone.utc).isoformat()
+    utc_end = local_end.astimezone(timezone.utc).isoformat()
 
     # Serialize read-filter-write across concurrent builder requests. The caller's
     # subsequent record_slip_snapshot commit releases this transaction/lock.
@@ -763,9 +777,9 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
 
     rows = connection.execute(
         """SELECT payload_json FROM multi_sport_slip_snapshots
-        WHERE substr(generated_at, 1, 10) = ?
+        WHERE generated_at >= ? AND generated_at < ?
         ORDER BY generated_at, snapshot_id""",
-        (day,),
+        (utc_start, utc_end),
     ).fetchall()
     # A fixture may legitimately appear in multiple different slips. Only an
     # identical complete slip signature is a duplicate; per-slip distinct-event
@@ -826,7 +840,9 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         + rejected_generation_limit + rejected_invalid_event_ids
     )
     payload["daily_slate"] = {
-        "date_utc": day,
+        "date_utc": utc_day,
+        "date_eat": day,
+        "generation_day_timezone": "Africa/Nairobi",
         "candidate_slips_before_daily_cap": candidate_slip_count,
         "accepted_new_slips": len(accepted),
         "daily_cap_rejected_count": daily_cap_rejected_count,
@@ -839,7 +855,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         "daily_generation_cap": target,
         "remaining_generation_slots": max(0, target - generated_today),
         "generation_cap_reached": generated_today >= target,
-        "note": "Generation cap limits repeated proposals; fixtures may be reused across different slips, while identical complete slip signatures are deduplicated. Only settled results count toward the ten-win performance mission.",
+        "note": "The daily generation cap uses the Africa/Nairobi calendar day. Fixtures may be reused across different slips, while identical complete slip signatures are deduplicated. Only settled results count toward the ten-win performance mission.",
     }
     payload["status"] = (
         "proposed" if accepted
