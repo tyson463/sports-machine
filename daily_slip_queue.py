@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import hashlib
 import json
+import math
 
 from event_identity import canonical_event_id
 
@@ -150,7 +151,8 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         carry, archived = [], []
         for item in old_items:
             slip = item.get("slip") if isinstance(item, dict) else None
-            if (isinstance(item, dict) and item.get("status") == "pending"\n                    and _valid_future_slip(slip, now) and _valid_model_edge_slip(slip)):
+            if (isinstance(item, dict) and item.get("status") == "pending"
+                    and _valid_future_slip(slip, now) and _valid_model_edge_slip(slip)):
                 carry.append(item)
             else:
                 archived.append(item)
