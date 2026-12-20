@@ -193,8 +193,10 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
         except (OSError, json.JSONDecodeError) as error:
             raise ValueError("Daily generator output is unreadable; existing queue was preserved.") from error
         slips = data.get("slips", [])
-        if not isinstance(slips, list):
-            raise ValueError("Daily generator output has no valid slips list.")
+        refresh_slips = data.get("refresh_slips", [])
+        if not isinstance(slips, list) or not isinstance(refresh_slips, list):
+            raise ValueError("Daily generator output has invalid slips or refresh_slips collections.")
+        queue_candidates = slips + refresh_slips
         source_generated_at = data.get("generated_at")
         should_ingest = (
             force_rebuild
@@ -209,7 +211,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             added = 0
             refreshed = 0
             rejected = 0
-            for slip in slips:
+            for slip in queue_candidates:
                 try:
                     fingerprint = _fingerprint(slip)
                     if not _valid_future_slip(slip, now, max_quote_age_minutes):
@@ -262,6 +264,7 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             queue["total_added_count"] = int(queue.get("total_added_count", 0)) + added
             queue["total_refreshed_count"] = int(queue.get("total_refreshed_count", 0)) + refreshed
             queue["generator_candidate_count"] = len(slips)
+            queue["generator_refresh_candidate_count"] = len(refresh_slips)
             queue.pop("awaiting_daily_generation", None)
             dirty = True
     elif not queue.get("generated_at"):
