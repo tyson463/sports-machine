@@ -330,7 +330,7 @@ def evaluate_football_totals_walk_forward_many(
     events.sort(key=lambda item: item[0])
 
     prior_index = _index_prior_results(results)
-    prior_cursors, accumulated_prior = Counter(), defaultdict(list)
+    prior_cursors, accumulated_prior, prior_versions = Counter(), defaultdict(list), defaultdict(dict)
     prepared = []
     insufficient_prior_history = 0
     for kickoff, row in events:
@@ -342,7 +342,7 @@ def evaluate_football_totals_walk_forward_many(
         prior = _prior_rows_for_event(
             prior_index, prior_cursors, accumulated_prior, prior_versions, ("football", competition), kickoff
         )
-        history = _deduplicate_results(prior, kickoff)
+        history = prior
         if len(history) < min_competition_results:
             insufficient_prior_history += 1
             continue
