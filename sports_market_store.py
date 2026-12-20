@@ -788,6 +788,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
                 existing_signatures.add(tuple(sorted(event_ids)))
 
     accepted = []
+    refresh_slips = []
     rejected_duplicate_signatures = 0
     rejected_generation_limit = 0
     rejected_invalid_event_ids = 0
@@ -806,6 +807,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         signature = tuple(sorted(event_ids))
         if signature in existing_signatures:
             rejected_duplicate_signatures += 1
+            refresh_slips.append(slip)
             continue
         if len(existing_signatures) >= target:
             rejected_generation_limit += 1
@@ -814,6 +816,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         existing_signatures.add(signature)
 
     payload["slips"] = accepted
+    payload["refresh_slips"] = refresh_slips
     payload["eligible_slip_count"] = len(accepted)
     generated_today = len(existing_signatures)
     daily_cap_rejected_count = (
@@ -826,6 +829,7 @@ def apply_daily_slip_cap(connection, payload, *, target=10):
         "accepted_new_slips": len(accepted),
         "daily_cap_rejected_count": daily_cap_rejected_count,
         "daily_cap_rejected_duplicate_signature_count": rejected_duplicate_signatures,
+        "refreshable_duplicate_signature_count": len(refresh_slips),
         "daily_cap_rejected_used_fixture_count": 0,
         "daily_cap_rejected_generation_limit_count": rejected_generation_limit,
         "daily_cap_rejected_invalid_event_ids_count": rejected_invalid_event_ids,
