@@ -658,3 +658,50 @@ def test_bulk_ingest_helpers_can_skip_unneeded_database_id_lookups(tmp_path):
         assert quote_replay == {"inserted": False}
     finally:
         connection.close()
+
+
+def test_daily_slip_cap_resets_at_nairobi_midnight_not_utc(tmp_path):
+    from sports_market_store import apply_daily_slip_cap, record_slip_snapshot
+
+    connection = connect(tmp_path / "daily-slip-cap-nairobi-day.sqlite3")
+    try:
+        def slip(*event_ids):
+            return {
+                "legs": [{"event_id": event_id, "candidate_id": "candidate-" + event_id} for event_id in event_ids],
+                "status": "proposed",
+            }
+
+        before_midnight = {
+            "generated_at": "2026-12-20T20:59:00+00:00",
+            "date_utc": "2026-12-20",
+            "slips": [slip("event-a", "event-b")],
+        }
+        apply_daily_slip_cap(connection, before_midnight, target=3)
+        record_slip_snapshot(connection, before_midnight)
+        assert before_midnight["daily_slate"]["date_eat"] == "2026-12-20"
+
+        after_midnight = {
+            "generated_at": "2026-12-20T21:05:00+00:00",
+            "date_utc": "2026-12-20",
+            "slips": [slip("event-a", "event-b")],
+        }
+        apply_daily_slip_cap(connection, after_midnight, target=3)
+        assert after_midnight["slips"] == [slip("event-a", "event-b")]
+        assert after_midnight["daily_slate"]["date_utc"] == "2026-12-20"
+        assert after_midnight["daily_slate"]["date_eat"] == "2026-12-21"
+        assert after_midnight["daily_slate"]["generated_slips_today"] == 1
+        next_day_snapshot = record_slip_snapshot(connection, after_midnight)
+        assert next_day_snapshot["inserted"] is True
+
+        same_nairobi_day = {
+            "generated_at": "2026-12-20T21:15:00+00:00",
+            "date_utc": "2026-12-20",
+            "slips": [slip("event-a", "event-b")],
+        }
+        apply_daily_slip_cap(connection, same_nairobi_day, target=3)
+        assert same_nairobi_day["slips"] == []
+        assert len(same_nairobi_day["refresh_slips"]) == 1
+        assert same_nairobi_day["daily_slate"]["date_eat"] == "2026-12-21"
+        assert same_nairobi_day["daily_slate"]["generated_slips_today"] == 1
+    finally:
+        connection.close()

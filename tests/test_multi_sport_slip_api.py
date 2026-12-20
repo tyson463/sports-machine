@@ -120,7 +120,7 @@ def test_full_multi_sport_feed_fails_closed_when_internal_token_is_not_configure
 
 
 
-def test_repeated_identical_slip_snapshot_reuses_original_ledger_timestamp(monkeypatch, tmp_path):
+def test_repeated_identical_slip_signature_is_new_on_next_nairobi_day(monkeypatch, tmp_path):
     database_path = tmp_path / "replayed-slip-ledger.sqlite3"
     monkeypatch.setattr(main, "connect_sports_market_db", lambda: connect(database_path))
     full_result = {
@@ -139,19 +139,34 @@ def test_repeated_identical_slip_snapshot_reuses_original_ledger_timestamp(monke
         "candidate_pool": [],
         "filters": {},
     }
-    monkeypatch.setattr(main, "build_multi_sport_slips", lambda *args, **kwargs: full_result)
+    from copy import deepcopy
+
+    results = [
+        deepcopy(full_result),
+        {**deepcopy(full_result), "generated_at": "2026-12-10T12:15:00+00:00"},
+    ]
+    monkeypatch.setattr(
+        main, "build_multi_sport_slips",
+        lambda *args, **kwargs: results.pop(0),
+    )
     first = main.build_automatic_multi_sport_slip_proposals()
-    full_result["generated_at"] = "2026-12-10T12:15:00+00:00"
     second = main.build_automatic_multi_sport_slip_proposals()
-    assert first["archive"]["snapshot_id"] == second["archive"]["snapshot_id"]
+    assert first["daily_slate"]["date_eat"] == "2026-12-09"
+    assert second["daily_slate"]["date_eat"] == "2026-12-10"
+    assert first["archive"]["snapshot_id"] != second["archive"]["snapshot_id"]
     assert second["settlement_ledger"]["recorded_slips"] == 1
     connection = connect(database_path)
     try:
-        row = connection.execute(
+        first_row = connection.execute(
             "SELECT generated_at FROM settled_slips WHERE slip_id = ?",
             (f"{first['archive']['snapshot_id']}:1",),
         ).fetchone()
-        assert row["generated_at"] == "2026-12-09T12:00:00+00:00"
+        second_row = connection.execute(
+            "SELECT generated_at FROM settled_slips WHERE slip_id = ?",
+            (f"{second['archive']['snapshot_id']}:1",),
+        ).fetchone()
+        assert first_row["generated_at"] == "2026-12-09T12:00:00+00:00"
+        assert second_row["generated_at"] == "2026-12-10T12:15:00+00:00"
     finally:
         connection.close()
 
