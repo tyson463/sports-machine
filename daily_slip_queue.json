@@ -18185,6 +18185,7 @@
     {
       "added_at": "2026-12-19T21:23:40.236673+00:00",
       "fingerprint": "e863b6280c934f5aa10c1783fcc425f918befe471f3858c3f6fce23e127b6787",
+      "reason": "A fixture has started or is too close to kickoff.",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
@@ -18351,7 +18352,8 @@
         ],
         "status": "proposed"
       },
-      "status": "pending"
+      "status": "expired",
+      "updated_at": "2026-12-20T14:46:22.729921+00:00"
     },
     {
       "added_at": "2026-12-19T21:23:40.236673+00:00",
@@ -19763,11 +19765,11 @@
   ],
   "last_run_added_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-20T14:17:04.591118+00:00",
+  "last_source_generated_at": "2026-12-20T14:46:20.631306+00:00",
   "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 9,
-  "updated_at": "2026-12-20T14:17:06.609634+00:00",
+  "updated_at": "2026-12-20T14:46:22.729928+00:00",
   "version": 1
 }
