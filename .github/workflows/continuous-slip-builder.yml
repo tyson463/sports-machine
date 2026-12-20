@@ -827,7 +827,7 @@ jobs:
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
-          ATTEMPT_BOOKING_CODE: "false"
+          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -854,7 +854,7 @@ jobs:
           # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
-          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
+          ATTEMPT_BOOKING_CODE: "false"
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
