@@ -187,7 +187,10 @@ def prepare_daily_queue(source_path, queue_path, ledger_path, force_rebuild=Fals
             item["updated_at"] = now.isoformat()
             dirty = True
         elif not _valid_model_edge_slip(slip):
-            item["status"] = "expired"
+            # A failed price edge is a betting-eligibility change, not proof
+            # that the underlying prediction is wrong. Preserve the slip and
+            # its evidence without leaving it in the active booking queue.
+            item["status"] = "not_bet_eligible"
             item["reason"] = "independent_model_edge_or_validation_gate_failed"
             item["updated_at"] = now.isoformat()
             dirty = True
