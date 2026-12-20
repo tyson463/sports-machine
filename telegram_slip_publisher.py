@@ -592,6 +592,9 @@ def main():
             report.update(status="missing_slip_data", message="Automatic slip JSON was not produced.")
             raise RuntimeError(report["message"])
         else:
+            max_quote_age_minutes = int(os.getenv("MAX_QUOTE_AGE_MINUTES", "15"))
+            if not 1 <= max_quote_age_minutes <= 1440:
+                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 1440.")
             queue_enabled = os.getenv("DAILY_SLIP_QUEUE_ENABLED", "false").strip().lower() == "true"
             queue_path = Path(os.getenv("DAILY_SLIP_QUEUE_JSON", "daily_slip_queue.json"))
             if queue_enabled:
@@ -601,6 +604,7 @@ def main():
                     queue_path,
                     ledger_path,
                     force_rebuild=os.getenv("REBUILD_DAILY_QUEUE", "false").strip().lower() == "true",
+                    max_quote_age_minutes=min(max_quote_age_minutes, 1440),
                 )
                 slips = [
                     item["slip"] for item in queue_state["items"]
@@ -625,9 +629,6 @@ def main():
                 item.get("fingerprint") for item in ledger["published"]
                 if isinstance(item, dict) and item.get("fingerprint")
             }
-            max_quote_age_minutes = int(os.getenv("MAX_QUOTE_AGE_MINUTES", "15"))
-            if not 1 <= max_quote_age_minutes <= 525600:
-                raise ValueError("MAX_QUOTE_AGE_MINUTES must be between 1 and 525600.")
             report["max_quote_age_minutes"] = max_quote_age_minutes
             max_booking_attempts = int(os.getenv("MAX_BOOKING_CODE_ATTEMPTS_PER_RUN", "10"))
             if not 1 <= max_booking_attempts <= 10:

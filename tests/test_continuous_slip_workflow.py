@@ -15,13 +15,15 @@ def test_core_refresh_runs_kenya_sync_before_single_downstream_builder():
     booking = builder.split(
         "      - name: Publish verified multi-sport booking codes", 1
     )[1].split("        run: python telegram_slip_publisher.py", 1)[0]
-    assert "github.event.workflow_run.event == 'workflow_run'" in booking
-    assert "github.event.workflow_run.event == 'schedule'" not in booking
+    assert "github.event.workflow_run.event == 'workflow_run'" not in booking
+    assert "github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true" in booking
+    assert "inputs.publish_telegram == true" in booking
 
     cached_publish = builder.split(
         "      - name: Publish cached verified codes", 1
     )[1].split("        run: python telegram_slip_publisher.py", 1)[0]
-    assert "github.event_name != 'workflow_run'" in cached_publish
+    assert "github.event_name == 'workflow_dispatch' && inputs.publish_telegram == true" in cached_publish
+    assert 'ATTEMPT_BOOKING_CODE: "false"' in cached_publish
 
 
 def test_continuous_builder_captures_event_intelligence_without_blocking_slips():

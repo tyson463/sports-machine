@@ -13,7 +13,12 @@ on:
         type: boolean
         default: false
       attempt_booking_code:
-        description: "Explicitly allow booking-code creation for this manual run (a successful Manage Bet Codes booking consumes 2 credits)"
+        description: "Explicitly allow a new booking-code attempt and Telegram delivery on this manual run (a successful Manage Bet Codes booking consumes 2 credits)"
+        required: false
+        type: boolean
+        default: false
+      publish_telegram:
+        description: "Send already verified cached booking codes to Telegram without attempting new codes"
         required: false
         type: boolean
         default: false
@@ -325,77 +330,6 @@ jobs:
 
 # The production route persists a daily snapshot even when preview=true. Generate once,
 # then derive the compact preview locally so a second API call cannot consume the same fixtures.
-      - name: Generate full authenticated multi-sport slips from production prediction engine
-        continue-on-error: true
-        env:
-          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
-          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
-        run: |
-          if [ -z "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
-            echo "Authenticated full-feed token unavailable; creating an empty safe proposal input."
-            printf '%s\n' '{"status":"blocked_missing_authenticated_feed","generated_at":null,"candidate_count":0,"eligible_slip_count":0,"slips":[],"candidate_pool":[]}' > automatic_multi_sport_internal.json
-            exit 0
-          fi
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
-            --retry 2 --retry-all-errors --retry-delay 3 \
-            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
-            -H "Cache-Control: no-cache" \
-            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=20.00&preview=false&run=${GITHUB_RUN_ID}" \
-            -o automatic_multi_sport_internal.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          data = json.loads(Path("automatic_multi_sport_internal.json").read_text())
-          print(json.dumps({
-              "status": data.get("status"),
-              "candidate_count": data.get("candidate_count"),
-              "raw_market_candidate_count": data.get("raw_market_candidate_count"),
-              "slip_eligible_candidate_count": data.get("slip_eligible_candidate_count"),
-              "eligible_slip_count": data.get("total_eligible_slip_count", data.get("eligible_slip_count")),
-              "candidate_exclusions": [
-                  {
-                      "sport": item.get("sport"),
-                      "competition": item.get("competition"),
-                      "market": item.get("market"),
-                      "selection": item.get("selection"),
-                      "odds": item.get("odds"),
-                      "consensus_probability": item.get("market_consensus_probability"),
-                      "price_edge": item.get("market_price_edge"),
-                      "bookmakers": item.get("bookmakers"),
-                      "reasons": item.get("slip_exclusion_reasons", []),
-                  }
-                  for item in data.get("candidate_pool", [])
-              ],
-          }, indent=2))
-          PY
-      - name: Create compact preview from the single full production generation
-        if: always()
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          source = Path("automatic_multi_sport_internal.json")
-          data = json.loads(source.read_text()) if source.exists() else {
-              "status": "blocked_database_or_data_unavailable",
-              "generated_at": None,
-              "candidate_count": 0,
-              "eligible_slip_count": 0,
-              "slips": [],
-              "candidate_pool": [],
-          }
-          preview = dict(data)
-          preview["slips"] = list(data.get("slips") or [])[:1]
-          preview["candidate_pool"] = list(data.get("candidate_pool") or [])[:3]
-          preview["eligible_slip_count"] = len(preview["slips"])
-          preview["candidate_count"] = len(preview["candidate_pool"])
-          preview["preview"] = True
-          preview["premium_access_required_for_full_feed"] = True
-          Path("automatic_multi_sport_slips.json").write_text(
-              json.dumps(preview, indent=2, sort_keys=True) + "\n"
-          )
-          print("Created a display-only preview from the full generation; no second API generation was run.")
-          PY
-
       - name: Resolve latest successful Kenya market-sync artifact
         id: kenya_artifact
         env:
@@ -499,8 +433,79 @@ jobs:
           KENYA_BOOKMAKER_BATCH_FILE: kenya_bookmaker_batch.json
         run: python ingest_kenya_batch_local.py
 
+      - name: Generate full authenticated multi-sport slips from production prediction engine
+        continue-on-error: true
+        env:
+          SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
+          SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
+        run: |
+          if [ -z "$SPORTS_MACHINE_INGEST_TOKEN" ]; then
+            echo "Authenticated full-feed token unavailable; creating an empty safe proposal input."
+            printf '%s\n' '{"status":"blocked_missing_authenticated_feed","generated_at":null,"candidate_count":0,"eligible_slip_count":0,"slips":[],"candidate_pool":[]}' > automatic_multi_sport_internal.json
+            exit 0
+          fi
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 \
+            --retry 2 --retry-all-errors --retry-delay 3 \
+            -H "Authorization: Bearer $SPORTS_MACHINE_INGEST_TOKEN" \
+            -H "Cache-Control: no-cache" \
+            "${SPORTS_MACHINE_API_URL%/}/slips/automatic?max_quote_age_minutes=15&horizon_hours=72&min_bookmakers=3&min_combined_odds=2.50&max_combined_odds=20.00&preview=false&run=${GITHUB_RUN_ID}" \
+            -o automatic_multi_sport_internal.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("automatic_multi_sport_internal.json").read_text())
+          print(json.dumps({
+              "status": data.get("status"),
+              "candidate_count": data.get("candidate_count"),
+              "raw_market_candidate_count": data.get("raw_market_candidate_count"),
+              "slip_eligible_candidate_count": data.get("slip_eligible_candidate_count"),
+              "eligible_slip_count": data.get("total_eligible_slip_count", data.get("eligible_slip_count")),
+              "candidate_exclusions": [
+                  {
+                      "sport": item.get("sport"),
+                      "competition": item.get("competition"),
+                      "market": item.get("market"),
+                      "selection": item.get("selection"),
+                      "odds": item.get("odds"),
+                      "consensus_probability": item.get("market_consensus_probability"),
+                      "price_edge": item.get("market_price_edge"),
+                      "bookmakers": item.get("bookmakers"),
+                      "reasons": item.get("slip_exclusion_reasons", []),
+                  }
+                  for item in data.get("candidate_pool", [])
+              ],
+          }, indent=2))
+          PY
+      - name: Create compact preview from the single full production generation
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          source = Path("automatic_multi_sport_internal.json")
+          data = json.loads(source.read_text()) if source.exists() else {
+              "status": "blocked_database_or_data_unavailable",
+              "generated_at": None,
+              "candidate_count": 0,
+              "eligible_slip_count": 0,
+              "slips": [],
+              "candidate_pool": [],
+          }
+          preview = dict(data)
+          preview["slips"] = list(data.get("slips") or [])[:1]
+          preview["candidate_pool"] = list(data.get("candidate_pool") or [])[:3]
+          preview["eligible_slip_count"] = len(preview["slips"])
+          preview["candidate_count"] = len(preview["candidate_pool"])
+          preview["preview"] = True
+          preview["premium_access_required_for_full_feed"] = True
+          Path("automatic_multi_sport_slips.json").write_text(
+              json.dumps(preview, indent=2, sort_keys=True) + "\n"
+          )
+          print("Created a display-only preview from the full generation; no second API generation was run.")
+          PY
+
       - name: Generate football proposals from the production prediction engine
-        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true)
+        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           SPORTS_MACHINE_API_URL: ${{ vars.SPORTS_MACHINE_API_URL || 'https://sports-machine-production.onrender.com' }}
           SPORTS_MACHINE_INGEST_TOKEN: ${{ secrets.SPORTS_MACHINE_INGEST_TOKEN }}
@@ -777,12 +782,32 @@ jobs:
             printf '%s\n' '{"status":"blocked_database_or_data_unavailable","generated_at":null,"candidate_count":0,"eligible_slip_count":0,"slips":[]}' > football_booking_slips.json
           fi
 
-      - name: Merge validated football proposals into unified publishing feed
+      - name: Verify single unified multi-sport feed and daily generation cap
         if: always()
-        run: python merge_validated_football_slips.py
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("automatic_multi_sport_internal.json").read_text())
+          slate = data.get("daily_slate") if isinstance(data.get("daily_slate"), dict) else {}
+          slips = data.get("slips") or []
+          cap = int(slate.get("daily_generation_cap", 10))
+          generated = int(slate.get("generated_slips_today", 0))
+          remaining = int(slate.get("remaining_generation_slots", 0))
+          if cap > 10 or len(slips) > 10:
+              raise SystemExit("Unified multi-sport feed exceeded the ten-slip daily cap.")
+          print(json.dumps({
+              "status": data.get("status"),
+              "slips_in_unified_feed": len(slips),
+              "daily_generation_cap": cap,
+              "generated_slips_today": generated,
+              "remaining_generation_slots": remaining,
+              "football_only_stream": "diagnostic_only_not_appended",
+          }, indent=2))
+          PY
 
       - name: Refresh Telegram duplicate ledger from latest main
-        if: steps.credentials.outputs.configured == 'true'
+        if: always()
         run: |
           git fetch origin main
           if git cat-file -e origin/main:telegram_published_slips.json 2>/dev/null; then
@@ -790,6 +815,41 @@ jobs:
           else
           printf '%s\n' '{"version": 1, "published": []}' > telegram_published_slips.json
           fi
+
+      - name: Persist fresh proposals to daily queue independently of Telegram
+        if: always()
+        env:
+          QUEUE_SOURCE_JSON: automatic_multi_sport_internal.json
+          QUEUE_FILE: daily_slip_queue.json
+          PUBLISHED_LEDGER_FILE: telegram_published_slips.json
+          QUEUE_MAX_QUOTE_AGE_MINUTES: "15"
+          FORCE_REBUILD_DAILY_QUEUE: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_daily_queue == true) }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from daily_slip_queue import prepare_daily_queue
+          state = prepare_daily_queue(
+              os.getenv("QUEUE_SOURCE_JSON", "automatic_multi_sport_internal.json"),
+              os.getenv("QUEUE_FILE", "daily_slip_queue.json"),
+              os.getenv("PUBLISHED_LEDGER_FILE", "telegram_published_slips.json"),
+              force_rebuild=os.getenv("FORCE_REBUILD_DAILY_QUEUE", "false").strip().lower() == "true",
+              max_quote_age_minutes=int(os.getenv("QUEUE_MAX_QUOTE_AGE_MINUTES", "15")),
+          )
+          pending = sum(
+              1 for item in state.get("items", [])
+              if isinstance(item, dict) and item.get("status") == "pending"
+          )
+          print(json.dumps({
+              "active_date": state.get("active_date"),
+              "pending": pending,
+              "total": len(state.get("items", [])),
+              "last_run_added": state.get("last_run_added_count", 0),
+              "last_run_refreshed": state.get("last_run_refreshed_count", 0),
+              "last_run_rejected": state.get("last_run_rejected_count", 0),
+              "max_quote_age_minutes": 15,
+          }, indent=2))
+          PY
 
       - name: Probe SportyBet Kenya public fixtures endpoint (read-only)
         id: sportybet_region
@@ -805,7 +865,7 @@ jobs:
 # Publish the complete authenticated output. The legacy daily queue is not populated by this builder.
       - name: Publish verified multi-sport booking codes after successful core refresh or manual authorization
         id: multisport_booking_publish
-        if: steps.credentials.outputs.configured == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run'))
+        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true && inputs.publish_telegram == true
         env:
           # Restore the previously active SportyBet Kenya share-code adapter when its read-only regional probe succeeds.
           # FanSport is the primary documented booking API; keep the unofficial SportyBet write path disabled.
@@ -822,7 +882,7 @@ jobs:
           # Restore the prior verified-code-only publishing behaviour.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
-          ATTEMPT_BOOKING_CODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true) || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run') }}
+          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -837,7 +897,7 @@ jobs:
 
       - name: Publish cached verified codes on non-booking scheduled runs
         id: telegram_publish
-        if: steps.credentials.outputs.configured == 'true' && github.event_name != 'push' && github.event_name != 'workflow_run' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.attempt_booking_code != true)
+        if: steps.credentials.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_telegram == true && inputs.attempt_booking_code != true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -849,7 +909,7 @@ jobs:
           # Do not send a research-only slip: Telegram publication requires a verified bookmaker code.
           REQUIRE_VERIFIED_BOOKING_CODE: "true"
           REQUIRE_VALIDATED_MODEL_FOR_BOOKING: "true"
-          ATTEMPT_BOOKING_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_booking_code == true }}
+          ATTEMPT_BOOKING_CODE: "false"
           MAX_QUOTE_AGE_MINUTES: "15"
           MAX_TELEGRAM_MESSAGES_PER_RUN: "10"
           MAX_BOOKING_CODE_ATTEMPTS_PER_RUN: "1"
@@ -863,7 +923,7 @@ jobs:
 
 
       - name: Persist publication ledger
-        if: always() && steps.credentials.outputs.configured == 'true'
+        if: always()
         shell: bash
         run: |
           if [ -f telegram_published_slips.json ]; then
