@@ -330,7 +330,10 @@ def slip_ledger_report(connection, *, as_of=None, timezone_name="Africa/Nairobi"
                 str(alignment.get("status") or "unknown")
                 if isinstance(alignment, dict) else "not_recorded"
             )
-            alignment_bucket = by_alignment.setdefault(alignment_status, {
+            alignment_key = (leg["sport"], leg["market"], alignment_status)
+            alignment_bucket = by_alignment.setdefault(alignment_key, {
+                "sport": leg["sport"],
+                "market": leg["market"],
                 "status": alignment_status,
                 "won": 0,
                 "lost": 0,
