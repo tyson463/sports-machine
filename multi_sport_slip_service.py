@@ -31,7 +31,6 @@ MIN_SLIP_MARKET_PROBABILITY = 0.60
 # Football slips prioritize hit probability: lower-confidence markets remain visible
 # in diagnostics only and cannot become published legs.
 MIN_FOOTBALL_MARKET_PROBABILITY = 0.68
-MIN_PRICE_EDGE = 0.02
 MIN_SLIP_EXPECTED_VALUE = 0.02
 MIN_LEG_ODDS = 1.30
 MAX_LEG_ODDS = 3.00
@@ -82,13 +81,6 @@ def _time(value):
 
 def _norm(value):
     return " ".join(str(value or "").strip().casefold().split())
-
-
-def _model_price_edge_meets_floor(value):
-    """Require a positive, conservative model-implied return at the offered price."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    return math.isfinite(float(value)) and float(value) >= MIN_PRICE_EDGE
 
 
 def _football_1x2_count(legs):
@@ -981,15 +973,13 @@ def build_multi_sport_slips(
         else:
             item["model_validation_status"] = "validated"
             item["model_validation"] = model_validation
-            # Validation establishes that the model has historical skill; it
-            # does not make every offered price worthwhile. Require at least a
-            # 2% model-implied edge at the best observed price before a leg can
-            # enter a customer slip. Market consensus remains diagnostic only.
+            # Model eligibility is established by odds-free historical validation
+            # and a minimum calibrated selection probability. Do not compare the
+            # independent probability against bookmaker prices to qualify a leg:
+            # bookmaker-derived edges are diagnostics only, not a selection gate.
             model_floor = 0.35
             if float(model_probability) < model_floor:
                 exclusion_reasons.append("independent_model_probability_below_minimum")
-            if not _model_price_edge_meets_floor(item.get("model_price_edge")):
-                exclusion_reasons.append("independent_model_price_edge_below_minimum")
         item["market_diagnostic_only"] = True
         item["slip_eligible"] = not exclusion_reasons
         item["slip_exclusion_reasons"] = exclusion_reasons
@@ -1210,7 +1200,7 @@ def build_multi_sport_slips(
             "same_sport_slips_allowed": True,
             "daily_winning_slip_target": 10,
             "daily_target_is_performance_goal_not_generation_quota": True,
-            "minimum_independent_model_price_edge": MIN_PRICE_EDGE,
+            "independent_model_price_edge_gate": "disabled; bookmaker prices are diagnostics only",
             "minimum_independent_model_expected_value_margin": None,
             "leg_odds_range": [MIN_LEG_ODDS, MAX_LEG_ODDS],
             "combined_odds_tiers": {
