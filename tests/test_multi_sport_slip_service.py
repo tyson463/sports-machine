@@ -780,9 +780,9 @@ def test_reuses_fixture_across_different_slips_but_not_within_a_slip(db, monkeyp
                 candidate.update({
                     "probability_source": "independent_model",
                     "model_probability": 0.60,
-                    "model_price_edge": 0.03,
+                    "model_price_edge": -0.03,
                     "model_version": "test_independent_elo",
-                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                    "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
                 })
         return candidates
 
@@ -1120,15 +1120,6 @@ def test_independent_model_can_surface_away_side_below_market_consensus_floor(db
 
 
 
-def test_model_price_edge_floor_rejects_negative_or_insufficient_value():
-    assert slip_service._model_price_edge_meets_floor(-0.25) is False
-    assert slip_service._model_price_edge_meets_floor(0.0) is False
-    assert slip_service._model_price_edge_meets_floor(0.0199) is False
-    assert slip_service._model_price_edge_meets_floor(0.02) is True
-    assert slip_service._model_price_edge_meets_floor(None) is False
-    assert slip_service._model_price_edge_meets_floor(True) is False
-
-
 def test_allows_two_football_1x2_legs_from_distinct_fixtures():
     legs = [
         {"sport": "football", "market": "1x2", "event_id": "fixture-a"},
@@ -1284,6 +1275,8 @@ def test_allows_valid_same_sport_combinations_and_prioritizes_diversity_at_portf
 
     assert result["slip_eligible_candidate_count"] == 3
     assert result["eligible_slip_count"] == 4
+    assert result["filters"]["independent_model_price_edge_gate"] == "disabled; bookmaker prices are diagnostics only"
+    assert all(leg["model_price_edge"] == -0.03 for slip in result["slips"] for leg in slip["legs"])
     assert result["possible_slips_by_leg_count"] == {"2": 3, "3": 1}
     assert result["combination_diagnostics"]["same_sport_combinations_allowed"] == 4
     assert result["combination_diagnostics"]["rejected_combinations"] == {
