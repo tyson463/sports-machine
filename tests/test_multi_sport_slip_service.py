@@ -1256,9 +1256,9 @@ def test_allows_valid_same_sport_combinations_and_prioritizes_diversity_at_portf
                 candidate.update({
                     "probability_source": "independent_model",
                     "model_probability": 0.60,
-                    "model_price_edge": 0.03,
+                    "model_price_edge": -0.03,
                     "model_version": "test_independent_elo",
-                    "price_value_signal": "POSITIVE_MODEL_PRICE_EDGE",
+                    "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
                 })
         return candidates
 
