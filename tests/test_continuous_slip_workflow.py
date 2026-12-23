@@ -1,7 +1,7 @@
 from pathlib import Path
 
 
-def test_core_refresh_runs_kenya_sync_before_single_downstream_builder():
+def test_core_refresh_triggers_builder_independently_of_kenya_market_matching():
     kenya = Path(".github/workflows/kenya-bookmaker-market-sync.yml").read_text()
     kenya_trigger = kenya.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
     assert "- Sports Machine TheRundown Core-Sport Refresh" in kenya_trigger
@@ -9,8 +9,8 @@ def test_core_refresh_runs_kenya_sync_before_single_downstream_builder():
 
     builder = Path(".github/workflows/continuous-slip-builder.yml").read_text()
     builder_trigger = builder.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
-    assert "- Kenya Bookmaker Market Sync" in builder_trigger
-    assert "Sports Machine TheRundown Core-Sport Refresh" not in builder_trigger
+    assert "- Sports Machine TheRundown Core-Sport Refresh" in builder_trigger
+    assert "- Kenya Bookmaker Market Sync" not in builder_trigger
 
     booking = builder.split(
         "      - name: Publish verified multi-sport booking codes", 1
@@ -40,14 +40,15 @@ def test_continuous_builder_captures_event_intelligence_without_blocking_slips()
     )
 
 
-def test_builder_runs_only_after_core_then_kenya_refresh():
+def test_builder_runs_after_core_refresh_without_kenya_dependency():
     kenya = Path(".github/workflows/kenya-bookmaker-market-sync.yml").read_text()
     assert 'cron: "*/10 * * * *"' in kenya
     assert "- Sports Machine TheRundown Core-Sport Refresh" in kenya
 
     builder = Path(".github/workflows/continuous-slip-builder.yml").read_text()
     trigger = builder.split("  workflow_run:", 1)[1].split("\npermissions:", 1)[0]
-    assert "- Kenya Bookmaker Market Sync" in trigger
+    assert "- Sports Machine TheRundown Core-Sport Refresh" in trigger
+    assert "- Kenya Bookmaker Market Sync" not in trigger
     assert "  push:" not in builder.split("\npermissions:", 1)[0]
     job = builder.split("  build-and-publish:", 1)[1].split("\n    runs-on:", 1)[0]
     assert "github.event.workflow_run.conclusion == 'success'" in job
