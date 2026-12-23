@@ -23,10 +23,10 @@ on:
         type: boolean
         default: false
   workflow_run:
-    # The Kenya sync runs after the core refresh and on its own schedule.
-    # Build once after the paired provider refresh, not once per provider.
+    # Build from the independently ingested multi-sport feeds after the core refresh.
+    # Do not gate slip generation on the separate Kenya two-bookmaker match.
     workflows:
-      - Kenya Bookmaker Market Sync
+      - Sports Machine TheRundown Core-Sport Refresh
     types:
       - completed
     branches:
@@ -40,7 +40,7 @@ permissions:
 # Serialize only the short ledger-writing jobs so one pipeline cannot overwrite another.
 concurrency:
   # One publisher at a time protects the shared Telegram duplicate ledger.
-  # The paired Kenya refresh is the single downstream analysis trigger.
+  # Core provider refresh is the downstream analysis trigger; Kenya paired-book sync runs independently.
   # Serialize ledger writes and booking attempts.
   group: sports-machine-pipeline-ledger
   cancel-in-progress: false
