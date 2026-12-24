@@ -34425,14 +34425,14 @@
   ],
   "items": [
     {
-      "added_at": "2026-12-24T18:34:17.139959+00:00",
+      "added_at": "2026-12-24T19:29:44.628297+00:00",
       "fingerprint": "a5600da4ed399637f531879ce998365dbec97f9ec4f353f75eb4f848d911d6fb",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 2.5996,
-        "estimated_expected_value_diagnostic_only": 0.095816,
+        "combined_odds": 2.5506,
+        "estimated_expected_value_diagnostic_only": 0.075176,
         "estimated_probability": 0.421539,
         "evidence_alignment_summary": {
           "conflicting_legs": 0,
@@ -34444,10 +34444,11 @@
         "legs": [
           {
             "away_team": "SA Spurs",
-            "best_price_bookmaker": "FanDuel",
-            "bookmaker_count": 3,
+            "best_price_bookmaker": "BetMGM",
+            "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
+              "betmgm",
               "draftkings",
               "fanduel"
             ],
@@ -34459,14 +34460,14 @@
             "kickoff": "2026-12-25T17:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.011174,
-            "market_consensus_probability": 0.629889,
+            "market_consensus_price_edge": -0.026559,
+            "market_consensus_probability": 0.635854,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.011174,
+            "market_price_edge": -0.026559,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.5102,
+            "median_market_odds": 1.5076,
             "model_historical_events": 1402,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
@@ -34552,7 +34553,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.070119,
+            "model_price_edge": 0.049963,
             "model_probability": 0.687914,
             "model_recent_form_intelligence": {
               "signals": [],
@@ -34609,17 +34610,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 1.5556,
+            "odds": 1.5263,
             "participant_a": "NY Knicks",
             "participant_b": "SA Spurs",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:16.662448+00:00",
+            "price_checked_at": "2026-12-24T19:27:04.059695+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
-              "draftkings"
+              "draftkings",
+              "fanduel"
             ],
-            "price_reference_probability": 0.635674,
+            "price_reference_probability": 0.637772,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "SA Spurs",
@@ -34835,7 +34837,7 @@
             "participant_a": "LA Lakers",
             "participant_b": "PHI 76ers",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:17.203584+00:00",
+            "price_checked_at": "2026-12-24T19:27:47.664878+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
@@ -34887,17 +34889,17 @@
         "status": "proposed"
       },
       "status": "pending",
-      "updated_at": "2026-12-24T18:34:17.139959+00:00"
+      "updated_at": "2026-12-24T19:29:44.628297+00:00"
     },
     {
-      "added_at": "2026-12-24T18:34:17.139959+00:00",
+      "added_at": "2026-12-24T19:29:44.628297+00:00",
       "fingerprint": "c2fc1e9487b1b42ca3fad678ab498fe93809787459a215bf56d035b16df2bd1c",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 3.7811,
-        "estimated_expected_value_diagnostic_only": 0.016533,
+        "combined_odds": 3.7098,
+        "estimated_expected_value_diagnostic_only": -0.002613,
         "estimated_probability": 0.268848,
         "evidence_alignment_summary": {
           "conflicting_legs": 0,
@@ -34925,14 +34927,14 @@
             "kickoff": "2026-12-25T19:30:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.02709,
-            "market_consensus_probability": 0.666982,
+            "market_consensus_price_edge": -0.03038,
+            "market_consensus_probability": 0.665286,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.02709,
+            "market_price_edge": -0.03038,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.4396,
+            "median_market_odds": 1.4406,
             "model_historical_events": 1402,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
@@ -35100,14 +35102,14 @@
             "participant_a": "BOS Celtics",
             "participant_b": "MIA Heat",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:17.112925+00:00",
+            "price_checked_at": "2026-12-24T19:27:04.058578+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
               "betmgm",
               "draftkings"
             ],
-            "price_reference_probability": 0.668875,
+            "price_reference_probability": 0.666613,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "BOS Celtics",
@@ -35142,10 +35144,11 @@
           },
           {
             "away_team": "SA Spurs",
-            "best_price_bookmaker": "FanDuel",
-            "bookmaker_count": 3,
+            "best_price_bookmaker": "BetMGM",
+            "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
+              "betmgm",
               "draftkings",
               "fanduel"
             ],
@@ -35157,14 +35160,14 @@
             "kickoff": "2026-12-25T17:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.011174,
-            "market_consensus_probability": 0.629889,
+            "market_consensus_price_edge": -0.026559,
+            "market_consensus_probability": 0.635854,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.011174,
+            "market_price_edge": -0.026559,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.5102,
+            "median_market_odds": 1.5076,
             "model_historical_events": 1402,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
@@ -35250,7 +35253,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.070119,
+            "model_price_edge": 0.049963,
             "model_probability": 0.687914,
             "model_recent_form_intelligence": {
               "signals": [],
@@ -35307,17 +35310,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 1.5556,
+            "odds": 1.5263,
             "participant_a": "NY Knicks",
             "participant_b": "SA Spurs",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:16.662448+00:00",
+            "price_checked_at": "2026-12-24T19:27:04.059695+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
-              "draftkings"
+              "draftkings",
+              "fanduel"
             ],
-            "price_reference_probability": 0.635674,
+            "price_reference_probability": 0.637772,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "SA Spurs",
@@ -35533,7 +35537,7 @@
             "participant_a": "LA Lakers",
             "participant_b": "PHI 76ers",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:17.203584+00:00",
+            "price_checked_at": "2026-12-24T19:27:47.664878+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
@@ -35585,10 +35589,10 @@
         "status": "proposed"
       },
       "status": "pending",
-      "updated_at": "2026-12-24T18:34:17.139959+00:00"
+      "updated_at": "2026-12-24T19:29:44.628297+00:00"
     },
     {
-      "added_at": "2026-12-24T18:34:17.139959+00:00",
+      "added_at": "2026-12-24T19:29:44.628297+00:00",
       "fingerprint": "f3b0d6a9e8aa4227496314d67448af169ef86bbe97edf8759e17de45258966fa",
       "slip": {
         "approval_required": true,
@@ -35623,14 +35627,14 @@
             "kickoff": "2026-12-25T19:30:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.02709,
-            "market_consensus_probability": 0.666982,
+            "market_consensus_price_edge": -0.03038,
+            "market_consensus_probability": 0.665286,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.02709,
+            "market_price_edge": -0.03038,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.4396,
+            "median_market_odds": 1.4406,
             "model_historical_events": 1402,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
@@ -35798,14 +35802,14 @@
             "participant_a": "BOS Celtics",
             "participant_b": "MIA Heat",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:17.112925+00:00",
+            "price_checked_at": "2026-12-24T19:27:04.058578+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
               "betmgm",
               "draftkings"
             ],
-            "price_reference_probability": 0.668875,
+            "price_reference_probability": 0.666613,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "BOS Celtics",
@@ -36025,7 +36029,7 @@
             "participant_a": "LA Lakers",
             "participant_b": "PHI 76ers",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:17.203584+00:00",
+            "price_checked_at": "2026-12-24T19:27:47.664878+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
@@ -36077,17 +36081,17 @@
         "status": "proposed"
       },
       "status": "pending",
-      "updated_at": "2026-12-24T18:34:17.139959+00:00"
+      "updated_at": "2026-12-24T19:29:44.628297+00:00"
     },
     {
-      "added_at": "2026-12-24T18:34:17.139959+00:00",
+      "added_at": "2026-12-24T19:29:44.628297+00:00",
       "fingerprint": "d024f3d54263ee5f9f557ccf2a536a8b3ccdb0e1effc75fc5860d2c85e89c37f",
       "slip": {
         "approval_required": true,
         "automated_bet_placement": false,
         "average_match_intensity_score": null,
-        "combined_odds": 4.6046,
-        "estimated_expected_value_diagnostic_only": 0.147354,
+        "combined_odds": 4.4263,
+        "estimated_expected_value_diagnostic_only": 0.102924,
         "estimated_probability": 0.249177,
         "evidence_alignment_summary": {
           "conflicting_legs": 1,
@@ -36115,10 +36119,10 @@
             "kickoff": "2026-12-25T19:30:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "LOWER",
-            "market_consensus_price_edge": -0.005864,
-            "market_consensus_probability": 0.333018,
+            "market_consensus_price_edge": -0.026016,
+            "market_consensus_probability": 0.334714,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.005864,
+            "market_price_edge": -0.026016,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
@@ -36229,7 +36233,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.072174,
+            "model_price_edge": 0.050441,
             "model_probability": 0.362221,
             "model_recent_form_intelligence": {
               "signals": [],
@@ -36286,11 +36290,11 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 2.96,
+            "odds": 2.9,
             "participant_a": "BOS Celtics",
             "participant_b": "MIA Heat",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:17.112925+00:00",
+            "price_checked_at": "2026-12-24T19:27:04.058578+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
@@ -36332,10 +36336,11 @@
           },
           {
             "away_team": "SA Spurs",
-            "best_price_bookmaker": "FanDuel",
-            "bookmaker_count": 3,
+            "best_price_bookmaker": "BetMGM",
+            "bookmaker_count": 4,
             "bookmakers": [
               "bet365",
+              "betmgm",
               "draftkings",
               "fanduel"
             ],
@@ -36347,14 +36352,14 @@
             "kickoff": "2026-12-25T17:00:00+00:00",
             "market": "moneyline",
             "market_consensus_band": "MODERATE",
-            "market_consensus_price_edge": -0.011174,
-            "market_consensus_probability": 0.629889,
+            "market_consensus_price_edge": -0.026559,
+            "market_consensus_probability": 0.635854,
             "market_diagnostic_only": true,
-            "market_price_edge": -0.011174,
+            "market_price_edge": -0.026559,
             "match_intensity_factors": [],
             "match_intensity_score": null,
             "match_intensity_status": "NOT_ASSESSED",
-            "median_market_odds": 1.5102,
+            "median_market_odds": 1.5076,
             "model_historical_events": 1402,
             "model_match_intelligence": {
               "not_assessed_reason": "Final-score history cannot establish comeback sequences, xG/performance-versus-results, squad availability, tactical mismatch, motivation, travel burden, or odds movement. Those require timestamped pre-kickoff source context.",
@@ -36440,7 +36445,7 @@
               "use": "diagnostic_only_not_a_probability_or_betting_gate"
             },
             "model_prediction_status": "prediction_available",
-            "model_price_edge": 0.070119,
+            "model_price_edge": 0.049963,
             "model_probability": 0.687914,
             "model_recent_form_intelligence": {
               "signals": [],
@@ -36497,17 +36502,18 @@
             },
             "model_validation_status": "validated",
             "model_version": "independent_elo_v1",
-            "odds": 1.5556,
+            "odds": 1.5263,
             "participant_a": "NY Knicks",
             "participant_b": "SA Spurs",
             "point": null,
-            "price_checked_at": "2026-12-24T18:32:16.662448+00:00",
+            "price_checked_at": "2026-12-24T19:27:04.059695+00:00",
             "price_edge_method": "leave_best_price_bookmaker_out_no_vig_consensus",
             "price_reference_bookmakers": [
               "bet365",
-              "draftkings"
+              "draftkings",
+              "fanduel"
             ],
-            "price_reference_probability": 0.635674,
+            "price_reference_probability": 0.637772,
             "price_value_signal": "NO_CLEAR_CONSENSUS_EDGE",
             "probability_source": "independent_model",
             "selection": "SA Spurs",
@@ -36550,18 +36556,18 @@
         "status": "proposed"
       },
       "status": "pending",
-      "updated_at": "2026-12-24T18:34:17.139959+00:00"
+      "updated_at": "2026-12-24T19:29:44.628297+00:00"
     }
   ],
   "last_run_added_count": 0,
   "last_run_refreshed_count": 4,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-24T18:33:46.707722+00:00",
+  "last_source_generated_at": "2026-12-24T19:29:14.918711+00:00",
   "queue_added_count": 0,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 4,
-  "total_refreshed_count": 30,
-  "updated_at": "2026-12-24T18:34:17.139959+00:00",
+  "total_refreshed_count": 34,
+  "updated_at": "2026-12-24T19:29:44.628297+00:00",
   "version": 1
 }
