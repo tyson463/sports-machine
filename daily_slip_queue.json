@@ -1,8 +1,8 @@
 {
   "active_date": "2026-12-24",
   "generated_at": "2026-12-10T22:18:38.428506+00:00",
-  "generator_candidate_count": 4,
-  "generator_refresh_candidate_count": 0,
+  "generator_candidate_count": 0,
+  "generator_refresh_candidate_count": 10,
   "history": [
     {
       "date": "2026-12-11",
@@ -34425,7 +34425,7 @@
   ],
   "items": [
     {
-      "added_at": "2026-12-24T11:36:06.011324+00:00",
+      "added_at": "2026-12-24T11:36:55.257835+00:00",
       "fingerprint": "a5600da4ed399637f531879ce998365dbec97f9ec4f353f75eb4f848d911d6fb",
       "slip": {
         "approval_required": true,
@@ -34887,7 +34887,7 @@
       "status": "pending"
     },
     {
-      "added_at": "2026-12-24T11:36:06.011324+00:00",
+      "added_at": "2026-12-24T11:36:55.257835+00:00",
       "fingerprint": "c2fc1e9487b1b42ca3fad678ab498fe93809787459a215bf56d035b16df2bd1c",
       "slip": {
         "approval_required": true,
@@ -35580,7 +35580,7 @@
       "status": "pending"
     },
     {
-      "added_at": "2026-12-24T11:36:06.011324+00:00",
+      "added_at": "2026-12-24T11:36:55.257835+00:00",
       "fingerprint": "f3b0d6a9e8aa4227496314d67448af169ef86bbe97edf8759e17de45258966fa",
       "slip": {
         "approval_required": true,
@@ -36067,7 +36067,7 @@
       "status": "pending"
     },
     {
-      "added_at": "2026-12-24T11:36:06.011324+00:00",
+      "added_at": "2026-12-24T11:36:55.257835+00:00",
       "fingerprint": "d024f3d54263ee5f9f557ccf2a536a8b3ccdb0e1effc75fc5860d2c85e89c37f",
       "slip": {
         "approval_required": true,
@@ -36540,12 +36540,12 @@
   "last_run_added_count": 4,
   "last_run_refreshed_count": 0,
   "last_run_rejected_count": 0,
-  "last_source_generated_at": "2026-12-24T11:35:48.798917+00:00",
+  "last_source_generated_at": "2026-12-24T11:36:39.390608+00:00",
   "queue_added_count": 4,
   "queue_rejected_count": 0,
   "timezone": "Africa/Nairobi",
   "total_added_count": 4,
   "total_refreshed_count": 0,
-  "updated_at": "2026-12-24T11:36:06.011324+00:00",
+  "updated_at": "2026-12-24T11:36:55.257835+00:00",
   "version": 1
 }
