@@ -1,17 +1,17 @@
 {
-  "daily_datapoints": 1438,
+  "daily_datapoints": 1642,
   "day": "2026-12-28",
   "last_data_points": 120,
-  "last_preflight_at": "2026-12-28T08:32:28.717767+00:00",
-  "last_schedule_at": "2026-12-28T08:32:29.847443+00:00",
-  "last_sport_dates_at": "2026-12-28T08:32:27.574705+00:00",
+  "last_preflight_at": "2026-12-28T09:41:16.970623+00:00",
+  "last_schedule_at": "2026-12-28T09:41:18.169994+00:00",
+  "last_sport_dates_at": "2026-12-28T09:41:15.769923+00:00",
   "last_sport_id": 6,
-  "last_sync_at": "2026-12-28T08:27:05.597858+00:00",
+  "last_sync_at": "2026-12-28T09:35:52.164223+00:00",
   "month": "2026-12",
-  "monthly_datapoints": 66628,
-  "next_rotation_index": 12,
-  "requests": 221,
-  "secondary_last_attempt_at": "2026-12-28T08:31:57.274798+00:00",
-  "secondary_last_sport_id": 10,
-  "secondary_rotation_index": 7
+  "monthly_datapoints": 66832,
+  "next_rotation_index": 13,
+  "requests": 250,
+  "secondary_last_attempt_at": "2026-12-28T09:40:42.199005+00:00",
+  "secondary_last_sport_id": 18,
+  "secondary_rotation_index": 8
 }
